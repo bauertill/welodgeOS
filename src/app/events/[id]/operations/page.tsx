@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { EventTabs } from "~/app/_components/event-tabs";
-import { OperationsBoard } from "~/app/_components/operations";
+import { OperationsArea } from "~/app/_components/operations";
 import { PageHeader } from "~/app/_components/ui";
 import { formatRange } from "~/lib/format";
 import { auth } from "~/server/auth";
@@ -9,7 +9,7 @@ import { api } from "~/trpc/server";
 
 export const metadata = { title: "Operations" };
 
-/** §6.10 — the apartments to get ready for check-in: inspections, defects, the defect inbox. */
+/** §6.10 — the calendar of arrivals and inspections — the first of the Operations views. */
 export default async function EventOperationsPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) redirect("/signin");
@@ -20,7 +20,7 @@ export default async function EventOperationsPage({ params }: { params: Promise<
     <>
       <PageHeader back={{ href: "/events", label: "All events" }} title={event.name} subtitle={`Operations · ${formatRange(event.startDate, event.endDate)}`} />
       <EventTabs eventId={event.id} />
-      <OperationsBoard eventId={event.id} />
+      <OperationsArea eventId={event.id} view="calendar" />
     </>
   );
 }

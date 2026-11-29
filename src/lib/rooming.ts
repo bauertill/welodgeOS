@@ -11,7 +11,7 @@ export const roomingExtraFields = [
   { key: "gender", label: "Gender", placeholder: "F / M" },
   { key: "nationality", label: "Nationality", placeholder: "e.g. Belgian" },
   { key: "passport", label: "Passport no.", placeholder: "" },
-  { key: "email", label: "Email", placeholder: "" },
+  { key: "email", label: "Email", placeholder: "Their own, active email — for check-in" },
 ] as const;
 
 export type RoomingExtraKey = (typeof roomingExtraFields)[number]["key"];

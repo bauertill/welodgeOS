@@ -165,8 +165,10 @@ export const roomingRouter = createTRPCRouter({
 
   /** Which extra details this client's list asks for, per guest (doc §6.9). */
   setFields: protectedProcedure.input(z.object({ salesRequestId: z.string(), fields: z.array(z.enum(["gender", "nationality", "passport", "email"])).max(4) })).mutation(async ({ ctx, input }) => {
-    await ctx.db.salesRequest.update({ where: { id: input.salesRequestId }, data: { roomingFields: input.fields } });
-    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: input.salesRequestId, summary: "Rooming list asks for", changes: input.fields.length ? input.fields.join(", ") : "names and arrival only" });
+    // Each guest's email is always asked: their check-in information goes there (doc §6.11).
+    const fields = [...new Set([...input.fields, "email" as const])];
+    await ctx.db.salesRequest.update({ where: { id: input.salesRequestId }, data: { roomingFields: fields } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: input.salesRequestId, summary: "Rooming list asks for", changes: fields.join(", ") });
     return { ok: true };
   }),
 

@@ -4,7 +4,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import type { ContactOutcome, Priority, TaskStatus } from "generated/prisma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { AcquirePanel, AcquireWhatToDo } from "~/app/_components/acquire-task";
 import { ContractPanel } from "~/app/_components/offers";
@@ -1012,6 +1012,8 @@ export function TaskView({ id, onRemoved }: { id: string; onRemoved?: () => void
   const getRate = t.property && t.event && t.type?.name === "Get rate";
   const getMedia = t.property && t.type?.name === "Get media";
   const acquire = t.property && t.salesRequest && t.event && t.type?.name === "Acquire";
+  const inspectionId = t.inspection?.id ?? t.defect?.inspectionId ?? null;
+  const inspectionHref = inspectionId ? `/inspections/${inspectionId}` : null;
   const contract = t.salesRequest && t.type?.name === "Contract";
 
   return (
@@ -1106,9 +1108,17 @@ export function TaskView({ id, onRemoved }: { id: string; onRemoved?: () => void
             !hotelContact && (
               <div className="bg-ink-50/60 mb-4 rounded-lg px-3 py-2.5">
                 <p className="text-ink-500 mb-1 text-[11px] font-medium tracking-wider uppercase">What to do</p>
-                <p className="text-ink-900 text-sm font-light whitespace-pre-line">{renderUpdateBody(t.details)}</p>
+                <p className="text-ink-900 text-sm font-light whitespace-pre-line">
+                  {renderUpdateBody(inspectionHref ? t.details.replace(/\n*(Open the inspection|The inspection): \/inspections\/\S+/g, "").trim() : t.details)}
+                </p>
               </div>
             )
+          )}
+          {inspectionHref && (
+            <Link href={inspectionHref} className="bg-brand-500 hover:bg-brand-600 mb-4 flex items-center justify-between rounded-lg px-4 py-3 text-white">
+              <span className="text-sm font-medium">{t.inspection ? (t.inspection.status === "PLANNED" ? "Start the inspection" : t.inspection.status === "IN_PROGRESS" ? "Carry on with the inspection" : "See the inspection") : "See the inspection it was found on"}</span>
+              <span aria-hidden>→</span>
+            </Link>
           )}
           {/* Right under the request, easy to find on the call (doc §4.11). */}
           {(hotelContact || getRate) && t.status !== "DONE" && <CantHelp taskId={t.id} propertyName={t.property!.name} />}
@@ -1133,7 +1143,19 @@ export function TaskView({ id, onRemoved }: { id: string; onRemoved?: () => void
         {sourcing && <RateCardsBox salesRequestId={t.salesRequest!.id} />}
         <div className="border-ink-200/60 rounded-xl border bg-white p-5">
           <h2 className="text-ink-900 mb-4 text-[15px] font-medium">Status</h2>
-          <TaskStatusSteps status={t.status} pending={setStatus.isPending} onMove={(status) => setStatus.mutate({ id: t.id, status })} />
+          <TaskStatusSteps
+            status={t.status}
+            pending={setStatus.isPending}
+            onMove={(status) => setStatus.mutate({ id: t.id, status })}
+            // An inspection is started, and finished, on the inspection itself — which moves this task.
+            primary={
+              t.inspection && t.status !== "DONE" && inspectionHref ? (
+                <Link href={inspectionHref} className="bg-brand-500 hover:bg-brand-600 shrink-0 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap text-white">
+                  {t.inspection.status === "PLANNED" ? "Start the inspection" : "Open the inspection"} →
+                </Link>
+              ) : undefined
+            }
+          />
           {setStatus.error && <FormError message={friendlyError(setStatus.error)} />}
         </div>
       </div>
@@ -1970,7 +1992,7 @@ const nextMove: Record<TaskStatus, { to: TaskStatus; label: string } | null> = {
  * Where a task stands (doc §2.8), as steps — passed ones ticked, the current
  * one marked, each a click away — with the next move as one button.
  */
-function TaskStatusSteps({ status, pending, onMove }: { status: TaskStatus; pending: boolean; onMove: (status: TaskStatus) => void }) {
+function TaskStatusSteps({ status, pending, onMove, primary }: { status: TaskStatus; pending: boolean; onMove: (status: TaskStatus) => void; primary?: ReactNode }) {
   const at = taskStatusOrder.indexOf(status);
   const done = status === "DONE";
   const next = nextMove[status];
@@ -2020,7 +2042,7 @@ function TaskStatusSteps({ status, pending, onMove }: { status: TaskStatus; pend
       </ol>
       <div className="mt-4 flex items-center justify-between gap-3">
         <p className="text-ink-500 text-xs font-light">{taskStatusHints[status]}</p>
-        {next ? (
+        {primary ?? (next ? (
           <Button type="button" disabled={pending} onClick={() => onMove(next.to)} className="shrink-0 whitespace-nowrap">
             {next.label} →
           </Button>
@@ -2028,7 +2050,7 @@ function TaskStatusSteps({ status, pending, onMove }: { status: TaskStatus; pend
           <Button type="button" variant="secondary" disabled={pending} onClick={() => onMove("IN_PROGRESS")} className="shrink-0">
             Reopen
           </Button>
-        )}
+        ))}
       </div>
     </div>
   );

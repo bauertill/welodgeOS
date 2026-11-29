@@ -30,6 +30,7 @@ import { artifactRouter } from "~/server/api/routers/artifact";
 import { taskRouter } from "~/server/api/routers/task";
 import { filesRouter } from "~/server/api/routers/files";
 import { guestInfoRouter } from "~/server/api/routers/guest-info";
+import { guestRoomRouter } from "~/server/api/routers/guest-room";
 import { roomingRouter } from "~/server/api/routers/rooming";
 import { teamTagRouter } from "~/server/api/routers/team-tag";
 import { travelRouter } from "~/server/api/routers/travel";
@@ -77,6 +78,7 @@ export const appRouter = createTRPCRouter({
   task: taskRouter,
   files: filesRouter,
   guestInfo: guestInfoRouter,
+  guestRoom: guestRoomRouter,
   rooming: roomingRouter,
   notification: notificationRouter,
 });

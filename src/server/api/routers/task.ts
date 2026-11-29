@@ -9,7 +9,7 @@ import { formatDate, formatRange } from "~/lib/format";
 import { contactOutcomeLabels, taskStatusLabels } from "~/lib/tasks";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { diffFields, logAudit } from "~/server/audit";
-import { settleDefectForTask } from "~/server/inspections";
+import { settleDefectForTask, settleInspectionForTask } from "~/server/inspections";
 import { deleteStored, storedFile, taskFilePrefix } from "~/server/files";
 import { GET_RATE } from "~/server/get-rate";
 import { visibleTo } from "~/server/private-tasks";
@@ -49,6 +49,9 @@ const include = {
   client: { select: { id: true, name: true, shortName: true } },
   salesRequest: { select: { id: true, client: { select: { name: true } } } },
   contractor: { select: { id: true, name: true, eventId: true } },
+  /** The inspection it is for, or the defect it fixes (doc §6.10) — opened from the task. */
+  inspection: { select: { id: true, status: true } },
+  defect: { select: { inspectionId: true } },
   _count: { select: { comments: true } },
 } satisfies Prisma.TaskInclude;
 
@@ -611,6 +614,7 @@ export const taskRouter = createTRPCRouter({
       if (before.status !== after.status) {
         // A defect's task done: the defect is fixed, to be checked (doc §6.10).
         await settleDefectForTask(tx, id, after.status);
+        await settleInspectionForTask(tx, id, after.status, ctx.session.user.id);
         await notify(tx, {
           to: [after.requestedBy?.id, ...after.assignees.map((person) => person.id)].filter((person) => !added.includes(person ?? "")),
           actorId: ctx.session.user.id,

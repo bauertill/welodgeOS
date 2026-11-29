@@ -1334,9 +1334,9 @@ function AskFor({ salesRequestId, fields }: { salesRequestId: string; fields: st
   return (
     <div className="border-ink-200/60 mt-3 border-t pt-3">
       <p className="text-ink-900 text-[13px] font-medium">Also ask for, per guest</p>
-      <p className="text-ink-500 text-xs font-light">Name and arrival are always asked. Some properties and countries need more — Japan, for one, asks for foreign guests&rsquo; passport details.</p>
+      <p className="text-ink-500 text-xs font-light">Name, arrival and each guest&rsquo;s own email are always asked — the email is where their check-in information goes. Some properties and countries need more — Japan, for one, asks for foreign guests&rsquo; passport details.</p>
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-        {roomingExtraFields.map((field) => (
+        {roomingExtraFields.filter((field) => field.key !== "email").map((field) => (
           <label key={field.key} className="text-ink-700 flex items-center gap-1.5 text-[13px]">
             <input
               type="checkbox"
@@ -1345,7 +1345,7 @@ function AskFor({ salesRequestId, fields }: { salesRequestId: string; fields: st
               onChange={(e) =>
                 set.mutate({
                   salesRequestId,
-                  fields: roomingExtraFields.map((one) => one.key).filter((key) => (key === field.key ? e.target.checked : fields.includes(key))),
+                  fields: roomingExtraFields.map((one) => one.key).filter((key) => key === "email" || (key === field.key ? e.target.checked : fields.includes(key))),
                 })
               }
               className="accent-brand-500"

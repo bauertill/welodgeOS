@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { ChecklistEditor, cleanChecklist } from "~/app/_components/checklist-editor";
-import { Button, Field, FormError, friendlyError, Input } from "~/app/_components/form";
+import { Button, Field, FormError, friendlyError, Input, Select } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
 import { formatMomentInWords } from "~/lib/format";
 import { readChecklist, type ChecklistSection } from "~/lib/inspections";
@@ -22,6 +22,7 @@ export function ChecklistTemplates() {
 
   return (
     <div className="space-y-4">
+      <Approvers />
       <div className="flex justify-end">
         <Button type="button" onClick={() => setEditing("new")}>
           + New checklist
@@ -104,5 +105,50 @@ function TemplateEditor({ template, copyFrom, onClose, onSaved }: { template: Te
         </div>
       </div>
     </Popup>
+  );
+}
+
+/**
+ * Who approves what the inspectors suggest adding to a checklist (doc §6.10) — the owner: "so that
+ * things don't get too crazy". Only someone who approves can change who does.
+ */
+function Approvers() {
+  const approvers = api.inspection.approvers.useQuery();
+  const team = api.user.list.useQuery();
+  const utils = api.useUtils();
+  const set = api.inspection.setApprover.useMutation({ onSuccess: () => void utils.inspection.approvers.invalidate() });
+  const people = approvers.data?.people ?? [];
+  const others = (team.data ?? []).filter((person) => !people.some((one) => one.id === person.id));
+  return (
+    <div className="border-ink-200/60 rounded-xl border bg-white p-5">
+      <p className="text-ink-900 text-[15px] font-semibold">Who approves suggestions</p>
+      <p className="text-ink-500 mt-0.5 text-[13px] font-light">
+        An inspector who finds something not on the list — dessert forks, a dishwasher — suggests it from the inspection. These people approve it onto the property&rsquo;s checklist, and are told when one comes in.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {people.map((person) => (
+          <span key={person.id} className="bg-brand-50 text-brand-800 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px]">
+            {person.name ?? person.email}
+            {approvers.data?.me && people.length > 1 && (
+              <button type="button" onClick={() => set.mutate({ userId: person.id, on: false })} className="text-brand-700 hover:text-[#c03654]" aria-label={`${person.name ?? person.email} no longer approves`}>
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        {approvers.data?.me && others.length > 0 && (
+          <Select className="w-auto py-1 text-[13px]" value="" onChange={(e) => e.target.value && set.mutate({ userId: e.target.value, on: true })}>
+            <option value="">+ Add someone…</option>
+            {others.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name ?? person.email}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+      {!approvers.data?.me && people.length > 0 && <p className="text-ink-500 mt-2 text-[12px] font-light">Only they can change who approves.</p>}
+      <FormError message={set.error ? friendlyError(set.error) : null} />
+    </div>
   );
 }

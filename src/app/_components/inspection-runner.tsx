@@ -3,12 +3,14 @@
 import type { DefectSeverity } from "generated/prisma";
 import { upload } from "@vercel/blob/client";
 import Link from "next/link";
+
+import { BackButton } from "~/app/_components/back-button";
 import { useEffect, useRef, useState } from "react";
 
-import { Button, FormError, friendlyError, Textarea } from "~/app/_components/form";
-import { DefectTaskPopup, ReadinessBadge, SeverityBadge } from "~/app/_components/operations";
+import { Button, FormError, friendlyError, Input, Textarea } from "~/app/_components/form";
+import { DefectBadge, DefectTaskPopup, ReadinessBadge, SeverityBadge } from "~/app/_components/operations";
 import { formatDate } from "~/lib/format";
-import { defectStatusLabels, inspectionStatusLabels, missingText, severityHints, severityLabels, severityOrder, type ChecklistItem, type ChecklistSection, type Readiness } from "~/lib/inspections";
+import { defectStatusLabels, defectStatusText, inspectionStatusLabels, isSpeedTest, missingText, severityHints, severityLabels, severityOrder, speedTestUrl, type ChecklistItem, type ChecklistSection, type Readiness } from "~/lib/inspections";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 /**
@@ -21,7 +23,9 @@ import { api, type RouterOutputs } from "~/trpc/react";
 type Inspection = NonNullable<RouterOutputs["inspection"]["byId"]>;
 type Defect = Inspection["defects"][number];
 type Photo = { url: string; name?: string | null };
-type Answer = { ok: boolean | null; count: number | null };
+type Answer = { ok: boolean | null; count: number | null; na?: boolean };
+type Result = Inspection["results"][number];
+type Suggestion = Inspection["suggestions"][number];
 
 /** A photo into the site's private store; its link back. */
 function useUploader() {
@@ -49,7 +53,7 @@ export function InspectionRunner({ id }: { id: string }) {
 
   useEffect(() => {
     if (!data) return;
-    setAnswers(Object.fromEntries(data.results.map((result) => [result.itemId, { ok: result.ok, count: result.count }])));
+    setAnswers(Object.fromEntries(data.results.map((result) => [result.itemId, { ok: result.ok, count: result.count, na: result.notApplicable }])));
   }, [data?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (query.isLoading) return <p className="text-ink-500 p-4 text-sm font-light">Loading the inspection…</p>;
@@ -57,20 +61,23 @@ export function InspectionRunner({ id }: { id: string }) {
 
   const editable = data.status === "IN_PROGRESS";
   const answer = (item: ChecklistItem, change: Partial<Answer>) => {
-    const next = { ok: null, count: null, ...answers[item.id], ...change };
+    // Not applicable clears the answer; any answer clears not applicable.
+    const next: Answer = change.na ? { ok: null, count: null, na: true } : { ok: null, count: null, ...answers[item.id], ...change, na: false };
     setAnswers((current) => ({ ...current, [item.id]: next }));
-    setResult.mutate({ inspectionId: id, itemId: item.id, ok: next.ok, count: next.count });
+    setResult.mutate({ inspectionId: id, itemId: item.id, ok: next.ok, count: next.count, notApplicable: next.na === true });
   };
+  const suggestionOf = (item: ChecklistItem) => (item.suggestionId ? data.suggestions.find((one) => one.id === item.suggestionId) : undefined);
   const allItems = data.checklist.flatMap((section) => section.items);
   const answered = allItems.filter((item) => {
     const a = answers[item.id];
-    return a && (a.ok !== null || a.count !== null);
+    return a && (a.ok !== null || a.count !== null || a.na === true);
   }).length;
   const defectFor = (itemId: string) => data.defects.find((defect) => defect.itemId === itemId && defect.inspectionId === id && defect.status !== "CHECKED");
   const looseDefects = data.defects.filter((defect) => !defect.itemId || defect.inspectionId !== id);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-28">
+      <BackButton fallback={`/events/${data.event.id}/operations/rooms`} />
       {/* Header */}
       <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] md:p-5">
         <p className="text-ink-500 text-[11px] font-medium tracking-wider uppercase">
@@ -97,6 +104,9 @@ export function InspectionRunner({ id }: { id: string }) {
         )}
         {data.status === "DONE" && (
           <p className="text-ink-500 mt-3 text-[12px] font-light">
+            <Link href={`/inspections/${id}/report`} className="text-brand-700 mr-2 font-medium hover:underline">
+              Full report →
+            </Link>
             Finished {data.finishedAt ? formatDate(data.finishedAt) : ""}.{" "}
             <button type="button" className="text-brand-700 hover:underline" onClick={() => reopen.mutate({ id })}>
               Reopen to change it
@@ -118,6 +128,9 @@ export function InspectionRunner({ id }: { id: string }) {
                 editable={editable}
                 defect={defectFor(item.id)}
                 onAnswer={(ok) => answer(item, { ok })}
+                onNotApplicable={() => answer(item, { na: true })}
+                suggestion={suggestionOf(item)}
+                result={data.results.find((one) => one.itemId === item.id)}
                 inspectionId={id}
                 area={section.area}
                 onSaved={refresh}
@@ -130,14 +143,30 @@ export function InspectionRunner({ id }: { id: string }) {
                 editable={editable}
                 defect={defectFor(item.id)}
                 onCount={(count) => answer(item, { count, ok: item.expected === null ? null : count >= item.expected })}
+                onNotApplicable={() => answer(item, { na: true })}
+                suggestion={suggestionOf(item)}
+                result={data.results.find((one) => one.itemId === item.id)}
                 inspectionId={id}
                 area={section.area}
                 onSaved={refresh}
               />
             ),
           )}
+          {editable && (
+            <li>
+              <SuggestItem inspectionId={id} kind={section.kind} area={section.area} onDone={refresh} />
+            </li>
+          )}
         </SectionCard>
       ))}
+
+      {editable && (
+        <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+          <p className="text-ink-900 font-semibold">Something in an area not on the list?</p>
+          <p className="text-ink-500 text-[12px] font-light">A terrace, a second bathroom — suggest it with what is there. The office approves it onto this property&rsquo;s list.</p>
+          <SuggestItem inspectionId={id} areas={[...new Set(data.checklist.map((section) => section.area))]} onDone={refresh} />
+        </div>
+      )}
 
       {/* Other defects: cleaning, smells, damage not on the list */}
       <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
@@ -232,6 +261,9 @@ function FacilityRow({
   editable,
   defect,
   onAnswer,
+  onNotApplicable,
+  suggestion,
+  result,
   inspectionId,
   area,
   onSaved,
@@ -241,16 +273,24 @@ function FacilityRow({
   editable: boolean;
   defect?: Defect;
   onAnswer: (ok: boolean) => void;
+  onNotApplicable: () => void;
+  suggestion?: Suggestion;
+  result?: Result;
   inspectionId: string;
   area: string;
   onSaved: () => void;
 }) {
   const ok = answer?.ok ?? null;
+  const na = answer?.na === true;
   return (
-    <li className="px-4 py-3">
+    <li className={`px-4 py-3 ${na ? "bg-ink-50/60" : ""}`}>
       <div className="flex items-center gap-3">
-        <span className="text-ink-900 min-w-0 flex-1 text-[14px]">{item.label}</span>
+        <span className={`min-w-0 flex-1 text-[14px] ${na ? "text-ink-500 line-through decoration-ink-300" : "text-ink-900"}`}>
+          {item.label}
+          <SuggestedTag suggestion={suggestion} />
+        </span>
         <div className="flex shrink-0 gap-2">
+          <NotApplicableButton on={na} editable={editable} onClick={onNotApplicable} label={item.label} />
           <button
             type="button"
             disabled={!editable}
@@ -271,12 +311,116 @@ function FacilityRow({
           </button>
         </div>
       </div>
+      {isSpeedTest(item) && !na && <SpeedTest inspectionId={inspectionId} itemId={item.id} result={result} editable={editable} onSaved={onSaved} />}
       {defect ? (
         <DefectSummary defect={defect} editable={editable} onChange={onSaved} />
       ) : ok === false && editable ? (
         <DefectForm inspectionId={inspectionId} itemId={item.id} area={area} initial={`${item.label} — not working`} onDone={onSaved} />
       ) : null}
+      {!na && <ItemExtras inspectionId={inspectionId} item={item} area={area} note={result?.note ?? null} editable={editable} canReport={!defect && ok !== false} onSaved={onSaved} />}
     </li>
+  );
+}
+
+/**
+ * The Wi-Fi's speed test (doc §6.10): run it on the speed test site, type in what it
+ * measured, and add a screenshot of the result — on record for the guest and the owner.
+ */
+function SpeedTest({ inspectionId, itemId, result, editable, onSaved }: { inspectionId: string; itemId: string; result?: Result; editable: boolean; onSaved: () => void }) {
+  const save = api.inspection.setResult.useMutation({ onSuccess: onSaved });
+  const uploadPhoto = useUploader();
+  const input = useRef<HTMLInputElement>(null);
+  const [down, setDown] = useState(result?.downloadMbps?.toString() ?? "");
+  const [up, setUp] = useState(result?.uploadMbps?.toString() ?? "");
+  const [uploading, setUploading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const asNumber = (value: string) => (value.trim() === "" ? null : Math.max(0, Number(value.replace(",", "."))) || 0);
+  const store = (change: { downloadMbps?: number | null; uploadMbps?: number | null; screenshotUrl?: string | null; screenshotName?: string | null }) =>
+    save.mutate({ inspectionId, itemId, ...change });
+  const field = (label: string, value: string, setValue: (value: string) => void, key: "downloadMbps" | "uploadMbps", saved: number | null | undefined) => (
+    <label className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="text-ink-500 text-[11px] font-medium tracking-wider uppercase">{label}</span>
+      <span className="flex items-center gap-1.5">
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="any"
+          disabled={!editable}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={() => asNumber(value) !== (saved ?? null) && store({ [key]: asNumber(value) })}
+          placeholder="0"
+          className="border-ink-200 focus:border-brand-400 w-full min-w-0 rounded-xl border px-3 py-2 text-[15px] outline-none disabled:bg-transparent"
+        />
+        <span className="text-ink-500 shrink-0 text-[12px]">Mbps</span>
+      </span>
+    </label>
+  );
+  return (
+    <div className="bg-ink-50/70 mt-3 rounded-xl p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-ink-900 text-[13px] font-medium">Speed test</p>
+        {editable && (
+          <a href={speedTestUrl} target="_blank" rel="noreferrer" className="text-brand-700 text-[13px] font-medium hover:underline">
+            Run the speed test ↗
+          </a>
+        )}
+      </div>
+      {editable && <p className="text-ink-500 mt-0.5 text-[12px] font-light">Connected to the apartment&rsquo;s Wi-Fi, run the test, then type in the result and add a screenshot of it.</p>}
+      <div className="mt-2 flex gap-3">
+        {field("Download", down, setDown, "downloadMbps", result?.downloadMbps)}
+        {field("Upload", up, setUp, "uploadMbps", result?.uploadMbps)}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {result?.screenshotUrl && (
+          <a href={result.screenshotUrl} target="_blank" rel="noreferrer" className="shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={result.screenshotUrl} alt="Speed test result" className="border-ink-200 h-20 w-20 rounded-lg border object-cover" />
+          </a>
+        )}
+        {editable && (
+          <>
+            <button
+              type="button"
+              onClick={() => input.current?.click()}
+              disabled={uploading}
+              className="border-ink-200 text-ink-700 rounded-xl border bg-white px-3 py-2 text-[13px] disabled:opacity-60"
+            >
+              {uploading ? "Uploading…" : result?.screenshotUrl ? "📷 Change the screenshot" : "📷 Add the screenshot"}
+            </button>
+            {result?.screenshotUrl && (
+              <button type="button" onClick={() => store({ screenshotUrl: null, screenshotName: null })} className="text-ink-500 text-[12px] hover:text-[#c03654] hover:underline">
+                Remove
+              </button>
+            )}
+          </>
+        )}
+        {!editable && !result?.screenshotUrl && <p className="text-ink-500 text-[12px] font-light">No screenshot.</p>}
+      </div>
+      {failed && <p className="mt-2 text-[12px] text-[#c03654]">The screenshot could not be uploaded — try again.</p>}
+      <FormError message={save.error ? friendlyError(save.error) : null} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setUploading(true);
+          setFailed(false);
+          try {
+            const photo = await uploadPhoto(file);
+            store({ screenshotUrl: photo.url, screenshotName: photo.name ?? null });
+          } catch {
+            setFailed(true);
+          }
+          setUploading(false);
+        }}
+      />
+    </div>
   );
 }
 
@@ -286,6 +430,9 @@ function InventoryRow({
   editable,
   defect,
   onCount,
+  onNotApplicable,
+  suggestion,
+  result,
   inspectionId,
   area,
   onSaved,
@@ -295,20 +442,26 @@ function InventoryRow({
   editable: boolean;
   defect?: Defect;
   onCount: (count: number) => void;
+  onNotApplicable: () => void;
+  suggestion?: Suggestion;
+  result?: Result;
   inspectionId: string;
   area: string;
   onSaved: () => void;
 }) {
-  const count = answer?.count ?? null;
+  const na = answer?.na === true;
+  const count = na ? null : (answer?.count ?? null);
   const missing = item.expected !== null && count !== null ? item.expected - count : 0;
   return (
-    <li className="px-4 py-3">
-      <div className="flex items-center gap-3">
-        <span className="text-ink-900 min-w-0 flex-1 text-[14px]">
+    <li className={`px-4 py-3 ${na ? "bg-ink-50/60" : ""}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className={`min-w-0 flex-1 text-[14px] ${na ? "text-ink-500 line-through decoration-ink-300" : "text-ink-900"}`}>
           {item.label}
-          {item.expected !== null && <span className="text-ink-500 block text-[12px] font-light">should be {item.expected}</span>}
+          <SuggestedTag suggestion={suggestion} />
+          {item.expected !== null && <span className="text-ink-500 block text-[12px] font-light no-underline">should be {item.expected}</span>}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
+          <NotApplicableButton on={na} editable={editable} onClick={onNotApplicable} label={item.label} />
           {item.expected !== null && (
             <button
               type="button"
@@ -333,7 +486,228 @@ function InventoryRow({
       ) : missing > 0 && editable ? (
         <DefectForm key={missing} inspectionId={inspectionId} itemId={item.id} area={area} initial={missingText(item.label, missing, area)} onDone={onSaved} />
       ) : null}
+      {!na && <ItemExtras inspectionId={inspectionId} item={item} area={area} note={result?.note ?? null} editable={editable} canReport={!defect && missing <= 0} onSaved={onSaved} />}
     </li>
+  );
+}
+
+/** The kinds of problem an item can have when it is there and works — each pre-writes the defect. */
+const problems: { label: string; text: (item: string) => string; severity: DefectSeverity | null }[] = [
+  { label: "Needs cleaning", text: (item) => `${item} — needs cleaning`, severity: "BEFORE_CHECK_IN" },
+  { label: "Damaged", text: (item) => `${item} — damaged`, severity: null },
+  { label: "Not working properly", text: (item) => `${item} — not working properly`, severity: null },
+  { label: "Something else", text: (item) => `${item} — `, severity: null },
+];
+
+/**
+ * Below every item (doc §6.10, the owner 2026-11-29: "the fridge is there, but it needs to be
+ * cleaned"): a note, kept with the answer — and a problem with something that is there and
+ * works, which becomes a defect like any other (a cleaning one goes to a Cleaning task).
+ */
+function ItemExtras({
+  inspectionId,
+  item,
+  area,
+  note,
+  editable,
+  canReport,
+  onSaved,
+}: {
+  inspectionId: string;
+  item: ChecklistItem;
+  area: string;
+  note: string | null;
+  editable: boolean;
+  canReport: boolean;
+  onSaved: () => void;
+}) {
+  const save = api.inspection.setResult.useMutation({ onSuccess: onSaved });
+  const [writing, setWriting] = useState(false);
+  const [text, setText] = useState(note ?? "");
+  const [problem, setProblem] = useState<(typeof problems)[number] | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const saveNote = () => {
+    const value = text.trim() || null;
+    if (value !== (note ?? null)) save.mutate({ inspectionId, itemId: item.id, note: value });
+    setWriting(false);
+  };
+  if (!editable) return note ? <p className="text-ink-700 mt-2 text-[13px] font-light italic">&ldquo;{note}&rdquo;</p> : null;
+  return (
+    <div className="mt-2">
+      {writing ? (
+        <div className="flex items-start gap-2">
+          <Textarea rows={2} autoFocus value={text} onChange={(e) => setText(e.target.value)} onBlur={saveNote} placeholder={`A note on the ${item.label.toLowerCase()}`} className="text-[13px]" />
+        </div>
+      ) : note ? (
+        <button type="button" onClick={() => setWriting(true)} className="text-ink-700 text-left text-[13px] font-light italic">
+          &ldquo;{note}&rdquo; <span className="text-brand-700 not-italic">Change</span>
+        </button>
+      ) : null}
+      {!writing && !problem && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {!note && (
+            <button type="button" onClick={() => setWriting(true)} className="text-ink-500 hover:text-brand-700 text-[12px]">
+              + Note
+            </button>
+          )}
+          {canReport && !choosing && (
+            <button type="button" onClick={() => setChoosing(true)} className="text-ink-500 text-[12px] hover:text-[#c03654]">
+              ⚠ Report a problem
+            </button>
+          )}
+          {canReport &&
+            choosing &&
+            problems.map((one) => (
+              <button
+                key={one.label}
+                type="button"
+                onClick={() => {
+                  setProblem(one);
+                  setChoosing(false);
+                }}
+                className="border-ink-200 text-ink-700 rounded-full border bg-white px-3 py-1 text-[12px]"
+              >
+                {one.label}
+              </button>
+            ))}
+          {choosing && (
+            <button type="button" onClick={() => setChoosing(false)} className="text-ink-500 text-[12px] hover:underline">
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
+      {problem && (
+        <DefectForm
+          inspectionId={inspectionId}
+          itemId={item.id}
+          area={area}
+          initial={problem.text(item.label)}
+          initialSeverity={problem.severity}
+          onDone={() => {
+            setProblem(null);
+            onSaved();
+          }}
+          onCancel={() => setProblem(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** N/A: not in this apartment, not this kind of room — checked, with no defect. */
+function NotApplicableButton({ on, editable, onClick, label }: { on: boolean; editable: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      disabled={!editable}
+      onClick={onClick}
+      className={`h-10 rounded-xl border px-2.5 text-[12px] font-medium transition-colors ${on ? "border-ink-700 bg-ink-700 text-white" : "border-ink-200 text-ink-500"} disabled:opacity-60`}
+      aria-label={`${label} not applicable`}
+      title="Not applicable — not in this apartment"
+    >
+      N/A
+    </button>
+  );
+}
+
+/** An item the inspector added: waiting for the office, on the list, or not added. */
+function SuggestedTag({ suggestion }: { suggestion?: Suggestion }) {
+  if (!suggestion) return null;
+  const [text, style] =
+    suggestion.status === "PENDING"
+      ? ["Suggested · waiting for approval", "bg-[#e6f0fb] text-[#1d5fa8]"]
+      : suggestion.status === "APPROVED"
+        ? ["Added to the list", "bg-[#d9f99d] text-[#2f4a00]"]
+        : ["Not added to the list", "bg-ink-50 text-ink-500 ring-1 ring-ink-200"];
+  return <span className={`ml-2 inline-block rounded-full px-2 py-0.5 align-middle text-[10px] font-semibold whitespace-nowrap no-underline ${style}`}>{text}</span>;
+}
+
+/**
+ * Suggest an item the checklist does not have (doc §6.10): what it is and, for the inventory, how
+ * many are there. In an area of the list, or a new one. On this inspection at once; on the
+ * property's list once the office approves it.
+ */
+function SuggestItem({ inspectionId, kind: fixedKind, area: fixedArea, areas, onDone }: { inspectionId: string; kind?: ChecklistSection["kind"]; area?: string; areas?: string[]; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<ChecklistSection["kind"]>(fixedKind ?? "inventory");
+  const [area, setArea] = useState(fixedArea ?? "");
+  const [label, setLabel] = useState("");
+  const [count, setCount] = useState(1);
+  const suggest = api.inspection.suggestItem.useMutation({
+    onSuccess: () => {
+      setOpen(false);
+      setLabel("");
+      setCount(1);
+      if (!fixedArea) setArea("");
+      onDone();
+    },
+  });
+  if (!open)
+    return (
+      <div className={fixedArea ? "px-4 py-2.5" : "mt-2"}>
+        <button type="button" onClick={() => setOpen(true)} className="text-brand-700 text-[13px] font-medium">
+          + Suggest an item{fixedArea ? "" : " in another area"}
+        </button>
+      </div>
+    );
+  return (
+    <form
+      className={`space-y-2.5 ${fixedArea ? "bg-brand-50/40 px-4 py-3" : "mt-3"}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        suggest.mutate({ inspectionId, kind, area, label, expected: kind === "inventory" ? count : null });
+      }}
+    >
+      {!fixedKind && (
+        <div className="flex gap-2">
+          {(["inventory", "facility"] as const).map((one) => (
+            <button
+              key={one}
+              type="button"
+              onClick={() => setKind(one)}
+              className={`rounded-full border px-3 py-1 text-[12px] ${kind === one ? "border-brand-500 bg-brand-50 text-brand-800 font-medium" : "border-ink-200 text-ink-700"}`}
+            >
+              {one === "inventory" ? "Something to count" : "Something that should work"}
+            </button>
+          ))}
+        </div>
+      )}
+      {!fixedArea && (
+        <>
+          <Input value={area} onChange={(e) => setArea(e.target.value)} placeholder="Area — Terrace, Second bathroom…" list="suggest-areas" />
+          <datalist id="suggest-areas">
+            {areas?.map((one) => (
+              <option key={one} value={one} />
+            ))}
+          </datalist>
+        </>
+      )}
+      <div className="flex items-center gap-2">
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={kind === "inventory" ? "Dessert forks" : "Dishwasher"} autoFocus className="min-w-0 flex-1" />
+        {kind === "inventory" && (
+          <span className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={() => setCount(Math.max(0, count - 1))} className="border-ink-200 h-10 w-10 rounded-xl border bg-white text-[18px]" aria-label="One fewer">
+              −
+            </button>
+            <span className="w-8 text-center text-[16px] font-semibold">{count}</span>
+            <button type="button" onClick={() => setCount(count + 1)} className="border-ink-200 h-10 w-10 rounded-xl border bg-white text-[18px]" aria-label="One more">
+              +
+            </button>
+          </span>
+        )}
+      </div>
+      <p className="text-ink-500 text-[11px] font-light">Counted on this inspection now. The office approves it onto this property&rsquo;s list for next time.</p>
+      <FormError message={suggest.error ? friendlyError(suggest.error) : null} />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!label.trim() || !area.trim() || suggest.isPending}>
+          {suggest.isPending ? "Suggesting…" : "Suggest"}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -361,6 +735,7 @@ function DefectForm({
   area,
   areas,
   initial = "",
+  initialSeverity = null,
   onDone,
   onCancel,
 }: {
@@ -369,11 +744,12 @@ function DefectForm({
   area?: string;
   areas?: string[];
   initial?: string;
+  initialSeverity?: DefectSeverity | null;
   onDone: () => void;
   onCancel?: () => void;
 }) {
   const [description, setDescription] = useState(initial);
-  const [severity, setSeverity] = useState<DefectSeverity | null>(null);
+  const [severity, setSeverity] = useState<DefectSeverity | null>(initialSeverity);
   const [where, setWhere] = useState(area ?? "");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -445,8 +821,8 @@ function DefectSummary({ defect, editable, onChange }: { defect: Defect; editabl
   const remove = api.inspection.removeDefect.useMutation({ onSuccess: onChange });
   return (
     <div className="bg-ink-50/70 mt-2 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-[13px]">
-      <SeverityBadge severity={defect.severity} />
-      <span className="text-ink-700 min-w-0 flex-1">{defect.description}</span>
+      <DefectBadge defect={defect} />
+      <span className={`min-w-0 flex-1 ${defect.status === "CHECKED" ? "text-ink-500 line-through" : "text-ink-700"}`}>{defect.description}</span>
       <span className="text-ink-500 text-[11px]">{defect.photos.length ? `${defect.photos.length} photo${defect.photos.length === 1 ? "" : "s"}` : ""}</span>
       {editable && !defect.task && defect.status === "OPEN" && (
         <button type="button" onClick={() => remove.mutate({ id: defect.id })} className="text-ink-500 text-[12px] hover:text-[#c03654]">
@@ -470,12 +846,12 @@ function DefectCard({ defect, onChange, onReadiness }: { defect: Defect; onChang
   return (
     <li className="border-ink-200/60 rounded-xl border p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <SeverityBadge severity={defect.severity} />
-        <span className="text-ink-500 text-[11px] font-medium tracking-wider uppercase">{defectStatusLabels[defect.status]}</span>
+        <DefectBadge defect={defect} />
+        {defect.status === "OPEN" && <span className="text-ink-500 text-[11px] font-medium tracking-wider uppercase">{defectStatusText(defect)}</span>}
       </div>
       <p className="text-ink-900 mt-1 text-[14px]">
         {defect.area ? <span className="text-ink-500">{defect.area}: </span> : null}
-        {defect.description}
+        {defect.headline}
       </p>
       {defect.photos.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -523,7 +899,7 @@ function DefectCard({ defect, onChange, onReadiness }: { defect: Defect; onChang
           </>
         )}
       </div>
-      {tasking && <DefectTaskPopup defect={defect} onClose={() => setTasking(false)} onDone={() => (setTasking(false), onChange())} />}
+      {tasking && <DefectTaskPopup defect={{ ...defect, description: defect.headline }} onClose={() => setTasking(false)} onDone={() => (setTasking(false), onChange())} />}
     </li>
   );
 }

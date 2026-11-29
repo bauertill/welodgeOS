@@ -10,14 +10,35 @@ import { z } from "zod";
  * and checked, the apartment is Ready for check-in.
  */
 
-export type ChecklistItem = { id: string; label: string; /** Inventory: how many there should be; empty for "count it". */ expected: number | null };
+export type ChecklistItem = {
+  id: string;
+  label: string;
+  /** Inventory: how many there should be; empty for "count it". */
+  expected: number | null;
+  /** Facility: measured as well as ticked — the Wi-Fi's speed, with a screenshot of the test. */
+  speedTest?: boolean;
+  /** On an inspection only: added there by the inspector, waiting for the office (doc §6.10). */
+  suggestionId?: string;
+};
 export type ChecklistSection = { id: string; kind: "facility" | "inventory"; area: string; items: ChecklistItem[] };
 
 export const checklistItem = z.object({
   id: z.string().min(1).max(40),
   label: z.string().trim().min(1, "Every item needs a name.").max(200),
   expected: z.number().int().min(0).max(999).nullable(),
+  speedTest: z.boolean().optional(),
+  suggestionId: z.string().max(40).optional(),
 });
+
+/**
+ * Whether an item gets a speed test (doc §6.10, the owner 2026-11-29: "wi-fi also needs a speed
+ * test and a field to enter the result with a screenshot"): as set on the checklist, else any
+ * Wi-Fi or internet item — so checklists made before the setting existed get it too.
+ */
+export const isSpeedTest = (item: Pick<ChecklistItem, "label" | "speedTest">) => item.speedTest ?? /wi-?fi|internet/i.test(item.label);
+
+/** The site the inspector runs the test on — download, upload and ping on one screen. */
+export const speedTestUrl = "https://www.speedtest.net/";
 export const checklistSection = z.object({
   id: z.string().min(1).max(40),
   kind: z.enum(["facility", "inventory"]),
@@ -54,7 +75,9 @@ export const severityStyles: Record<DefectSeverity, string> = {
 };
 export const severityOrder: DefectSeverity[] = ["BEFORE_CHECK_IN", "MUST_FIX", "DOCUMENT", "NOT_SURE"];
 
-export const defectStatusLabels: Record<DefectStatus, string> = { OPEN: "To fix", FIXED: "Fixed — to check", CHECKED: "Checked" };
+export const defectStatusLabels: Record<DefectStatus, string> = { OPEN: "To fix", FIXED: "Fixed — to check", CHECKED: "Fixed and checked" };
+/** Where a defect stands, in words: one just documented is on record, not to fix. */
+export const defectStatusText = (defect: { severity: DefectSeverity; status: DefectStatus }) => (defect.severity === "DOCUMENT" && defect.status === "OPEN" ? "On record" : defectStatusLabels[defect.status]);
 export const inspectionStatusLabels: Record<InspectionStatus, string> = { PLANNED: "Planned", IN_PROGRESS: "Under way", DONE: "Done" };
 
 /** A defect stops the check-in until it is checked as fixed: fix-before-check-in, and anything nobody has judged yet. */
@@ -94,6 +117,37 @@ export function readinessOf(latest: { status: InspectionStatus } | null, defects
   return "READY";
 }
 
+/**
+ * A checklist with one more item, in the area of that name (any case) and kind — or a new area at
+ * the end of that kind's areas. Used for an item an inspector suggests (doc §6.10).
+ */
+export function withItem(sections: ChecklistSection[], kind: ChecklistSection["kind"], area: string, item: ChecklistItem): ChecklistSection[] {
+  const at = sections.findIndex((section) => section.kind === kind && section.area.trim().toLowerCase() === area.trim().toLowerCase());
+  if (at >= 0) return sections.map((section, index) => (index === at ? { ...section, items: [...section.items, item] } : section));
+  const lastOfKind = sections.map((section) => section.kind).lastIndexOf(kind);
+  const added: ChecklistSection = { id: newId(), kind, area: area.trim(), items: [item] };
+  return lastOfKind < 0 ? [...sections, added] : [...sections.slice(0, lastOfKind + 1), added, ...sections.slice(lastOfKind + 1)];
+}
+
+/**
+ * A defect as it reads anywhere — the inbox, a task, a report (the owner 2026-11-29: "If the person
+ * does not give proper notes you would have no idea what 'missing' is"): the checklist item it was
+ * found on goes first, unless the words already name it. "Missing" on the bedside lamp reads
+ * "Bedside lamp — Missing".
+ */
+export function defectHeadline(description: string, itemLabel: string | null | undefined) {
+  if (!itemLabel) return description;
+  const name = itemLabel.replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
+  return description.toLowerCase().includes(name) ? description : `${itemLabel} — ${description}`;
+}
+
+/** Rooms in the order a building is walked: 2 before 10, 101 before 201; ours by number where it has none. */
+export function compareUnits(a: { unitNumber: string | null; slotNumber: number }, b: { unitNumber: string | null; slotNumber: number }) {
+  if (a.unitNumber && b.unitNumber) return a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true });
+  if (a.unitNumber || b.unitNumber) return a.unitNumber ? -1 : 1;
+  return a.slotNumber - b.slotNumber;
+}
+
 /** A missing item, written for the defect: "2 missing Spoons (Kitchen)". */
 export const missingText = (label: string, missing: number, area: string) => `${missing} missing ${label.replace(/\s*\(\s*\d*\s*\)\s*$/, "")} (${area})`;
 
@@ -101,69 +155,90 @@ const items = (...rows: (string | [string, number])[]): ChecklistItem[] =>
   rows.map((row) => (Array.isArray(row) ? { id: newId(), label: row[0], expected: row[1] } : { id: newId(), label: row, expected: null }));
 
 /**
- * The standard apartment checklist, from the check-in inspection sheets used
- * at EXPO Osaka 2025 (Bay Wheel, Eslead, moco): kept in OS and changed there.
- * Counts are a starting point — each room type is adjusted to what is there.
+ * The standard apartment checklist. Built from the check-in inspection sheets used at EXPO Osaka
+ * 2025 (Bay Wheel, Eslead, moco), then made for apartments in the United States — Los Angeles for
+ * LA28 (the owner, 2026-11-29: "Lets remove rice cooker. That was for Japan"): what was Japanese
+ * (rice cooker, chopsticks, room slippers, shoehorn, sanitary box, drying rack) is out; what a US
+ * apartment has and an inspector should see (dishwasher, oven, garbage disposal, dryer, smoke and
+ * carbon monoxide alarms, thermostat, blinds) is in; floors, walls and ceilings are checked in every
+ * room. Kept in OS and changed there; counts are a starting point — each property is adjusted to
+ * what is there.
  */
 export function standardChecklist(): ChecklistSection[] {
   const section = (kind: ChecklistSection["kind"], area: string, list: ChecklistItem[]): ChecklistSection => ({ id: newId(), kind, area, items: list });
+  const surfaces = "Floor, walls and ceiling";
   return [
-    section("facility", "Entrance", items("Doorbell", "Main door lock", "Light", "Floor / wall")),
-    section("facility", "Living room", items("Intercom", "Light", "Floor / wall", "Wi-Fi", "Hot water system", "AC")),
-    section("facility", "Bedroom", items("Door", "Light", "Floor / wall", "AC", "Closet")),
-    section("facility", "Kitchen", items("Light (above the sink)", "Fan (above the stove)", "Floor / wall", "Kitchen cabinets (drawers and handles)", "Sink cabinet (drawers and handles)", "Cooking stove")),
-    section("facility", "Bathroom", items("Toilet (seat and flushing)", "Shower and hot water", "Washing machine", "Light", "Floor / wall", "Mirror", "Fan")),
-    section("facility", "Balcony", items("Light", "Floor / wall")),
-    section("inventory", "Entrance", items(["Room slippers", 4], ["Umbrella stand", 1], ["Shoehorn", 1])),
+    section("facility", "Entrance", items("Main door and lock", "Doorbell / intercom", "Light", surfaces, "Smoke alarm")),
+    section(
+      "facility",
+      "Living room",
+      items("Light", surfaces, "Windows and blinds", "AC and heating", "Thermostat", "Wi-Fi", "TV", "Power outlets").map((item) => (item.label === "Wi-Fi" ? { ...item, speedTest: true } : item)),
+    ),
+    section("facility", "Bedroom", items("Door", "Light", surfaces, "Windows and blinds", "Closet", "Smoke alarm")),
+    section(
+      "facility",
+      "Kitchen",
+      items("Light", surfaces, "Stove", "Oven", "Range hood (fan and light)", "Refrigerator and freezer", "Dishwasher", "Sink and faucet", "Garbage disposal", "Cabinets and drawers"),
+    ),
+    section("facility", "Bathroom", items("Toilet (seat and flushing)", "Shower / tub and hot water", "Sink and faucet", "Light", surfaces, "Mirror", "Exhaust fan")),
+    section("facility", "Laundry", items("Washer", "Dryer")),
+    section("facility", "Safety", items("Carbon monoxide alarm", "Fire extinguisher", "Water heater")),
+    section("facility", "Balcony / patio", items("Light", surfaces, "Door and lock")),
+    section("inventory", "Entrance", items(["Keys / fobs", 2])),
     section(
       "inventory",
       "Living room",
-      items(["TV and remote", 1], ["AC remote", 1], ["Dining table", 1], ["Dining chairs", 4], ["Sofa", 1], ["Vacuum cleaner", 1], ["Box tissue", 1], ["Trash bin", 1], ["User guide", 1]),
+      items(["TV remote", 1], ["Sofa", 1], ["Coffee table", 1], ["Dining table", 1], ["Dining chairs", 4], ["Lamp", 1], ["Vacuum cleaner", 1], ["Trash can", 1], ["Guest guide", 1]),
     ),
     section(
       "inventory",
       "Bedroom",
-      items(["Bed", 1], ["Bed sheet", 1], ["Pillows", 2], ["Pillow covers", 2], ["Blanket", 1], ["Bath towel", 1], ["Face towel", 1], ["Side table", 1], ["Bedside lamp", 1], ["Hangers", 6], ["Trash bin", 1]),
+      items(["Bed", 1], ["Mattress protector", 1], ["Sheet set", 1], ["Pillows", 2], ["Pillowcases", 2], ["Comforter / duvet", 1], ["Nightstand", 1], ["Bedside lamp", 1], ["Hangers", 10], ["Iron and ironing board", 1], ["Trash can", 1]),
     ),
     section(
       "inventory",
       "Kitchen",
       items(
-        ["Electric kettle", 1],
         ["Refrigerator", 1],
         ["Microwave", 1],
-        ["Rice cooker", 1],
+        ["Coffee maker", 1],
+        ["Electric kettle", 1],
+        ["Toaster", 1],
         ["Frying pan", 1],
-        ["Pot", 1],
-        ["Plates (large)", 4],
-        ["Plates (small)", 4],
+        ["Saucepans", 2],
+        ["Baking sheet", 1],
+        ["Dinner plates", 4],
+        ["Side plates", 4],
         ["Bowls", 4],
         ["Mugs", 4],
         ["Glasses", 4],
-        ["Spoons", 4],
+        ["Wine glasses", 4],
         ["Forks", 4],
         ["Knives", 4],
-        ["Chopsticks", 4],
-        ["Tea spoons", 4],
-        ["Kitchen knife", 1],
-        ["Chopping board", 1],
+        ["Spoons", 4],
+        ["Teaspoons", 4],
+        ["Chef's knife", 1],
+        ["Cutting board", 1],
         ["Spatula", 1],
-        ["Ladle", 1],
-        ["Strainer", 1],
+        ["Serving spoon", 1],
+        ["Colander", 1],
+        ["Can opener", 1],
+        ["Bottle / wine opener", 1],
         ["Dish rack", 1],
-        ["Dishwashing detergent", 1],
+        ["Dish soap", 1],
+        ["Dishwasher detergent", 1],
         ["Sponge", 1],
-        ["Kitchen paper roll", 1],
+        ["Paper towel roll", 1],
         ["Salt and pepper", 1],
-        ["Trash bins", 2],
+        ["Trash can", 1],
       ),
     ),
     section(
       "inventory",
       "Bathroom",
-      items(["Bath towel", 1], ["Face towel", 1], ["Bath mat", 1], ["Hair dryer", 1], ["Hand soap", 1], ["Shampoo", 1], ["Conditioner", 1], ["Body soap", 1], ["Washing detergent", 1], ["Cleaning spray and sponge", 1], ["Trash bin", 1]),
+      items(["Bath towels", 2], ["Hand towels", 2], ["Washcloths", 2], ["Bath mat", 1], ["Hair dryer", 1], ["Hand soap", 1], ["Shampoo", 1], ["Conditioner", 1], ["Body wash", 1], ["Toilet paper rolls", 2], ["Toilet brush", 1], ["Plunger", 1], ["Trash can", 1]),
     ),
-    section("inventory", "Toilet", items(["Toilet paper rolls", 2], ["Toilet brush", 1], ["Sanitary box", 1])),
-    section("inventory", "Balcony", items(["Clothes drying rack", 1], ["Slippers", 1])),
+    section("inventory", "Laundry", items(["Laundry detergent", 1], ["Laundry basket", 1])),
+    section("inventory", "Safety", items(["First aid kit", 1], ["Flashlight", 1])),
   ];
 }

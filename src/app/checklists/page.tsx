@@ -12,7 +12,7 @@ export default async function ChecklistsPage() {
   if (!session?.user) redirect("/signin");
   return (
     <>
-      <PageHeader title="Inspection checklists" subtitle="The standard apartment checklists — what to check works, and what should be there. Each room type starts from one and can be adjusted." />
+      <PageHeader title="Inspection checklists" subtitle="The standard checklists — what to check works, and what should be there. Each property gets its own copy, and each room type can adjust its own, on an event's Operations tab." />
       <ChecklistTemplates />
     </>
   );

@@ -131,14 +131,20 @@ model Event {
   /// We Lodge's contact for guests at this event — who they call, on the
   /// client's property information page (doc §6.8).
   guestContact          String?
+  /// The local emergency numbers, on every guest's room page (doc §6.11): "Fire, ambulance, police: 911".
+  emergencyNumbers      String?
+  /// Where the event is, for the guests' pages: their room's details show from the arrival morning
+  /// there (doc §6.11) — "America/Los_Angeles". Empty: Europe/Zurich, the office's.
+  timeZone              String?
+  guestRoomInfo         GuestRoomInfo[]
   roomingVersions       RoomingVersion[]
   roomingSubmissions    RoomingSubmission[]
   inspections           Inspection[]
   defects               Defect[]
   artifacts             Artifact[]
+  siteVisits            SiteVisit[]
 
   @@index([startDate])
-  siteVisits SiteVisit[]
 }
 
 /// What kind of place guests need to reach (doc §3.7). The category drives
@@ -155,15 +161,15 @@ enum PlaceCategory {
 /// universities — shown or hidden together. Distances are measured to the
 /// places of the layers that say so.
 model MapLayer {
-  id       String  @id @default(cuid())
-  event    Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  eventId  String
-  name     String
+  id          String  @id @default(cuid())
+  event       Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId     String
+  name        String
   /// "#614fc9" — its places' colour on the map.
-  color    String
+  color       String
   /// Distances and travel times are measured to its places, and a client can pick them as "close to".
-  measured Boolean @default(false)
-  position Int     @default(0)
+  measured    Boolean @default(false)
+  position    Int     @default(0)
   /// Shown under our properties' Hotels or Apartments layer, ticked on and
   /// off with it (the owner, 2026-11-24: "merge hotels (research) with
   /// Hotels") — "hotels", "apartments", or empty for a layer of its own.
@@ -338,11 +344,18 @@ model Property {
   contractingSubmittedAt  DateTime?
 
   /// The monday.com item this property was imported from — a second import fills it, never duplicates it.
-  mondayId String? @unique
+  mondayId       String?         @unique
+  siteVisitUnits SiteVisitUnit[]
+
+  /// Its own inspection checklist (doc §6.10, the owner 2026-11-29: "these lists will change from
+  /// property to property … a different copy for each property") — copied from the standard one the
+  /// first time it is changed; empty, the standard. A room type's own checklist goes before it.
+  /// [{ id, kind, area, items: [{ id, label, expected, speedTest? }] }]
+  checklist            Json?
+  checklistSuggestions ChecklistSuggestion[]
 
   @@index([name])
   @@index([city])
-  siteVisitUnits SiteVisitUnit[]
 }
 
 /// A room type at a hotel, or a unit type in an apartment building. Both are
@@ -534,25 +547,25 @@ model Contractor {
 /// in its currency, with the quote's file or link. Accepted, it becomes the
 /// contractor's supplier contract.
 model ContractorQuote {
-  id           String          @id @default(cuid())
-  contractor   Contractor      @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  id           String                @id @default(cuid())
+  contractor   Contractor            @relation(fields: [contractorId], references: [id], onDelete: Cascade)
   contractorId String
   /// "Furniture for 40 apartments"
   title        String
   amountCents  Int?
-  currency     String          @default("USD")
-  receivedOn   DateTime?       @db.Date
-  validUntil   DateTime?       @db.Date
-  status       QuotationStatus @default(RECEIVED)
+  currency     String                @default("USD")
+  receivedOn   DateTime?             @db.Date
+  validUntil   DateTime?             @db.Date
+  status       QuotationStatus       @default(RECEIVED)
   documentUrl  String?
   notes        String?
   /// The contract made from it, once accepted.
-  contract     Contract?       @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  contractId   String?         @unique
-  createdBy    User?           @relation("ContractorQuoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  contract     Contract?             @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  contractId   String?               @unique
+  createdBy    User?                 @relation("ContractorQuoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdById  String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
   /// What it is made of, when quoted line by line (transport: each vehicle
   /// type and how many). With lines, the total is their sum; without, the amount.
   lines        ContractorQuoteLine[]
@@ -605,25 +618,25 @@ enum SiteVisitVerdict {
 /// room by room, the issues and the videos. Shown on each property visited
 /// (and its provider), and full size as a printable report.
 model SiteVisit {
-  id        String    @id @default(cuid())
+  id         String    @id @default(cuid())
   /// "Babak Apartment Visits"
-  title     String
-  visitedOn DateTime  @db.Date
+  title      String
+  visitedOn  DateTime  @db.Date
   /// Who went, in words: "Alex Lingois and Eric".
-  visitors  String?
+  visitors   String?
   /// Who showed us round: "Minerva".
-  guide     String?
+  guide      String?
   /// The opening paragraph.
-  summary   String?
-  event     Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  eventId   String?
+  summary    String?
+  event      Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  eventId    String?
   /// The landlord or chain the properties belong to, when one.
-  provider  Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  provider   Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
   providerId String?
-  author    User?     @relation("SiteVisitAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  authorId  String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  author     User?     @relation("SiteVisitAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  authorId   String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   units SiteVisitUnit[]
 
@@ -633,29 +646,29 @@ model SiteVisit {
 
 /// One property (or unit) in a site visit report.
 model SiteVisitUnit {
-  id         String           @id @default(cuid())
-  visit      SiteVisit        @relation(fields: [visitId], references: [id], onDelete: Cascade)
-  visitId    String
-  property   Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  propertyId String?
+  id          String            @id @default(cuid())
+  visit       SiteVisit         @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId     String
+  property    Property?         @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyId  String?
   /// Its heading: "Unit 209 · 1540 6th St (Livorno)".
-  label      String
-  position   Int              @default(0)
-  verdict    SiteVisitVerdict?
+  label       String
+  position    Int               @default(0)
+  verdict     SiteVisitVerdict?
   /// The badge in our own words, when the standard one does not say it: "Stronger option out of the 3".
   verdictNote String?
   /// The one or two lines that sum it up.
-  conclusion String?
+  conclusion  String?
   /// More in words — what could be seen when a walk-through was not possible.
-  notes      String?
+  notes       String?
   /// The side-by-side facts: [{ label: "Sleeps", value: "4 in twin beds" }].
-  glance     Json             @default("[]")
+  glance      Json              @default("[]")
   /// Room by room: [{ area: "Bedroom 1", seen: "2 twin beds…" }].
-  areas      Json             @default("[]")
+  areas       Json              @default("[]")
   /// Issues and needs: [{ title: "Walls", text: "need repainting", videoUrl?, at? }].
-  issues     Json             @default("[]")
+  issues      Json              @default("[]")
   /// The videos: [{ name, url }].
-  videos     Json             @default("[]")
+  videos      Json              @default("[]")
 
   @@index([visitId])
   @@index([propertyId])
@@ -765,6 +778,10 @@ model ScoutingEntry {
   blockExpiry         DateTime? @db.Date
   roomingListDeadline DateTime? @db.Date
   minimumStayNights   Int?
+
+  /// Operations (doc §6.10): whether its rooms we hold are inspected before check-in. Empty: by
+  /// kind — an apartment yes, a hotel or aparthotel no — until the team adds it or takes it off.
+  inspectRooms Boolean?
 
   @@unique([eventId, propertyId])
   @@index([eventId])
@@ -1156,14 +1173,14 @@ model Contract {
   acquisitionNights RoomNight[]            @relation("AcquisitionContract")
   salesNights       RoomNight[]            @relation("SalesContract")
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  /// The contractor quote it was made from (doc §3.11).
+  contractorQuote ContractorQuote?
 
   @@index([eventId])
   @@index([propertyId])
   @@index([clientId])
-  /// The contractor quote it was made from (doc §3.11).
-  contractorQuote ContractorQuote?
 }
 
 /// One payment a contract schedules — a share of its total, or a set amount.
@@ -1352,6 +1369,13 @@ model User {
   contractorFiles        ContractorFile[]     @relation("ContractorFileAddedBy")
   siteVisits             SiteVisit[]          @relation("SiteVisitAuthor")
   storedFiles            StoredFile[]         @relation("StoredFileUploadedBy")
+
+  /// Approves what inspectors suggest adding to a checklist (doc §6.10, the owner 2026-11-29:
+  /// "Ami would have the power to approve the edits, just so that things don't get too crazy").
+  approvesChecklists          Boolean               @default(false)
+  checklistSuggestions        ChecklistSuggestion[] @relation("ChecklistSuggestedBy")
+  checklistSuggestionsDecided ChecklistSuggestion[] @relation("ChecklistSuggestionDecidedBy")
+  guestRoomInfoUpdated        GuestRoomInfo[]       @relation("GuestRoomInfoUpdatedBy")
 }
 
 // --- The team: profiles and internal chat (doc §2.7) --------------------------
@@ -1853,8 +1877,9 @@ model SalesRequest {
   roomingStays       RoomingStay[]
   roomingSubmissions RoomingSubmission[]
   /// Extra guest details this client's list asks for (doc §6.9): any of gender,
-  /// nationality, passport, email — name and arrival are always asked.
-  roomingFields      String[]            @default([])
+  /// nationality, passport, email — name and arrival are always asked. Email is always asked since
+  /// 2026-11-29: each guest's own, active email is where their check-in information goes (§6.11).
+  roomingFields      String[]            @default(["email"])
 
   @@index([clientId])
   @@index([eventId])
@@ -1987,6 +2012,7 @@ model RoomSlot {
   roomingStays RoomingStay[]
   inspections  Inspection[]
   defects      Defect[]
+  guestInfo    GuestRoomInfo[]
 
   @@unique([categoryId, slotNumber])
   @@index([categoryId])
@@ -2262,10 +2288,10 @@ model Task {
   contractor      Contractor?           @relation(fields: [contractorId], references: [id], onDelete: SetNull)
   contractorId    String?
 
-  comments TaskComment[]
+  comments   TaskComment[]
   /// Files put on the task (doc §2.8, 2026-11-18).
-  files    TaskFile[]
-  links    TaskLink[]
+  files      TaskFile[]
+  links      TaskLink[]
   /// The apartment inspection it is for, or the defect it fixes (doc §6.10).
   inspection Inspection?
   defect     Defect?
@@ -2381,6 +2407,10 @@ enum NotificationKind {
   CANCELLATION_DUE
   /// A client submitted their rooming list (or the team saved a version) — emailed to whoever looks after the property (doc §6.9, 2026-11-24).
   ROOMING_SUBMITTED
+  /// Something an inspector suggests adding to a property's checklist — to those who approve it.
+  CHECKLIST_SUGGESTION
+  /// A guest reported a problem from their room page — emailed at once (doc §6.11).
+  GUEST_ISSUE
 }
 
 /// Which deadline reminders have gone out (doc §7.1), so none is sent twice:
@@ -2992,6 +3022,24 @@ model RoomingStay {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  /// The guests' room page (doc §6.11): its private link, when it was emailed to them, and their
+  /// check-in inspection report — the email they gave to open it, when (the 24 hours start then),
+  /// and when they said it all matches.
+  guestToken        String?   @unique
+  guestLinkSentAt   DateTime?
+  guestEmail        String?
+  reportOpenedAt    DateTime?
+  reportConfirmedAt DateTime?
+  /// Check-in at the property (doc §6.11, the owner 2026-11-29): when our person on site checked the
+  /// guests in, and whether a physical key was handed over.
+  checkedInAt       DateTime?
+  checkedInById     String?
+  keyHandedOver     Boolean   @default(false)
+  /// A photo of each guest's passport, sent from their room page — kept privately, for the team only:
+  /// [{ guest, url, name, at }].
+  passports         Json      @default("[]")
+  defects           Defect[]
+
   @@index([salesRequestId])
   @@index([slotId])
 }
@@ -3120,15 +3168,15 @@ enum InspectionStatus {
 /// One apartment walked through before check-in (doc §6.10): one of the team, a dump of photos,
 /// the checklist ticked and counted, and what is not right recorded as defects.
 model Inspection {
-  id          String           @id @default(cuid())
-  event       Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  id          String                @id @default(cuid())
+  event       Event                 @relation(fields: [eventId], references: [id], onDelete: Cascade)
   eventId     String
   /// The apartment — a room of ours at the property (its unit number on the slot).
-  slot        RoomSlot         @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  slot        RoomSlot              @relation(fields: [slotId], references: [id], onDelete: Cascade)
   slotId      String
-  status      InspectionStatus @default(PLANNED)
-  scheduledOn DateTime?        @db.Date
-  inspector   User?            @relation("InspectionInspector", fields: [inspectorId], references: [id], onDelete: SetNull)
+  status      InspectionStatus      @default(PLANNED)
+  scheduledOn DateTime?             @db.Date
+  inspector   User?                 @relation("InspectionInspector", fields: [inspectorId], references: [id], onDelete: SetNull)
   inspectorId String?
   /// The checklist as it stood when the inspection was planned — later changes to it do not move it.
   checklist   Json
@@ -3136,15 +3184,16 @@ model Inspection {
   startedAt   DateTime?
   finishedAt  DateTime?
   /// The inspector's task on the board.
-  task        Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  taskId      String?          @unique
-  createdBy   User?            @relation("InspectionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  task        Task?                 @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  taskId      String?               @unique
+  createdBy   User?                 @relation("InspectionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdById String?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
   defects     Defect[]
   results     InspectionResult[]
   photos      InspectionPhoto[]
+  suggestions ChecklistSuggestion[]
 
   @@index([eventId])
   @@index([slotId])
@@ -3152,18 +3201,46 @@ model Inspection {
 
 /// One checklist item's answer on an inspection: works or not (facility), how many (inventory).
 model InspectionResult {
-  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
-  inspectionId String
-  itemId       String
-  ok           Boolean?
-  count        Int?
-  note         String?
-  updatedAt    DateTime   @updatedAt
+  inspection     Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  inspectionId   String
+  itemId         String
+  ok             Boolean?
+  count          Int?
+  note           String?
+  /// Not applicable here — not in this apartment, not this kind of room. Counts as checked; no defect.
+  notApplicable  Boolean    @default(false)
+  /// A speed test (Wi-Fi): what it measured, in megabits a second, and a screenshot of the result.
+  downloadMbps   Float?
+  uploadMbps     Float?
+  screenshotUrl  String?
+  screenshotName String?
+  updatedAt      DateTime   @updatedAt
 
   @@id([inspectionId, itemId])
 }
 
 /// A photo from the inspection's dump — every angle, before the guests arrive.
+/// What the guests of one room need that is the room's own (doc §6.11, the owner 2026-11-29, from the
+/// Osaka apartment guidelines): its codes and Wi-Fi, and anything else about it — per event, since
+/// codes change. Shown on the guests' room page only while their stay is on.
+model GuestRoomInfo {
+  id           String   @id @default(cuid())
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId      String
+  slot         RoomSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  slotId       String
+  entranceCode String?
+  roomCode     String?
+  wifiName     String?
+  wifiPassword String?
+  notes        String?
+  updatedBy    User?    @relation("GuestRoomInfoUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById  String?
+  updatedAt    DateTime @updatedAt
+
+  @@unique([eventId, slotId])
+}
+
 model InspectionPhoto {
   id           String     @id @default(cuid())
   inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
@@ -3172,6 +3249,44 @@ model InspectionPhoto {
   name         String?
   createdAt    DateTime   @default(now())
 
+  @@index([inspectionId])
+}
+
+enum SuggestionStatus {
+  /// Waiting for the office.
+  PENDING
+  /// On the property's checklist from now on.
+  APPROVED
+  /// Not added — it stays on the inspection it was found on.
+  DECLINED
+}
+
+/// An item an inspector found that the checklist does not have — dessert forks, a second TV — with
+/// how many, suggested from the inspection (doc §6.10). Counted on that inspection at once; added to
+/// the property's checklist only once someone who approves checklists says yes.
+model ChecklistSuggestion {
+  id            String           @id @default(cuid())
+  inspection    Inspection       @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  inspectionId  String
+  property      Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId    String
+  /// The room type it was found in — its own checklist gets it, if it has one.
+  categoryId    String?
+  /// The id it has on the inspection, and keeps on the checklist once approved.
+  itemId        String
+  kind          String
+  area          String
+  label         String
+  expected      Int?
+  status        SuggestionStatus @default(PENDING)
+  suggestedBy   User?            @relation("ChecklistSuggestedBy", fields: [suggestedById], references: [id], onDelete: SetNull)
+  suggestedById String?
+  decidedBy     User?            @relation("ChecklistSuggestionDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedById   String?
+  decidedAt     DateTime?
+  createdAt     DateTime         @default(now())
+
+  @@index([status])
   @@index([inspectionId])
 }
 
@@ -3184,6 +3299,15 @@ enum DefectSeverity {
   DOCUMENT
   /// The person on site could not say: the office decides.
   NOT_SURE
+}
+
+enum DefectSource {
+  /// Found by the team, on an inspection.
+  TEAM
+  /// A problem a guest reported from their room page during the stay.
+  GUEST
+  /// Something a guest says does not match the check-in inspection report, within its 24 hours.
+  GUEST_CHECK_IN
 }
 
 enum DefectStatus {
@@ -3212,6 +3336,12 @@ model Defect {
   status       DefectStatus   @default(OPEN)
   /// [{ url, name }]
   photos       Json           @default("[]")
+  /// Who found it: the team on an inspection, or a guest from their room page (doc §6.11).
+  source       DefectSource   @default(TEAM)
+  /// The guests' stay it was reported from, and who sent it.
+  stay         RoomingStay?   @relation(fields: [stayId], references: [id], onDelete: SetNull)
+  stayId       String?
+  reporterName String?
   /// The cleaning, maintenance or other task that fixes it.
   task         Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
   taskId       String?        @unique

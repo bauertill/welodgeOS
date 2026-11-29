@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocksCheckIn, checklistInput, missingText, readinessOf, standardChecklist } from "~/lib/inspections";
+import { blocksCheckIn, checklistInput, missingText, readinessOf, standardChecklist, withItem, defectHeadline, compareUnits, type ChecklistSection } from "~/lib/inspections";
 
 describe("apartment readiness (doc §6.10)", () => {
   it("follows the inspection until it is done", () => {
@@ -29,5 +29,43 @@ describe("apartment readiness (doc §6.10)", () => {
     expect(checklistInput.safeParse(sections).success).toBe(true);
     expect(sections.some((section) => section.kind === "facility")).toBe(true);
     expect(sections.some((section) => section.kind === "inventory" && section.items.some((item) => item.label === "Knives" && item.expected === 4))).toBe(true);
+  });
+});
+
+describe("withItem", () => {
+  const base: ChecklistSection[] = [
+    { id: "a", kind: "facility", area: "Kitchen", items: [] },
+    { id: "b", kind: "inventory", area: "Kitchen", items: [{ id: "k", label: "Knives", expected: 4 }] },
+    { id: "c", kind: "inventory", area: "Bedroom", items: [] },
+  ];
+  it("adds to the area of that name and kind", () => {
+    const out = withItem(base, "inventory", "kitchen ", { id: "d", label: "Dessert forks", expected: 6 });
+    expect(out[1]!.items.map((item) => item.label)).toEqual(["Knives", "Dessert forks"]);
+    expect(out[0]!.items).toEqual([]);
+  });
+  it("makes a new area after the last of that kind", () => {
+    const out = withItem(base, "facility", "Terrace", { id: "e", label: "Awning", expected: null });
+    expect(out.map((section) => section.area)).toEqual(["Kitchen", "Terrace", "Kitchen", "Bedroom"]);
+  });
+});
+
+describe("defectHeadline", () => {
+  it("puts the item first when the words do not name it", () => {
+    expect(defectHeadline("Missing", "Bedside lamp")).toBe("Bedside lamp — Missing");
+  });
+  it("leaves words that already name it", () => {
+    expect(defectHeadline("Refrigerator — needs cleaning", "Refrigerator")).toBe("Refrigerator — needs cleaning");
+    expect(defectHeadline("1 missing Hangers (Bedroom)", "Hangers")).toBe("1 missing Hangers (Bedroom)");
+    expect(defectHeadline("Light flickers", "Light (above the sink)")).toBe("Light flickers");
+  });
+  it("leaves a defect with no item", () => {
+    expect(defectHeadline("Bad smell", null)).toBe("Bad smell");
+  });
+});
+
+describe("compareUnits", () => {
+  it("walks the building in number order", () => {
+    const rooms = [{ unitNumber: "201", slotNumber: 1 }, { unitNumber: "12", slotNumber: 2 }, { unitNumber: "102", slotNumber: 3 }, { unitNumber: null, slotNumber: 4 }];
+    expect([...rooms].sort(compareUnits).map((room) => room.unitNumber)).toEqual(["12", "102", "201", null]);
   });
 });

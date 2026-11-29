@@ -1,6 +1,6 @@
 "use client";
 
-import { newId, type ChecklistSection } from "~/lib/inspections";
+import { isSpeedTest, newId, type ChecklistSection } from "~/lib/inspections";
 
 /**
  * An inspection checklist, edited (doc §6.10): area by area, what should work
@@ -64,6 +64,17 @@ export function ChecklistEditor({ sections, onChange }: { sections: ChecklistSec
                         aria-label="Item"
                         className="border-ink-200 focus:border-brand-400 min-w-0 flex-1 rounded-lg border px-2.5 py-1 text-[13px] font-light outline-none"
                       />
+                      {kind === "facility" && (
+                        <label className="text-ink-600 flex shrink-0 items-center gap-1 text-[12px] font-light" title="Measured as well as ticked: download and upload speed, with a screenshot of the test">
+                          <input
+                            type="checkbox"
+                            checked={isSpeedTest(item)}
+                            onChange={(e) => set(section.id, (one) => ({ ...one, items: one.items.map((it) => (it.id === item.id ? { ...it, speedTest: e.target.checked } : it)) }))}
+                            className="accent-brand-500"
+                          />
+                          Speed test
+                        </label>
+                      )}
                       {kind === "inventory" && (
                         <input
                           type="number"
