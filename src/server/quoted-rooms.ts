@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import type { Prisma } from "generated/prisma";
 
 import { spanEnd, unitsOf, type Per } from "~/lib/charged-per";
-import { dayKey, eachNight } from "~/lib/dates";
+import { addDays, dayKey, eachNight } from "~/lib/dates";
 import { formatRange } from "~/lib/format";
 import { percentTaxes, taxName } from "~/lib/taxes";
 import { applyInventoryChange } from "~/server/api/routers/inventory";
@@ -63,7 +63,8 @@ export async function raiseRoomTypes(tx: Prisma.TransactionClient, actorId: stri
  * is bought on the event's stock sheet under the quotation's contract, at the
  * quoted rate, through the inventory's own rules, ledger and undo (§4.7).
  *
- * The rooms picked are the lowest-numbered not yet bought for the whole stay;
+ * The rooms picked are those carrying on this contract's rooms from the period
+ * before or after, then the lowest-numbered not yet bought for the whole stay;
  * rooms already bought under this contract for the stay count towards the
  * line, so doing it twice buys nothing more. All or nothing: a line whose room
  * type has too few rooms stops it, saying what to change.
@@ -101,7 +102,17 @@ export async function buyQuotedRooms(tx: Prisma.TransactionClient, actorId: stri
     ).length;
     const needed = line.rooms - done;
     if (needed <= 0) continue;
-    const free = slots.filter((slot) => slot.roomNights.every((night) => night.acquisitionState !== "BOUGHT")).slice(0, needed);
+    // Rooms bought under this contract the night before or on the last morning come first, so a
+    // quote in periods stays in the same rooms on the stock sheet (as a client's stay does, §4.11).
+    const either = await tx.roomNight.findMany({
+      where: { eventId, slotId: { in: slots.map((slot) => slot.id) }, date: { in: [addDays(line.checkIn, -1), until] }, acquisitionContractId: quotation.contractId, acquisitionState: "BOUGHT" },
+      select: { slotId: true },
+    });
+    const sides = (slotId: string) => either.filter((night) => night.slotId === slotId).length;
+    const free = slots
+      .filter((slot) => slot.roomNights.every((night) => night.acquisitionState !== "BOUGHT"))
+      .sort((a, b) => sides(b.id) - sides(a.id))
+      .slice(0, needed);
     if (free.length < needed) {
       throw new TRPCError({
         code: "BAD_REQUEST",

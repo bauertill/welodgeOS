@@ -1829,8 +1829,9 @@ or removed from the board.
 **Accepted is bought** (the owner, 2026-11-05: "adding the rooms and accepting the quote
 should automatically add them to the inventory"). *Accept and make the contract* also
 **buys the quotation's rooms on the event's stock sheet**, under the new contract: each line's
-rooms of its room type, for its stay, at its rate — the lowest-numbered rooms not yet bought
-for the whole stay — through the inventory's own rules, written to *What changed* with the
+rooms of its room type, for its stay, at its rate — the rooms this contract already has the
+night before or on the last morning first, so periods carry on in the same rooms, then the
+lowest-numbered rooms not yet bought for the whole stay — through the inventory's own rules, written to *What changed* with the
 reason "Quotation accepted: …" and undone there like any change (§4.7). The stay may run
 outside the event's own dates (a pre or post period). **All or nothing**: a line for more
 rooms than its room type has, or than are free to buy, stops it — no contract, nothing
@@ -2671,7 +2672,11 @@ be held by hand on the stock sheet for the request.
   those we have bought, and — if fewer are bought than asked for — that blocking or selling
   them sells ahead of what we hold and makes us short (§4.4).
 - **The system picks the rooms**: ones free for the whole stay — in inventory every night,
-  and held by no other client — bought ones first, then the lowest room numbers. The
+  and held by no other client — first the rooms this client already has the night before
+  check-in or on check-out night, so a stay booked in periods carries on in the same rooms
+  and reads as one booking on the stock sheet (the owner 2026-11-30: FDFA's third period
+  landed one room over and looked like 11 rooms instead of 10); then bought ones, then the
+  lowest room numbers. The
   message afterwards names them (*"Blocked 4 rooms (#1, #2, #3, #4) — 32 room-nights"*). A
   room this client already holds on any of those nights is not picked again. If not enough
   are free, nothing is done, and it says how many are.
