@@ -408,6 +408,20 @@ async function roomsFor(
     },
   });
   const hard = (state: string) => state === "BLOCKED" || state === "SOLD";
+  // The client's nights either side of the stay: a room they hold the night
+  // before check-in, or on check-out night, is the same room carrying on.
+  const either = await db.roomNight.findMany({
+    where: {
+      eventId: input.eventId,
+      slotId: { in: slots.map((slot) => slot.id) },
+      date: { in: [addDays(input.checkIn, -1), input.checkOut] },
+      clientId: input.clientId,
+      salesState: { in: ["BLOCKED", "SOLD"] },
+    },
+    select: { slotId: true },
+  });
+  const sides = new Map<string, number>();
+  for (const night of either) sides.set(night.slotId, (sides.get(night.slotId) ?? 0) + 1);
   // A room beyond a lowered count only while it still has nights here.
   return slots.filter((slot) => slot.slotNumber <= category.unitCount || slot.roomNights.length > 0).map((slot) => {
     const present = slot.roomNights.length === nightCount;
@@ -420,6 +434,7 @@ async function roomsFor(
       theirs,
       free: !heldByOther && !theirs,
       bought: present && slot.roomNights.every((night) => night.acquisitionState === "BOUGHT"),
+      carriesOn: sides.get(slot.id) ?? 0,
     };
   });
 }
@@ -494,7 +509,9 @@ export async function addRoomsTx(tx: Prisma.TransactionClient, actorId: string, 
   const rooms = await roomsFor(tx, { eventId: request.eventId, categoryId: input.categoryId, clientId: request.clientId, checkIn, checkOut });
   const free = rooms
     .filter((room) => room.free)
-    .sort((a, b) => Number(b.bought) - Number(a.bought) || a.slotNumber - b.slotNumber);
+    // The client's own stay carrying on first (the owner 2026-11-30: FDFA's third period landed one
+    // room over and looked like 11 rooms), then rooms bought, then the lowest room numbers.
+    .sort((a, b) => b.carriesOn - a.carriesOn || Number(b.bought) - Number(a.bought) || a.slotNumber - b.slotNumber);
   if (free.length < input.rooms) {
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -1138,7 +1155,9 @@ export const salesRouter = createTRPCRouter({
   /**
    * Request, block or sell rooms for this request, straight into the event's
    * inventory (doc §4.11). The rooms are picked for the rep — free for every
-   * night of the stay, bought ones first, lowest room numbers first — and the
+   * night of the stay; the rooms the client already has the night before or
+   * after first, so a stay in periods stays in the same rooms; then bought
+   * ones, then lowest room numbers — and the
    * change goes through the same rules, ledger and undo as the stock sheet.
    */
   addRooms: protectedProcedure
