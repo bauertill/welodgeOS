@@ -1011,7 +1011,11 @@ export function InventoryGrid({
                         <div className="sticky left-0 z-10 w-fit px-3">
                         <button
                           type="button"
-                          onClick={() => toggleSet(setExpandedProperties, property.id)}
+                          onClick={() => {
+                            // Opening a hotel opens every room type in it (the owner 2026-11-30); each can still be folded.
+                            if (!propertyOpen) setExpandedCategories((open) => new Set([...open, ...property.categories.map((category) => category.id)]));
+                            toggleSet(setExpandedProperties, property.id);
+                          }}
                           className="text-ink-900 flex items-center gap-1.5 font-medium"
                         >
                           <Chevron open={propertyOpen} />

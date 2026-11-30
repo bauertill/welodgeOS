@@ -1,10 +1,12 @@
 import "~/styles/globals.css";
 
 import { type Metadata } from "next";
+import { Suspense } from "react";
 import { Poppins } from "next/font/google";
 
 import { AppShell } from "~/app/_components/app-shell";
 import { RowClicks } from "~/app/_components/row-clicks";
+import { TrailKeeper } from "~/app/_components/trail";
 import { TRPCReactProvider } from "~/trpc/react";
 
 export const metadata: Metadata = {
@@ -38,6 +40,9 @@ export default function RootLayout({
         <TRPCReactProvider>
           <AppShell>{children}</AppShell>
           <RowClicks />
+          <Suspense fallback={null}>
+            <TrailKeeper />
+          </Suspense>
         </TRPCReactProvider>
       </body>
     </html>

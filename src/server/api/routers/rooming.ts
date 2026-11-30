@@ -7,9 +7,10 @@ import { parseDay } from "~/lib/dates";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
 import { formatDate } from "~/lib/format";
+import { todayAt } from "~/lib/guest-room";
 import { plainEmail, sendEmail } from "~/server/email";
 import { deliverImmediate } from "~/server/notify";
-import { applyImport, markSent, masterList, previewImport, removeStay, roomingList, saveStay, submissionsFor, submitList } from "~/server/rooming";
+import { applyImport, markSent, masterList, previewImport, removeStay, roomingList, roomingOverview, saveStay, submissionsFor, submitList } from "~/server/rooming";
 import { masterWorkbook } from "~/server/rooming-excel";
 
 /** The rooming list (doc §6.9): the team on the sales request, the client by their link. */
@@ -59,6 +60,12 @@ async function byToken(db: Parameters<typeof roomingList>[0], value: string) {
 }
 
 export const roomingRouter = createTRPCRouter({
+  /** Operations' Rooming lists view (doc §6.9): every hotel's list and every client's, what is sent and what is pressing. */
+  overview: protectedProcedure.input(z.object({ eventId: z.string() })).query(async ({ ctx, input }) => {
+    const event = await ctx.db.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { timeZone: true } });
+    return roomingOverview(ctx.db, input.eventId, todayAt(event.timeZone));
+  }),
+
   forRequest: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
     const { request, properties } = await roomingList(ctx.db, input.salesRequestId, { forClient: false });
     return { token: request.roomingToken, madeAt: request.roomingLinkMadeAt, fields: request.roomingFields, client: request.client.name, event: request.event, properties };

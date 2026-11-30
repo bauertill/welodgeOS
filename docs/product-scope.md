@@ -757,6 +757,21 @@ of several) — and *How this works* on the Sales requests page goes straight to
 - **The words are kept with the system** (`src/lib/guide.ts`): a change to how a request is
   worked changes the guide in the same change, as for this document. Who to tell when
   something in it is wrong: the owner.
+- **The operations guide** (the owner, 2026-11-30: "the extensive guide for operations … can we
+  have points we can jump to, or do you suggest one guide per section?"), at `/guide/operations`
+  and on the Guides page. **One guide, not one per view** — the views are one flow, from the
+  rooming lists to the check-out report, and one guide keeps one search and one *I'm stuck* — **with
+  points to jump to**: the contents down the side on a laptop, **Jump to** at the top on a phone (it
+  is read on site), quick links in the banner, and each section at its own address. **Each view of
+  an event's Operations tab has *How this works*** opening its own section. Seventeen sections: the
+  Operations tab, the words we use (where a room stands, how serious a defect is), the calendar,
+  rooming lists at a glance, Pre-Inspections and planning, hotels without inspections, checklists,
+  doing an inspection on a phone, suggesting an item, defects from found to fixed, reports,
+  Apartment Guidelines, check-in, what the guests see (problems and the 24 hours), check-out, the
+  check-out report, and room status on the stock sheet; **the life of a stay** above them (weeks
+  before → the day before → arrival → stay → departure, each linking to its section), and fifteen
+  *I'm stuck* answers. No screenshots yet: they are to be taken of demo data. Its words are in
+  `src/lib/guide-operations.ts` and **change with §6.9–6.12 in the same change**.
 
 ### 2.12 Boards open on a click anywhere on the row (2026-11-27)
 
@@ -775,6 +790,18 @@ already worked this way.
 A scouting list is the long list of properties that *could* be contracted for an event.
 It is research, not inventory: nothing here implies a commercial position.
 
+
+### 2.13 Back goes where you came from (2026-11-30)
+
+The owner: "can this be a standard across the site? If I'm on a page which leads me somewhere
+else, I should be able to click the back button and go back to where I was." Every page's
+**← back link**, top left above its title, now **names the page you came from and returns to it**
+— *← LA28 Olympic Games · Rooming lists*, *← Tasks*, *← Hotel Carmel* — as it was, with its tab and
+where it was scrolled. A page opened from a link, an email or a new tab, with nothing before it,
+shows its usual link to where it belongs instead (a property to its event, a request to Sales
+requests). The pages are remembered per browser tab, only while it is open; a page is named by
+its title, with the view's name beside it where the title alone does not say (an event's tabs).
+The *← Back* buttons on inspections and reports (§6.10) do the same.
 ### 3.1 Property
 
 **The same property twice is refused, as far as it can be told.** While a property is
@@ -1830,8 +1857,9 @@ or removed from the board.
 **Accepted is bought** (the owner, 2026-11-05: "adding the rooms and accepting the quote
 should automatically add them to the inventory"). *Accept and make the contract* also
 **buys the quotation's rooms on the event's stock sheet**, under the new contract: each line's
-rooms of its room type, for its stay, at its rate — the lowest-numbered rooms not yet bought
-for the whole stay — through the inventory's own rules, written to *What changed* with the
+rooms of its room type, for its stay, at its rate — the rooms this contract already has the
+night before or on the last morning first, so periods carry on in the same rooms, then the
+lowest-numbered rooms not yet bought for the whole stay — through the inventory's own rules, written to *What changed* with the
 reason "Quotation accepted: …" and undone there like any change (§4.7). The stay may run
 outside the event's own dates (a pre or post period). **All or nothing**: a line for more
 rooms than its room type has, or than are free to buy, stops it — no contract, nothing
@@ -2672,7 +2700,11 @@ be held by hand on the stock sheet for the request.
   those we have bought, and — if fewer are bought than asked for — that blocking or selling
   them sells ahead of what we hold and makes us short (§4.4).
 - **The system picks the rooms**: ones free for the whole stay — in inventory every night,
-  and held by no other client — bought ones first, then the lowest room numbers. The
+  and held by no other client — first the rooms this client already has the night before
+  check-in or on check-out night, so a stay booked in periods carries on in the same rooms
+  and reads as one booking on the stock sheet (the owner 2026-11-30: FDFA's third period
+  landed one room over and looked like 11 rooms instead of 10); then bought ones, then the
+  lowest room numbers. The
   message afterwards names them (*"Blocked 4 rooms (#1, #2, #3, #4) — 32 room-nights"*). A
   room this client already holds on any of those nights is not picked again. If not enough
   are free, nothing is done, and it says how many are.
@@ -4055,7 +4087,8 @@ counts a room when at least half its nights are ours and unsold (§5.4).
 
 The familiar spreadsheet view is generated, never stored: supplier / room category / room
 down the rows, one column per night. Rows are grouped property → category → slot number,
-collapsed to the property level by default, and columns span whatever check-in/check-out
+collapsed to the property level by default — **opening a hotel opens all its room types at once**
+(the owner, 2026-11-30), each of which can still be folded on its own — and columns span whatever check-in/check-out
 window is currently in view, filtered by property and client. **It opens on the first night
 with anything on it** (the owner, 2026-11-18: FDFA's addendum, sold for July 2028, looked
 missing because the sheet opened in January): on first showing, and whenever the property or
@@ -4702,6 +4735,34 @@ Limits submitted their rooming list — version 3*, with the event and per prope
 1 new, 2 changed*), linking to the request's *Rooming list* tab. A version is the client's whole
 list at the event, every property in it.
 
+**The rooming lists at a glance, on Operations** (the owner, 2026-11-30: "would make sense to have
+the rooming lists on operations as well, at least an oversight — what's been sent, what hasn't,
+what's urgent"). The event's Operations tab has a **Rooming lists** view, second after the
+calendar. It changes nothing; each row opens the list itself, whose *← back* link then returns to this view (2026-11-30, the owner: "have a back button so I can come back to this rooming list page"). At the top, three counts: **to the
+hotels** — not sent yet, with changes not sent, up to date; **from the clients** — no names yet,
+partly named, with changes not submitted, all named; and how many are **pressing**. Then two
+tables, the most pressing first, then by first arrival:
+- **To the hotels** — every property with rooms sold at the event (it opens the property's master
+  list): how many clients and rooms; where it stands — *Waiting for names* (nobody named, nothing
+  sent), *Not sent yet*, *3 changes not sent* (and which: new, changed, taken out since the version
+  the hotel has) or *✓ V2 up to date*; the last version sent, when, and to whom (or who marked it
+  sent); how many of the booked nights are named; **the hotel's rooming-list deadline** (from the
+  property's contract details on the event; *Not set* when nobody entered it); and the first
+  arrival.
+- **From the clients** — every client with rooms sold at the event (it opens their request's
+  *Rooming list* tab): their rooms and properties; *No link made* (no link and nobody named),
+  *Waiting for names* (a link, nobody named yet), *60% named* or *✓ All named*, and *Typed in by us
+  — no link* when we fill it; the last version they submitted and how many changes since are not
+  submitted; the nights named; **needed by** — the earliest deadline of the hotels they are at —
+  and their first arrival.
+
+**How pressing** (our rule, to change if it does not fit): a list still to do — a hotel's not sent
+and up to date with every night named, a client's not all named and submitted — is **overdue** once
+the hotel's deadline has passed or its first guests arrive, **urgent** within a week of the
+deadline or two weeks of the first arrival, **soon** within three weeks of the deadline or a month
+of the first arrival. Days are counted in the event's own time zone. The view opens on *Still to
+do*; *Pressing* shows only overdue and urgent, *All* everything, and a search finds a hotel or a
+client.
 ---
 
 ### 6.10 Inspections and defects — apartments
@@ -4743,9 +4804,10 @@ Operations page in the main menu, across events, was tried and taken out the sam
 "this doesn't fit and will be confusing"); the inspector's inspections and defect tasks are on the
 Tasks board:
 
-- **An event's Operations tab, in seven views** along its top, in this order (2026-11-29, the
+- **An event's Operations tab, in eight views** along its top, in this order (2026-11-29, the
   owner: "calendar first, then rooms, then defects … then the last 2"): **Calendar** (below; the
-  tab opens on it), **Pre-Inspections** (named so 2026-11-30; it was *Rooms*),
+  tab opens on it), **Rooming lists** (§6.9, 2026-11-30 — every hotel's and every client's list at a
+  glance), **Pre-Inspections** (named so 2026-11-30; it was *Rooms*),
   **Defects**, **Check-in** (§6.11), **Reports**, **Apartment Guidelines** (named so 2026-11-29, after the
   guideline sheets of EXPO Osaka), and last **Check-out** (§6.12). **Rooms** —
   every room to inspect and where it stands (below), with a line for each thing waiting
@@ -5530,6 +5592,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Agreement as a Word draft | **Built** (2026-11-20) | *Download Word* on the client's agreement and on our agreement with a hotel: the same text as the page, as a .docx for redlines — numbering, highlighted gaps, contents, signature blocks, wide schedules landscape ; *Upload their redlines* reads the returned Word file — tracked or untracked changes and comments — and takes the ticked changes into the wording |
 | §2.10 Claude: from a PDF | **Built** (2026-11-20) | 13 more connector tools: search, add a property (room types, contacts) and put it on an event, add a room type; list and record a hotel's quotation; list, read, register and fill in contracts with payments and cancellation deadlines. Claude confirms what it will add before writing; never buys/sells rooms, offers, or deletes |
 | §2.11 Welcome to We Lodge OS | **Built** (2026-11-19) | /guide/welcome, first on the Guides page: what OS is, monday.com view only, the daily habit, how people are told, where things live, five house rules |
+| §2.11 Operations guide | **Built** (2026-11-30) | /guide/operations, on the Guides page: seventeen sections from the Operations tab to room status on the stock sheet, the life of a stay, fifteen I'm stuck answers, search; contents down the side, Jump to on a phone, quick links; How this works on every Operations view opens its section. Not yet: screenshots |
 | §2.11 Site visit reports with Claude | **Built** (2026-11-26) | /guide/site-visits, on the Guides page: where a report shows (property, provider, verdict badge on the board), connecting OS to Claude, a new chat per report and uploading the videos (how to film is left to the visitor, the owner 2026-11-26), six steps (Claude looks up, shows the report, posts only on a yes), a prompt to copy with a Copy button, the four verdicts, what a report holds, changing a report |
 | §2.3 Event team | **Built** | Project lead and accommodation managers per event, in its settings; shown on its page. They receive each new sales request's Sourcing task and its notice |
 | §3.1 Property | **Built** | Name, type, address, city, country, coordinates, stars, website, phone, notes, stated total |
@@ -5619,7 +5682,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.4 Stock sheet | **Built** | Client filter offers only the clients on the sheet (2026-11-18). A date-grid of blocks — one per client and status, labelled with check-in, check-out and rooms, CO on the check-out day, a summary on hover — edited by selecting a rectangle of nights, which scrolls the sheet when dragged past an edge. Dates and rooms stay pinned while scrolling — the hotel and room type lines too, with their rooms available and Select all (2026-11-11); the sheet opens wide enough for every night with anything on it and grows two weeks at a time when scrolled sideways to an edge (2026-11-11); the date window is remembered per event, per browser. Rooms available — a room counts when at least half its nights in view are ours and unsold, blocks counted as free — in total and per hotel and room type. Look out for counts issues (one per client, state and hotel), not room-nights, and clicking one shows only those. Rooms can be extended into new nights from a selection, as one all-or-nothing step, for contracted room types |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
-| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS |
+| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first |
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |
 | §4.8 / §7.1 Room moves; contracts matched to the stock sheet | **Built** (2026-11-27) | Move a booking to another free room at the same property, with everything on its nights and its guests; a hotel's contract page shows its nights bought and not bought, picks the rooms the contract names, offers moves when rooms don't match, and buys them under the contract in one step |

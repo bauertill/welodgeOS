@@ -4,7 +4,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, eachNight } from "~/lib/dates";
 import { formatRange } from "~/lib/format";
-import { changeCount, guestName, listChanges, roomingExtraFields, sharesOneBed, stayChanges, type Guest, type StaySnapshot, type SubmittedStay } from "~/lib/rooming";
+import { changeCount, guestName, listChanges, roomingExtraFields, roomingUrgency, sharesOneBed, stayChanges, urgencyOrder, type Guest, type RoomingUrgency, type StaySnapshot, type SubmittedStay } from "~/lib/rooming";
 import { logAudit } from "~/server/audit";
 import { HOTEL_CONTACT } from "~/server/hotel-contact";
 import { notify, requestManagers } from "~/server/notify";
@@ -896,4 +896,152 @@ export async function submitList(tx: Prisma.TransactionClient, salesRequestId: s
     link: `/sales/${salesRequestId}#rooming`,
   });
   return { number };
+}
+
+// --- The rooming lists at a glance, on Operations (doc §6.9, the owner 2026-11-30) ---------------
+
+/**
+ * "Have the rooming lists on operations as well, at least an oversight — what's been sent, what
+ * hasn't, what's urgent." Every property with rooms sold at the event — the list to the hotel: its
+ * deadline, the version sent, what changed since — and every client — their list to us: the link,
+ * how many nights are named, the version submitted, what changed since — each with how pressing it is.
+ */
+export async function roomingOverview(db: Db, eventId: string, today: string) {
+  const [nights, stays, versions, submissions, requests, entries] = await Promise.all([
+    db.roomNight.findMany({
+      where: { eventId, salesState: "SOLD", clientId: { not: null } },
+      select: { slotId: true, date: true, clientId: true, slot: { select: { slotNumber: true, unitNumber: true, category: { select: { name: true, property: { select: { id: true, name: true, type: true } } } } } } },
+    }),
+    db.roomingStay.findMany({
+      where: { salesRequest: { eventId } },
+      include: { salesRequest: { select: { clientId: true } }, slot: { select: { slotNumber: true, unitNumber: true, category: { select: { name: true, property: { select: { id: true, name: true } } } } } } },
+    }),
+    db.roomingVersion.findMany({ where: { eventId }, orderBy: { number: "desc" }, include: { sentBy: { select: { name: true, email: true } } } }),
+    db.roomingSubmission.findMany({ where: { eventId }, orderBy: { number: "desc" } }),
+    db.salesRequest.findMany({ where: { eventId }, orderBy: { createdAt: "desc" }, select: { id: true, clientId: true, roomingToken: true } }),
+    db.scoutingEntry.findMany({ where: { eventId }, select: { propertyId: true, roomingListDeadline: true } }),
+  ]);
+
+  // Sold nights, per room and per client; a stay names the nights it covers in its own client's room.
+  const sold = new Map<string, Set<string>>(); // `${clientId}:${slotId}` → nights
+  const propertyOf = new Map<string, { id: string; name: string; type: string }>();
+  for (const night of nights) {
+    const key = `${night.clientId}:${night.slotId}`;
+    if (!sold.has(key)) sold.set(key, new Set());
+    sold.get(key)!.add(dayKey(night.date));
+    propertyOf.set(night.slotId, night.slot.category.property);
+  }
+  const named = new Map<string, Set<string>>();
+  for (const stay of stays) {
+    if (stay.removedAt) continue;
+    const key = `${stay.salesRequest.clientId}:${stay.slotId}`;
+    const nightsSold = sold.get(key);
+    if (!nightsSold) continue;
+    if (!named.has(key)) named.set(key, new Set());
+    for (const night of eachNight(stay.checkIn, stay.checkOut)) if (nightsSold.has(dayKey(night))) named.get(key)!.add(dayKey(night));
+  }
+
+  type Tally = { rooms: number; nights: number; named: number; firstArrival: string | null };
+  const tally = (): Tally => ({ rooms: 0, nights: 0, named: 0, firstArrival: null });
+  const add = (into: Tally, key: string) => {
+    const nightsSold = sold.get(key)!;
+    into.rooms += 1;
+    into.nights += nightsSold.size;
+    into.named += named.get(key)?.size ?? 0;
+    const first = [...nightsSold].sort()[0]!;
+    if (!into.firstArrival || first < into.firstArrival) into.firstArrival = first;
+  };
+  const byProperty = new Map<string, Tally & { clients: Set<string> }>();
+  const byClient = new Map<string, Tally & { properties: Set<string> }>();
+  for (const key of sold.keys()) {
+    const [clientId, slotId] = key.split(":") as [string, string];
+    const property = propertyOf.get(slotId)!;
+    if (!byProperty.has(property.id)) byProperty.set(property.id, { ...tally(), clients: new Set() });
+    if (!byClient.has(clientId)) byClient.set(clientId, { ...tally(), properties: new Set() });
+    add(byProperty.get(property.id)!, key);
+    add(byClient.get(clientId)!, key);
+    byProperty.get(property.id)!.clients.add(clientId);
+    byClient.get(clientId)!.properties.add(property.name);
+  }
+
+  // To the hotel: the last version sent, and what changed on the list since.
+  const deadlineOf = new Map(entries.map((entry) => [entry.propertyId, entry.roomingListDeadline ? dayKey(entry.roomingListDeadline) : null]));
+  const properties = [...byProperty.entries()].map(([id, counts]) => {
+    const property = [...propertyOf.values()].find((one) => one.id === id)!;
+    const last = versions.find((version) => version.propertyId === id) ?? null;
+    const sent = new Map(snapshotsOf(last?.stays).map((stay) => [stay.stayId, stay]));
+    const here = stays.filter((stay) => stay.slot.category.property.id === id);
+    const since = { new: 0, changed: 0, removed: 0 };
+    for (const stay of here) {
+      const was = sent.get(stay.id);
+      if (stay.removedAt) {
+        if (was) since.removed += 1;
+      } else if (!was) since.new += 1;
+      else if (stayChanges(was, snapshotOf(stay), () => "").length) since.changed += 1;
+    }
+    const known = new Set(here.map((stay) => stay.id));
+    for (const stayId of sent.keys()) if (!known.has(stayId)) since.removed += 1;
+    const changes = since.new + since.changed + since.removed;
+    const status = !last ? (counts.named ? "not-sent" : "no-names") : changes ? "changes" : "sent";
+    const deadline = deadlineOf.get(id) ?? null;
+    return {
+      id,
+      name: property.name,
+      type: property.type,
+      clients: counts.clients.size,
+      rooms: counts.rooms,
+      nights: counts.nights,
+      named: counts.named,
+      firstArrival: counts.firstArrival,
+      deadline,
+      version: last?.number ?? null,
+      sentAt: last?.sentAt ?? null,
+      sentBy: last?.sentBy ? (last.sentBy.name ?? last.sentBy.email) : null,
+      sentTo: last?.sentTo ?? null,
+      since,
+      status: status as "no-names" | "not-sent" | "changes" | "sent",
+      urgency: roomingUrgency({ done: status === "sent" && counts.named >= counts.nights, deadline, firstArrival: counts.firstArrival }, today),
+    };
+  });
+
+  // From the client: their link, how much is named, the last version submitted and what changed since.
+  const names = new Map((await db.client.findMany({ where: { id: { in: [...byClient.keys()] } }, select: { id: true, name: true } })).map((one) => [one.id, one.name]));
+  const clients = [...byClient.entries()].map(([clientId, counts]) => {
+    const theirs = requests.filter((request) => request.clientId === clientId);
+    const last = submissions.find((submission) => submission.clientId === clientId) ?? null;
+    const now: SubmittedStay[] = stays
+      .filter((stay) => stay.salesRequest.clientId === clientId && !stay.removedAt)
+      .map((stay) => ({ ...snapshotOf(stay), propertyId: stay.slot.category.property.id, property: stay.slot.category.property.name, room: "", slotNumber: stay.slot.slotNumber }));
+    const pending = last || now.length ? listChanges(last ? (snapshotsOf(last.stays) as SubmittedStay[]) : null, now).length : 0;
+    // The hotels' earliest deadline is when we need their names by.
+    const deadline =
+      [...counts.properties]
+        .map((name) => properties.find((property) => property.name === name)?.deadline ?? null)
+        .filter((day): day is string => Boolean(day))
+        .sort()[0] ?? null;
+    const allNamed = counts.named >= counts.nights;
+    const status = allNamed ? "all-named" : counts.named ? "partly" : theirs.some((request) => request.roomingToken) ? "waiting" : "no-link";
+    return {
+      clientId,
+      client: names.get(clientId) ?? "A client",
+      salesRequestId: theirs[0]?.id ?? null,
+      linkMade: theirs.some((request) => request.roomingToken),
+      properties: [...counts.properties].sort(),
+      rooms: counts.rooms,
+      nights: counts.nights,
+      named: counts.named,
+      firstArrival: counts.firstArrival,
+      deadline,
+      submitted: last ? { number: last.number, at: last.submittedAt } : null,
+      pending,
+      status: status as "no-link" | "waiting" | "partly" | "all-named",
+      urgency: roomingUrgency({ done: allNamed && pending === 0, deadline, firstArrival: counts.firstArrival }, today),
+    };
+  });
+
+  const rank = (one: { urgency: RoomingUrgency }) => urgencyOrder[one.urgency ?? "none"];
+  const byDate = (a: { firstArrival: string | null }, b: { firstArrival: string | null }) => (a.firstArrival ?? "9999").localeCompare(b.firstArrival ?? "9999");
+  properties.sort((a, b) => rank(a) - rank(b) || byDate(a, b) || a.name.localeCompare(b.name));
+  clients.sort((a, b) => rank(a) - rank(b) || byDate(a, b) || a.client.localeCompare(b.client));
+  return { today, properties, clients };
 }

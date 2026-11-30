@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ScoutingStatus } from "generated/prisma";
 
+import { TrailBack } from "~/app/_components/trail";
 import { formatMoney } from "~/lib/format";
 import { severityHints, severityLabels, severityStyles, type Severity } from "~/lib/position";
 import { scoutingStatusLabels } from "~/lib/scouting";
@@ -18,14 +19,8 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-8">
-      {back && (
-        <Link
-          href={back.href}
-          className="text-ink-500 hover:text-brand-700 mb-2 inline-block text-[13px] font-light"
-        >
-          ← {back.label}
-        </Link>
-      )}
+      {/* To the page before, by name — else to this page's parent (the owner 2026-11-30). */}
+      <TrailBack fallback={back} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-ink-900 text-2xl font-semibold">{title}</h1>

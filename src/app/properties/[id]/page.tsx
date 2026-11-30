@@ -33,7 +33,7 @@ export default async function PropertyPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ back?: string; event?: string }>;
+  searchParams: Promise<{ back?: string; event?: string; from?: string }>;
 }) {
   const session = await auth();
   if (!session?.user) redirect("/signin");
@@ -44,7 +44,9 @@ export default async function PropertyPage({
 
   // Opened from an event's Properties tab: "back" goes to that event. Only an
   // event this property is actually on is accepted.
-  const { back, event: rosterEvent } = await searchParams;
+  const { back, event: rosterEvent, from } = await searchParams;
+  // Opened from Operations' Rooming lists view (the owner 2026-11-30): "back" goes there.
+  const fromRooming = from === "rooming" ? property.scoutingEntries.find((entry) => entry.event.id === rosterEvent) : undefined;
   const cameFrom = property.scoutingEntries.find((entry) => back === `/events/${entry.event.id}`);
   const editHref = `/properties/${property.id}/edit${cameFrom ? `?back=${encodeURIComponent(back!)}` : ""}`;
 
@@ -58,7 +60,9 @@ export default async function PropertyPage({
     <>
       <PageHeader
         back={
-          cameFrom
+          fromRooming
+            ? { href: `/events/${fromRooming.event.id}/operations/rooming`, label: `${fromRooming.event.name} · Rooming lists` }
+            : cameFrom
             ? { href: `/events/${cameFrom.event.id}`, label: cameFrom.event.name }
             : property.scoutingEntries[0]
               ? {

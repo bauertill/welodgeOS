@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { guideSections } from "~/lib/guide";
+import { operationsSections } from "~/lib/guide-operations";
 import { auth } from "~/server/auth";
 
 export const metadata = { title: "Guides" };
@@ -21,6 +22,13 @@ const guides = [
     team: "Sales team",
     text: "From the first enquiry to the signed agreement — every step, with pictures, and answers for when you are stuck.",
     size: `${guideSections.length} sections`,
+  },
+  {
+    href: "/guide/operations",
+    title: "Operations guide",
+    team: "Operations and anyone on site",
+    text: "Rooming lists, inspections on your phone, defects, the guests' pages, check-in and check-out — jump to the part you need.",
+    size: `${operationsSections.length} sections`,
   },
   {
     href: "/guide/site-visits",
