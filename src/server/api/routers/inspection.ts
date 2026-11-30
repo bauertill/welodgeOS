@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { dayKey, parseDay } from "~/lib/dates";
 import { formatDate } from "~/lib/format";
-import { blocksCheckIn, checklistInput, compareUnits, defectHeadline, newId, readChecklist, readinessOf, standardChecklist, withItem, type ChecklistSection } from "~/lib/inspections";
+import { blocksCheckIn, checklistInput, compareCheckout, compareUnits, defectHeadline, newId, type SheetAnswer, readChecklist, readinessOf, standardChecklist, withItem, type ChecklistSection } from "~/lib/inspections";
 import { isApartmentLike } from "~/lib/scouting";
 import { taskRouter } from "~/server/api/routers/task";
 import { createCallerFactory, createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
@@ -144,6 +144,74 @@ export const slotSelect = {
 async function taskType(db: Db, name: string) {
   const existing = await db.taskType.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
   return existing ?? db.taskType.create({ data: { name } });
+}
+
+/**
+ * A property with no inspections needed (doc §6.10, the owner 2026-11-30: "we need to call the hotel the
+ * day before to make sure the rooming list matches if we can't go there, otherwise we need to go to the
+ * hotel and double check"): for each arrival day to come, a task the day before for whoever looks after
+ * the property — confirm the rooming list with the hotel.
+ */
+type CallerCtx = Exclude<Parameters<typeof taskCaller>[0], () => unknown> & { session: { user: { id: string } } };
+async function confirmationTasks(ctx: CallerCtx, eventId: string, propertyId: string) {
+  const db = ctx.db;
+  const [property, entry, event] = await Promise.all([
+    db.property.findUniqueOrThrow({ where: { id: propertyId }, select: { name: true } }),
+    db.scoutingEntry.findUnique({ where: { eventId_propertyId: { eventId, propertyId } }, select: { accountManagerId: true } }),
+    db.event.findUnique({ where: { id: eventId }, select: { projectLeadId: true } }),
+  ]);
+  const [stays, firsts] = await Promise.all([
+    db.roomingStay.findMany({ where: { removedAt: null, salesRequest: { eventId }, slot: { category: { propertyId } } }, select: { slotId: true, checkIn: true } }),
+    db.roomNight.groupBy({ by: ["slotId"], where: { eventId, slot: { category: { propertyId } }, OR: [{ acquisitionState: "BOUGHT" }, { salesState: "SOLD" }] }, _min: { date: true } }),
+  ]);
+  const days = new Map<string, number>();
+  const withStays = new Set(stays.map((stay) => stay.slotId));
+  for (const stay of stays) days.set(dayKey(stay.checkIn), (days.get(dayKey(stay.checkIn)) ?? 0) + 1);
+  for (const night of firsts) if (!withStays.has(night.slotId) && night._min.date) days.set(dayKey(night._min.date), (days.get(dayKey(night._min.date)) ?? 0) + 1);
+  const today = dayKey(new Date());
+  const type = await taskType(db, "Hotel contact");
+  const who = entry?.accountManagerId ?? event?.projectLeadId ?? ctx.session.user.id;
+  for (const [day, rooms] of days) {
+    if (day < today) continue;
+    const existing = await db.roomingListCheck.findUnique({ where: { eventId_propertyId_arrivalDay: { eventId, propertyId, arrivalDay: parseDay(day) } } });
+    if (existing?.taskId || existing?.confirmedAt) continue;
+    const dayBefore = dayKey(new Date(parseDay(day).getTime() - 864e5));
+    const task = await taskCaller(ctx).create({
+      title: `Confirm the rooming list with ${property.name} — ${rooms} ${rooms === 1 ? "room" : "rooms"} arriving ${formatDate(parseDay(day))}`,
+      details: `${property.name} needs no inspection from us. The day before the guests arrive, call the hotel to make sure the rooming list matches — or, if you can, go there and check. Then mark it confirmed on the event's Operations, Pre-Inspections.`,
+      deadline: dayBefore < today ? today : dayBefore,
+      typeId: type.id,
+      assigneeIds: who ? [who] : [],
+      eventId,
+      propertyId,
+    });
+    await db.roomingListCheck.upsert({
+      where: { eventId_propertyId_arrivalDay: { eventId, propertyId, arrivalDay: parseDay(day) } },
+      create: { eventId, propertyId, arrivalDay: parseDay(day), taskId: task.id },
+      update: { taskId: task.id },
+    });
+  }
+}
+
+/** A check-out inspection's differences from the room as the guests found it (doc §6.12). */
+async function findingsFor(db: Db, inspection: { id: string; baselineId: string | null; checklist: unknown; eventId: string; slotId: string }) {
+  const [before, after, defects] = await Promise.all([
+    inspection.baselineId ? db.inspectionResult.findMany({ where: { inspectionId: inspection.baselineId } }) : [],
+    db.inspectionResult.findMany({ where: { inspectionId: inspection.id } }),
+    db.defect.findMany({ where: { inspectionId: inspection.id }, orderBy: { createdAt: "asc" } }),
+  ]);
+  const answers = (rows: { itemId: string; ok: boolean | null; count: number | null; notApplicable: boolean }[]) => new Map(rows.map((row) => [row.itemId, { ok: row.ok, count: row.count, notApplicable: row.notApplicable }]));
+  const read = await withHeadlines(db, defects);
+  return { findings: compareCheckout(readChecklist(inspection.checklist), answers(before), answers(after), read), defects: read };
+}
+
+/** The room as the guests found it: the latest finished inspection of the room at the event, not this stay's check-out. */
+async function baselineFor(db: Db, eventId: string, slotId: string, stayId: string) {
+  return db.inspection.findFirst({
+    where: { eventId, slotId, status: "DONE", NOT: { kind: "CHECK_OUT", stayId } },
+    orderBy: { finishedAt: "desc" },
+    select: { id: true, checklist: true, finishedAt: true },
+  });
 }
 
 export const inspectionRouter = createTRPCRouter({
@@ -353,7 +421,7 @@ export const inspectionRouter = createTRPCRouter({
           where: { id: { in: nights.map((night) => night.slotId) } },
           select: {
             ...slotSelect,
-            roomingStays: { where: { removedAt: null, salesRequest: { eventId: input.eventId } }, select: { checkIn: true, guests: true, salesRequest: { select: { client: { select: { name: true, shortName: true } } } } }, orderBy: { checkIn: "asc" } },
+            roomingStays: { where: { removedAt: null, salesRequest: { eventId: input.eventId } }, select: { checkIn: true, checkOut: true, guests: true, salesRequest: { select: { client: { select: { name: true, shortName: true } } } } }, orderBy: { checkIn: "asc" } },
             inspections: { where: { eventId: input.eventId }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true, scheduledOn: true, finishedAt: true, inspector: person } },
             defects: { where: { eventId: input.eventId }, select: { severity: true, status: true } },
           },
@@ -380,7 +448,6 @@ export const inspectionRouter = createTRPCRouter({
       notInspected.set(property.id, row);
     }
     const apartments = slots
-      .filter(isInspected)
       .map((slot) => {
         const latest = slot.inspections[0] ?? null;
         return {
@@ -395,6 +462,8 @@ export const inspectionRouter = createTRPCRouter({
           firstCheckIn: slot.roomingStays[0]?.checkIn ?? firstNight.get(slot.id) ?? null,
           /** Every arrival on the rooming list, else the first night held — the calendar's days. */
           arrivals: slot.roomingStays.length ? [...new Set(slot.roomingStays.map((stay) => dayKey(stay.checkIn)))] : firstNight.get(slot.id) ? [dayKey(firstNight.get(slot.id)!)] : [],
+          /** The days guests leave — for check-out on the calendar (doc §6.12). */
+          departures: slot.roomingStays.map((stay) => dayKey(stay.checkOut)),
           /** Each arrival with whose guests they are — the client — for the calendar (the owner 2026-11-29). */
           arrivalClients: slot.roomingStays.length
             ? slot.roomingStays.map((stay) => ({
@@ -408,7 +477,9 @@ export const inspectionRouter = createTRPCRouter({
           inspection: latest,
           openDefects: slot.defects.filter((defect) => defect.status !== "CHECKED").length,
           blocking: slot.defects.filter(blocksCheckIn).length,
-          readiness: readinessOf(latest, slot.defects),
+          /** Its property needs no inspections (the hotel checks its own rooms): the room counts as ready. */
+          inspected: isInspected(slot),
+          readiness: isInspected(slot) ? readinessOf(latest, slot.defects) : ("READY" as const),
         };
       })
       .sort((a, b) => a.property.localeCompare(b.property) || a.roomType.localeCompare(b.roomType) || a.slotNumber - b.slotNumber);
@@ -430,6 +501,28 @@ export const inspectionRouter = createTRPCRouter({
       suggestions: suggestions.map((one) => ({ ...one, unit: unitName(one.inspection.slot) })),
       canApprove: await approves(ctx.db, ctx.session.user.id),
       notInspected: [...notInspected.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      /**
+       * The properties that need no inspections, each with its arrival days and whether the rooming list
+       * was confirmed with the hotel for each — called the day before, or checked there.
+       */
+      confirmations: await (async () => {
+        const ids = [...notInspected.keys()];
+        if (!ids.length) return [];
+        const checks = await ctx.db.roomingListCheck.findMany({ where: { eventId: input.eventId, propertyId: { in: ids } }, include: { confirmedBy: person, task: { select: { id: true, status: true, assignees: person } } } });
+        return ids.map((propertyId) => {
+          const days = new Map<string, number>();
+          for (const room of apartments.filter((one) => one.propertyId === propertyId)) for (const day of room.arrivals) days.set(day, (days.get(day) ?? 0) + 1);
+          return {
+            propertyId,
+            days: [...days.entries()]
+              .sort((a, b) => a[0].localeCompare(b[0]))
+              .map(([day, rooms]) => {
+                const check = checks.find((one) => one.propertyId === propertyId && dayKey(one.arrivalDay) === day);
+                return { day, rooms, how: check?.how ?? null, confirmedAt: check?.confirmedAt ?? null, confirmedBy: check?.confirmedBy ?? null, note: check?.note ?? null, task: check?.task ?? null };
+              }),
+          };
+        });
+      })(),
       inbox: (await withHeadlines(ctx.db, inbox))
         .map((defect) => ({ ...defect, photos: (defect.photos as { url: string; name?: string | null }[]) ?? [], unit: unitName(defect.slot), propertyId: defect.slot.category.property.id }))
         // By property, then room in the building's order, the most serious first within a room.
@@ -524,6 +617,7 @@ export const inspectionRouter = createTRPCRouter({
       create: { eventId: input.eventId, propertyId: input.propertyId, inspectRooms: value, addedById: ctx.session.user.id },
     });
     await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: input.on ? `Rooms at ${property.name} to be inspected before check-in` : `No inspections needed at ${property.name}` });
+    if (!input.on) await confirmationTasks(ctx, input.eventId, input.propertyId);
   }),
 
   /**
@@ -556,7 +650,7 @@ export const inspectionRouter = createTRPCRouter({
           const day = arrival ? dayKey(new Date(arrival.getTime() - input.daysBeforeArrival! * 864e5)) : today;
           scheduledOn = day < today ? today : day;
         }
-        const open = await ctx.db.inspection.findFirst({ where: { eventId: input.eventId, slotId: slot.id, status: { not: "DONE" } }, select: { id: true, taskId: true } });
+        const open = await ctx.db.inspection.findFirst({ where: { eventId: input.eventId, slotId: slot.id, kind: "CHECK_IN", status: { not: "DONE" } }, select: { id: true, taskId: true } });
         const checklist = await ctx.db.$transaction((tx) => checklistFor(tx, slot.category.id));
         const inspection = open
           ? await ctx.db.inspection.update({ where: { id: open.id }, data: { scheduledOn: asDay(scheduledOn), inspectorId: input.inspectorId } })
@@ -607,10 +701,20 @@ export const inspectionRouter = createTRPCRouter({
       orderBy: { createdAt: "asc" },
       include: { task: { select: { id: true, title: true, status: true, assignees: person } }, createdBy: person, checkedBy: person },
     });
+    // A check-out inspection shows what each item was when the guests arrived, beside it.
+    const baselineResults = row.baselineId ? await ctx.db.inspectionResult.findMany({ where: { inspectionId: row.baselineId } }) : [];
+    const stay = row.stayId ? await ctx.db.roomingStay.findUnique({ where: { id: row.stayId }, select: { checkIn: true, checkOut: true, guests: true, salesRequest: { select: { client: { select: { name: true, shortName: true } } } } } }) : null;
     return {
       ...row,
       unit: unitName(row.slot),
       checklist: readChecklist(row.checklist),
+      baselineAnswers: Object.fromEntries(baselineResults.map((result) => [result.itemId, { ok: result.ok, count: result.count, notApplicable: result.notApplicable }])) as Record<string, SheetAnswer>,
+      stay: stay && {
+        checkIn: stay.checkIn,
+        checkOut: stay.checkOut,
+        client: stay.salesRequest.client.shortName ?? stay.salesRequest.client.name,
+        guests: ((stay.guests as { firstName?: string; lastName?: string }[] | null) ?? []).map((guest) => `${guest.firstName ?? ""} ${guest.lastName ?? ""}`.trim()).filter(Boolean),
+      },
       defects: (await withHeadlines(ctx.db, defects)).map((defect) => ({ ...defect, photos: (defect.photos as { url: string; name?: string | null }[]) ?? [] })),
       readiness: readinessOf(row, defects),
     };
@@ -663,15 +767,185 @@ export const inspectionRouter = createTRPCRouter({
       include: { slot: { select: slotSelect } },
     });
     if (row.taskId) await taskCaller(ctx).update({ id: row.taskId, status: "DONE" });
+    // Inspected at check-out: the guests have left.
+    if (row.kind === "CHECK_OUT" && row.stayId) await ctx.db.roomingStay.updateMany({ where: { id: row.stayId, checkedOutAt: null }, data: { checkedOutAt: new Date() } });
     const defects = await ctx.db.defect.findMany({ where: { eventId: row.eventId, slotId: row.slotId }, select: { severity: true, status: true } });
     await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: row.slot.category.property.id, summary: `Inspection done: ${unitName(row.slot)}` });
-    return { readiness: readinessOf(row, defects) };
+    return { readiness: readinessOf(row, defects), kind: row.kind };
   }),
 
   /** Back to walking it — something was missed. */
   reopen: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     await ctx.db.inspection.update({ where: { id: input.id }, data: { status: "IN_PROGRESS", finishedAt: null } });
   }),
+
+  /** The rooming list for one arrival day confirmed with the hotel — by a call, or there — or undone. Its task is done. */
+  confirmRoomingList: protectedProcedure
+    .input(z.object({ eventId: z.string(), propertyId: z.string(), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), how: z.enum(["CALL", "VISIT"]).nullable(), note: z.string().trim().max(1000).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const where = { eventId_propertyId_arrivalDay: { eventId: input.eventId, propertyId: input.propertyId, arrivalDay: parseDay(input.day) } };
+      const data = input.how ? { how: input.how, note: input.note || null, confirmedAt: new Date(), confirmedById: ctx.session.user.id } : { how: null, confirmedAt: null, confirmedById: null };
+      const check = await ctx.db.roomingListCheck.upsert({ where, create: { eventId: input.eventId, propertyId: input.propertyId, arrivalDay: parseDay(input.day), ...data }, update: data, include: { task: { select: { id: true, status: true } }, property: { select: { name: true } } } });
+      if (check.task && (input.how ? check.task.status !== "DONE" : check.task.status === "DONE")) await taskCaller(ctx).update({ id: check.task.id, status: input.how ? "DONE" : "TODO" });
+      await logAudit(ctx.db, {
+        actorId: ctx.session.user.id,
+        entity: "Property",
+        entityId: input.propertyId,
+        summary: input.how ? `Rooming list confirmed with the hotel for ${formatDate(parseDay(input.day))} — ${input.how === "CALL" ? "by phone" : "on site"}` : `Rooming list confirmation for ${formatDate(parseDay(input.day))} undone`,
+      });
+    }),
+
+  /** Make the confirmation tasks for a property's arrival days that have none yet — new arrivals since. */
+  confirmationTasks: protectedProcedure.input(z.object({ eventId: z.string(), propertyId: z.string() })).mutation(async ({ ctx, input }) => {
+    await confirmationTasks(ctx, input.eventId, input.propertyId);
+  }),
+
+  // --- Check-out (doc §6.12, the owner 2026-11-30) ---------------------------------------------
+
+  /** The stays leaving on a day, by property and room: guests, key, checked out, the check-out inspection and its differences. */
+  departures: protectedProcedure.input(z.object({ eventId: z.string(), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })).query(async ({ ctx, input }) => {
+    const stays = await ctx.db.roomingStay.findMany({
+      where: { removedAt: null, salesRequest: { eventId: input.eventId }, checkOut: parseDay(input.day) },
+      include: {
+        slot: { select: slotSelect },
+        salesRequest: { select: { client: { select: { name: true, shortName: true } } } },
+        inspections: { where: { kind: "CHECK_OUT" }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true, baselineId: true, checklist: true, eventId: true, slotId: true, inspector: person } },
+      },
+    });
+    const rows = [];
+    for (const stay of stays) {
+      const inspection = stay.inspections[0] ?? null;
+      const found = inspection?.status === "DONE" ? (await findingsFor(ctx.db, inspection)).findings.length : null;
+      rows.push({
+        id: stay.id,
+        propertyId: stay.slot.category.property.id,
+        property: stay.slot.category.property.name,
+        unit: unitName(stay.slot).split(" · ").slice(1).join(" · "),
+        slotNumber: stay.slot.slotNumber,
+        unitNumber: stay.slot.unitNumber,
+        roomType: stay.slot.category.name,
+        client: stay.salesRequest.client.shortName ?? stay.salesRequest.client.name,
+        checkIn: stay.checkIn,
+        guests: ((stay.guests as { firstName?: string; lastName?: string }[] | null) ?? []).map((guest) => `${guest.firstName ?? ""} ${guest.lastName ?? ""}`.trim()).filter(Boolean),
+        keyHandedOver: stay.keyHandedOver,
+        keyReturned: stay.keyReturned,
+        checkedOutAt: stay.checkedOutAt,
+        inspection: inspection && { id: inspection.id, status: inspection.status, inspector: inspection.inspector },
+        differences: found,
+      });
+    }
+    return rows.sort((a, b) => a.property.localeCompare(b.property) || compareUnits(a, b));
+  }),
+
+  /**
+   * The check-out inspection of a stay — made the first time, with the checklist the room was last
+   * inspected with, compared with that inspection; the inspector gets a task. Started at once, or planned.
+   */
+  checkout: protectedProcedure.input(z.object({ stayId: z.string(), start: z.boolean().default(true), inspectorId: z.string().nullish() })).mutation(async ({ ctx, input }) => {
+    const stay = await ctx.db.roomingStay.findUniqueOrThrow({ where: { id: input.stayId }, include: { slot: { select: slotSelect }, salesRequest: { select: { eventId: true } } } });
+    const eventId = stay.salesRequest.eventId;
+    if (!eventId) throw new TRPCError({ code: "BAD_REQUEST", message: "This stay is not on an event." });
+    const inspectorId = input.inspectorId === undefined ? ctx.session.user.id : input.inspectorId;
+    let inspection = await ctx.db.inspection.findFirst({ where: { stayId: stay.id, kind: "CHECK_OUT" }, orderBy: { createdAt: "desc" } });
+    if (!inspection) {
+      const baseline = await baselineFor(ctx.db, eventId, stay.slotId, stay.id);
+      const checklist = baseline ? readChecklist(baseline.checklist) : await ctx.db.$transaction((tx) => checklistFor(tx, stay.slot.category.id));
+      inspection = await ctx.db.inspection.create({
+        data: { eventId, slotId: stay.slotId, kind: "CHECK_OUT", stayId: stay.id, baselineId: baseline?.id ?? null, scheduledOn: stay.checkOut, inspectorId, checklist, createdById: ctx.session.user.id },
+      });
+      const type = await taskType(ctx.db, "Inspection");
+      const task = await taskCaller(ctx).create({
+        title: `Check-out: ${unitName(stay.slot)}`,
+        details: `The guests leave ${formatDate(stay.checkOut)}. Walk the room with its checklist: what does not work any more, what is missing, any new damage — with photos. It is compared with the room as they found it.\n\nOpen the inspection: /inspections/${inspection.id}`,
+        deadline: dayKey(stay.checkOut),
+        typeId: type.id,
+        assigneeIds: inspectorId ? [inspectorId] : [],
+        eventId,
+        propertyId: stay.slot.category.property.id,
+      });
+      inspection = await ctx.db.inspection.update({ where: { id: inspection.id }, data: { taskId: task.id } });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: stay.slot.category.property.id, summary: `Check-out inspection ${input.start ? "started" : "planned"}: ${unitName(stay.slot)}` });
+    }
+    if (input.start && inspection.status === "PLANNED") {
+      await ctx.db.inspection.update({ where: { id: inspection.id }, data: { status: "IN_PROGRESS", startedAt: new Date(), inspectorId: inspection.inspectorId ?? ctx.session.user.id } });
+      if (inspection.taskId) await ctx.db.task.update({ where: { id: inspection.taskId }, data: { status: "IN_PROGRESS", boardOrder: null } });
+    }
+    return { id: inspection.id };
+  }),
+
+  /** The guests left — and whether the key came back. */
+  setCheckedOut: protectedProcedure.input(z.object({ stayId: z.string(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
+    const stay = await ctx.db.roomingStay.update({ where: { id: input.stayId }, data: { checkedOutAt: input.on ? new Date() : null }, include: { slot: { select: slotSelect } } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: stay.slot.category.property.id, summary: `${input.on ? "Checked out" : "Check-out undone"}: ${unitName(stay.slot)}` });
+  }),
+  setKeyReturned: protectedProcedure.input(z.object({ stayId: z.string(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
+    await ctx.db.roomingStay.update({ where: { id: input.stayId }, data: { keyReturned: input.on } });
+  }),
+
+  /**
+   * The check-out report: the stay, the room as the guests found it and as they left it, every
+   * difference with its photos and the office's call on it, and what the guests told us themselves.
+   */
+  checkoutReport: protectedProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
+    const inspection = await ctx.db.inspection.findUniqueOrThrow({
+      where: { id: input.id },
+      include: {
+        event: { select: { id: true, name: true } },
+        slot: { select: slotSelect },
+        inspector: person,
+        baseline: { select: { id: true, finishedAt: true, inspector: person } },
+        decisions: { include: { decidedBy: person } },
+        stay: { select: { id: true, checkIn: true, checkOut: true, guests: true, checkedOutAt: true, keyHandedOver: true, keyReturned: true, salesRequest: { select: { id: true, client: { select: { name: true } } } } } },
+      },
+    });
+    const { findings, defects } = await findingsFor(ctx.db, inspection);
+    const reported = inspection.stayId ? await ctx.db.defect.findMany({ where: { stayId: inspection.stayId }, orderBy: { createdAt: "asc" } }) : [];
+    const photos = (value: unknown) => (value as { url: string; name?: string | null }[] | null) ?? [];
+    return {
+      id: inspection.id,
+      status: inspection.status,
+      finishedAt: inspection.finishedAt,
+      memo: inspection.memo,
+      inspector: inspection.inspector,
+      event: inspection.event,
+      propertyId: inspection.slot.category.property.id,
+      unit: unitName(inspection.slot),
+      roomType: inspection.slot.category.name,
+      baseline: inspection.baseline,
+      stay: inspection.stay && {
+        id: inspection.stay.id,
+        checkIn: inspection.stay.checkIn,
+        checkOut: inspection.stay.checkOut,
+        checkedOutAt: inspection.stay.checkedOutAt,
+        keyHandedOver: inspection.stay.keyHandedOver,
+        keyReturned: inspection.stay.keyReturned,
+        client: inspection.stay.salesRequest.client.name,
+        salesRequestId: inspection.stay.salesRequest.id,
+        guests: ((inspection.stay.guests as { firstName?: string; lastName?: string }[] | null) ?? []).map((guest) => `${guest.firstName ?? ""} ${guest.lastName ?? ""}`.trim()).filter(Boolean),
+      },
+      findings: findings.map((finding) => ({
+        ...finding,
+        defects: defects.filter((defect) => finding.defectIds.includes(defect.id)).map((defect) => ({ id: defect.id, headline: defect.headline, photos: photos(defect.photos) })),
+        decision: inspection.decisions.find((one) => one.key === finding.key) ?? null,
+      })),
+      reported: reported.map((defect) => ({ id: defect.id, source: defect.source, description: defect.description, area: defect.area, status: defect.status, createdAt: defect.createdAt, photos: photos(defect.photos) })),
+    };
+  }),
+
+  /** The office's call on one difference: the guests' doing (to charge), wear and tear, or there before. */
+  decideCheckout: protectedProcedure
+    .input(z.object({ inspectionId: z.string(), key: z.string().max(60), call: z.enum(["CHARGE", "WEAR", "BEFORE"]).nullable(), note: z.string().trim().max(1000).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      if (!input.call) {
+        await ctx.db.checkoutDecision.deleteMany({ where: { inspectionId: input.inspectionId, key: input.key } });
+        return;
+      }
+      await ctx.db.checkoutDecision.upsert({
+        where: { inspectionId_key: { inspectionId: input.inspectionId, key: input.key } },
+        create: { inspectionId: input.inspectionId, key: input.key, call: input.call, note: input.note || null, decidedById: ctx.session.user.id },
+        update: { call: input.call, ...(input.note !== undefined && { note: input.note || null }), decidedById: ctx.session.user.id, decidedAt: new Date() },
+      });
+    }),
 
   // --- Defects ---------------------------------------------------------------------------
 

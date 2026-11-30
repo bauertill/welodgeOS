@@ -8,7 +8,7 @@ import { useState } from "react";
 import { DefectBadge, ReadinessBadge } from "~/app/_components/operations";
 import { PrintButton } from "~/app/_components/print-button";
 import { formatDate } from "~/lib/format";
-import { defectStatusText, isSpeedTest } from "~/lib/inspections";
+import { byArea, defectStatusText, isSpeedTest } from "~/lib/inspections";
 import { api } from "~/trpc/react";
 
 /**
@@ -93,57 +93,63 @@ export function RoomInspectionReport({ id }: { id: string }) {
         </section>
       )}
 
-      {data.checklist.map((section) => (
-        <section key={section.id} className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] print:break-inside-avoid-page print:rounded-none print:shadow-none">
-          <div className="bg-ink-900 flex items-baseline justify-between px-5 py-2.5 text-white print:bg-transparent print:px-0 print:text-black">
-            <p className="font-semibold">{section.area}</p>
-            <p className="text-[11px] tracking-wider text-white/60 uppercase print:text-black/60">{section.kind === "facility" ? "Facility check" : "Inventory"}</p>
+      {byArea(data.checklist).map((room) => (
+        <section key={room.area} className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] print:break-inside-avoid-page print:rounded-none print:shadow-none">
+          <div className="bg-ink-900 px-5 py-2.5 text-white print:bg-transparent print:px-0 print:text-black">
+            <p className="font-semibold">{room.area}</p>
           </div>
-          <table className="w-full text-left text-[13px]">
-            <tbody className="divide-ink-100 divide-y">
-              {section.items.map((item) => {
-                const answer = answers.get(item.id);
-                const defect = byItem.get(item.id);
-                const short = section.kind === "inventory" && item.expected !== null && answer?.count != null && answer.count < item.expected;
-                return (
-                  <tr key={item.id} className={answer?.notApplicable ? "text-ink-400" : ""}>
-                    <td className="px-5 py-2 print:px-0">
-                      <span className={answer?.notApplicable ? "line-through" : "text-ink-900"}>{item.label}</span>
-                      {answer?.note && <span className="text-ink-500 block text-[12px] italic">{answer.note}</span>}
-                      {isSpeedTest(item) && (answer?.downloadMbps != null || answer?.uploadMbps != null) && (
-                        <span className="text-ink-500 block text-[12px]">
-                          Speed test: {answer.downloadMbps ?? "—"} Mbps down · {answer.uploadMbps ?? "—"} Mbps up
-                          {answer.screenshotUrl && (
-                            <>
-                              {" · "}
-                              <a href={answer.screenshotUrl} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline print:hidden">
-                                screenshot
-                              </a>
-                            </>
+          {[room.facility, room.inventory]
+            .filter((one): one is NonNullable<typeof one> => one !== null)
+            .map((section) => (
+              <div key={section.kind}>
+                <p className="text-ink-500 bg-ink-50 px-5 py-1.5 text-[10px] font-semibold tracking-wider uppercase print:px-0">{section.kind === "facility" ? "What works" : "What's there"}</p>
+              <table className="w-full text-left text-[13px]">
+                <tbody className="divide-ink-100 divide-y">
+                  {section.items.map((item) => {
+                    const answer = answers.get(item.id);
+                    const defect = byItem.get(item.id);
+                    const short = section.kind === "inventory" && item.expected !== null && answer?.count != null && answer.count < item.expected;
+                    return (
+                      <tr key={item.id} className={answer?.notApplicable ? "text-ink-400" : ""}>
+                        <td className="px-5 py-2 print:px-0">
+                          <span className={answer?.notApplicable ? "line-through" : "text-ink-900"}>{item.label}</span>
+                          {answer?.note && <span className="text-ink-500 block text-[12px] italic">{answer.note}</span>}
+                          {isSpeedTest(item) && (answer?.downloadMbps != null || answer?.uploadMbps != null) && (
+                            <span className="text-ink-500 block text-[12px]">
+                              Speed test: {answer.downloadMbps ?? "—"} Mbps down · {answer.uploadMbps ?? "—"} Mbps up
+                              {answer.screenshotUrl && (
+                                <>
+                                  {" · "}
+                                  <a href={answer.screenshotUrl} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline print:hidden">
+                                    screenshot
+                                  </a>
+                                </>
+                              )}
+                            </span>
                           )}
-                        </span>
-                      )}
-                      {defect && <span className="mt-0.5 block text-[12px]">{defect.status === "CHECKED" ? <span className="text-[#0a7a47]">✓ {defect.headline} — fixed</span> : <span className="text-[#c03654]">{defect.headline}</span>}</span>}
-                    </td>
-                    <td className="w-40 px-5 py-2 text-right font-medium whitespace-nowrap print:px-0">
-                      {answer?.notApplicable ? (
-                        "N/A"
-                      ) : section.kind === "facility" ? (
-                        answer?.ok === true ? <span className="text-[#0a7a47]">✓ Works</span> : answer?.ok === false ? <span className="text-[#c03654]">✗ Not right</span> : <span className="text-ink-300">—</span>
-                      ) : answer?.count != null ? (
-                        <span className={short ? "text-[#c03654]" : "text-ink-900"}>
-                          {answer.count}
-                          {item.expected !== null ? <span className="text-ink-400 font-light"> / {item.expected}</span> : null}
-                        </span>
-                      ) : (
-                        <span className="text-ink-300">—{item.expected !== null ? ` / ${item.expected}` : ""}</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                          {defect && <span className="mt-0.5 block text-[12px]">{defect.status === "CHECKED" ? <span className="text-[#0a7a47]">✓ {defect.headline} — fixed</span> : <span className="text-[#c03654]">{defect.headline}</span>}</span>}
+                        </td>
+                        <td className="w-40 px-5 py-2 text-right font-medium whitespace-nowrap print:px-0">
+                          {answer?.notApplicable ? (
+                            "N/A"
+                          ) : section.kind === "facility" ? (
+                            answer?.ok === true ? <span className="text-[#0a7a47]">✓ Works</span> : answer?.ok === false ? <span className="text-[#c03654]">✗ Not right</span> : <span className="text-ink-300">—</span>
+                          ) : answer?.count != null ? (
+                            <span className={short ? "text-[#c03654]" : "text-ink-900"}>
+                              {answer.count}
+                              {item.expected !== null ? <span className="text-ink-400 font-light"> / {item.expected}</span> : null}
+                            </span>
+                          ) : (
+                            <span className="text-ink-300">—{item.expected !== null ? ` / ${item.expected}` : ""}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              </div>
+            ))}
         </section>
       ))}
 

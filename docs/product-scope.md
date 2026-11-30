@@ -4743,10 +4743,11 @@ Operations page in the main menu, across events, was tried and taken out the sam
 "this doesn't fit and will be confusing"); the inspector's inspections and defect tasks are on the
 Tasks board:
 
-- **An event's Operations tab, in six views** along its top, in this order (2026-11-29, the
+- **An event's Operations tab, in seven views** along its top, in this order (2026-11-29, the
   owner: "calendar first, then rooms, then defects … then the last 2"): **Calendar** (below; the
-  tab opens on it), **Check-in** (§6.11), **Rooms**, **Defects**, **Reports**, **Apartment Guidelines** (named so 2026-11-29, after the
-  guideline sheets of EXPO Osaka). **Rooms** —
+  tab opens on it), **Pre-Inspections** (named so 2026-11-30; it was *Rooms*),
+  **Defects**, **Check-in** (§6.11), **Reports**, **Apartment Guidelines** (named so 2026-11-29, after the
+  guideline sheets of EXPO Osaka), and last **Check-out** (§6.12). **Rooms** —
   every room to inspect and where it stands (below), with a line for each thing waiting
   elsewhere ("2 defects stopping a check-in →"); **Calendar** — a month at a time. Each day shows **whose guests arrive and how many rooms** — one
 line per client ("Eda · 1", the most first), **coloured by where those rooms stand** (2026-11-29,
@@ -4769,9 +4770,17 @@ arrival) or *Inspect them on this day*; **Defects** — the defect inbox (below)
 nights bought from the supplier or sold to a client — grouped by property. **Which properties:** **every property where we hold rooms** — hotels, aparthotels and
 apartments alike (2026-11-29, the owner: "lets include all properties with bookings off the bat.
 There can be a button that says no inspections needed"; until then hotels had to be added). *No
-inspections needed* beside a property takes it off for that event; its inspections and defects
-so far are kept, and the list at the top (*No inspections needed at N — inspect one again…*)
-brings it back. A hotel's rooms are inspected exactly as an apartment is
+inspections needed* beside a property (2026-11-30, the owner: "it should not disappear, could it rather
+highlight in green that it's ready?") keeps it on the list, **in green, its rooms counted as ready** —
+the hotel checks its own rooms — with *Inspect after all* to undo. **The rooming list is confirmed with
+the hotel instead** (the owner: "we need to call the hotel the day before to make sure the rooming list
+matches if we can't go there, otherwise we need to go to the hotel and double check"): under the
+property, each arrival day with its rooms — *Confirm by <the day before>* — and **📞 Called — it
+matches** or **🏨 Checked there**, recorded with who and when (*undo* takes it back). Marking a property
+this way gives whoever looks after it (its account manager, else the event's project lead) **a task
+for the day before each arrival to come** — *Confirm the rooming list with <hotel> — 30 rooms arriving
+10 Jul* — done when it is confirmed; arrival days added later get theirs with *Make the tasks for new
+arrival days*. A hotel's rooms are inspected exactly as an apartment is
 — the same standard checklist, adjusted per room type — and are named *Room 204* rather than
 *Apt 204*. Each row shows its first check-in (from the rooming list, else the first night held), **its
 guests** — the names on the rooming list for that arrival, and the client (2026-11-29; later stays,
@@ -4793,6 +4802,12 @@ inspection and task move to the new day and person.
 easily"): an inspection, a room's full report and a property's report each open with a *← Back*
 button, to the page they were opened from — the Rooms list, the calendar, a report, the defects —
 or, opened from a link or a new tab, to the Rooms list (the reports list for a report).
+
+**Room by room** (2026-11-30, the owner: "keep kitchen and kitchen together … It's much more practical
+when we're in a unit to stay in one room before moving on"): the inspection — and the guests' report
+and the room's full report — goes **area by area**, each area once, with **What works** and **What's
+there** as two tabs under its name, each with how many are done ("6/6"); an area with both done says
+*✓ done*. The checklist is still kept as before; only how it is walked changed.
 
 **Walking it — on a phone.** An inspection is started in any of three places, all the same
 (2026-11-29, the owner: "We should be able to start the inspection from the Operations board"):
@@ -4906,9 +4921,9 @@ test and the memo. **Open defects** (rooms ready with nothing open left out) or 
 whole record, N/A items too); *Every photo* adds each room's photo dump. *Print or save as PDF*
 makes a clean page to send — to the owner of the apartments, to the team on site.
 
-**Not yet:** the check-out inspection compared with the check-in one, a printable inspection
+**Not yet:** a printable blank inspection
 sheet, suggestions of who should take which task. (The guest's check-in report with its 24 hours
-is built — §6.11.)
+is built — §6.11; the check-out inspection — §6.12.)
 
 ### 6.11 The guests' room page
 
@@ -5000,6 +5015,52 @@ reported as a problem. The Apartment Guidelines view shows where each stay stand
 for their email*, *24 hours running*, *confirmed by guests* or *final*, and what the guests
 reported. This is what protects us with the owners (everything was checked before) and with the
 guests (what was there on arrival is agreed).
+
+**On the stock sheet** (2026-11-30, the owner: "when we hover over a name, can we please see the room
+status … instead of the whole booking, we are closer to arrival so would be better if we could see more
+info on the exact room"): the guests' names on a room start with a dot in the colour of where the room
+stands (green ready, red defects to fix, amber to check, blue planned, grey not inspected), and
+pointing at a room where guests are staying shows **that room**, not the booking: its number, type and
+property; the guests, the client, their dates and arrival; where the room stands, its inspection and
+open defects; the check-in sent, passports received, the key, and whether they are checked in or out.
+Pointing at nights with no guests on them still shows the booking.
+
+### 6.12 Check-out
+
+> **Built** (2026-11-30). The owner: "it also protects us against the guests that if anything breaks or
+> anything changes when they check out and we do the checkout inspection, then we know that it was
+> them."
+
+**The check-out inspection.** When a stay ends, its room is walked again — the same way, on a phone,
+with **the checklist it was last inspected with**, and **compared with that inspection**: the room as the
+guests found it. Beside each item the inspector sees what it was then — *At check-in: ✓ worked*, *4
+there*, *N/A* — and answers as usual: ✓/✗, counts, N/A, a problem with photos, new damage. It is an
+inspection of its own kind (**Check-out**), made for the stay — its inspector gets a *Check-out: <room>*
+task, due the check-out day, done when it is finished — and finishing it marks the guests **checked out**.
+Its defects go to the defect inbox like any other, so the room is fixed before the next guests; for a
+room used in turns, it is also the room as the next guests find it.
+
+**Operations, Check-out view** — per property, on a phone, as check-in is: the day (*Leaving today*, ← →),
+then where you are checking guests out — each property leaving that day with how many rooms are
+inspected; then its rooms: the guests, the client, since when they stayed; **Inspect →** (starts the
+check-out inspection and opens it), *Carry on →*, or once done **N differences →** / *✓ No differences*
+to the report; **Key returned** (where a key was handed over at check-in — the top counts the keys
+still out); and **Checked out**. The calendar shows the rooms leaving each day ("↗ 2 leave").
+
+**What counts as a difference** — worked out from the two inspections, never typed: an item that
+**worked at check-in and does not now**; **fewer of a thing than there were at check-in** (or than there
+should be, where it was not counted); and **any defect added at check-out** that is not on one of those
+items — **new damage** (a wine stain on the sofa). What was already wrong at check-in is not a
+difference.
+
+**The check-out report** (*Check-out report →* on the inspection, or from the Check-out view): the room,
+the client, the guests and their dates; who inspected it as found and as left, and the key; counts of
+differences, those that are the guests' doing, and those still to decide; then **each difference** —
+what it is and where, *at check-in* and *at check-out*, the defect written for it with its photos — with
+the office's call: **The guests' doing — charge**, **Wear and tear**, or **Was there before**, with who
+decided and when; and **what the guests told us** themselves on their room page — at check-in within its
+24 hours, and problems during the stay — to weigh before deciding. *Print or save as PDF* to send to the
+client. Nothing is charged automatically: the call is a record for the office to act on.
 
 ## 7. Financials
 
@@ -5567,6 +5628,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |
 | §6.10 Inspections and defects | **Built** (2026-11-26) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
+| §6.12 Check-out | **Built** (2026-11-30) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
 | §6.11 The guests' room page | **Built** (2026-11-29) | A private page per stay, emailed to the guests (each guest's email always asked on the rooming list, or taken in the lobby on the Check-in view) and as a QR card in the room; open from the morning of arrival (the event's time zone) to the day after check-out; a passport photo per guest first; on-site check-in on a phone — emails, send the check-in, key, checked in; the room's codes and Wi-Fi, the property's guest information, emergency numbers and our contact; *Report a problem* (with photos, urgent) as a defect from the guests, the event's team and the property's account manager told at once; the check-in inspection report, its 24 hours from the first visit on the day or the check-in, to confirm or say what does not match, then final |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |

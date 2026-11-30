@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocksCheckIn, checklistInput, missingText, readinessOf, standardChecklist, withItem, defectHeadline, compareUnits, type ChecklistSection } from "~/lib/inspections";
+import { blocksCheckIn, checklistInput, missingText, readinessOf, standardChecklist, withItem, defectHeadline, compareUnits, compareCheckout, byArea, type ChecklistSection, type SheetAnswer } from "~/lib/inspections";
 
 describe("apartment readiness (doc §6.10)", () => {
   it("follows the inspection until it is done", () => {
@@ -67,5 +67,40 @@ describe("compareUnits", () => {
   it("walks the building in number order", () => {
     const rooms = [{ unitNumber: "201", slotNumber: 1 }, { unitNumber: "12", slotNumber: 2 }, { unitNumber: "102", slotNumber: 3 }, { unitNumber: null, slotNumber: 4 }];
     expect([...rooms].sort(compareUnits).map((room) => room.unitNumber)).toEqual(["12", "102", "201", null]);
+  });
+});
+
+describe("compareCheckout", () => {
+  const checklist: ChecklistSection[] = [
+    { id: "f", kind: "facility", area: "Kitchen", items: [{ id: "stove", label: "Stove", expected: null }, { id: "hood", label: "Range hood", expected: null }] },
+    { id: "i", kind: "inventory", area: "Kitchen", items: [{ id: "knives", label: "Knives", expected: 4 }, { id: "mugs", label: "Mugs", expected: 4 }] },
+  ];
+  const answer = (ok: boolean | null, count: number | null = null): SheetAnswer => ({ ok, count, notApplicable: false });
+  it("finds what broke and what went missing, not what was already wrong", () => {
+    const before = new Map([["stove", answer(true)], ["hood", answer(false)], ["knives", answer(true, 4)], ["mugs", answer(false, 3)]]);
+    const after = new Map([["stove", answer(false)], ["hood", answer(false)], ["knives", answer(false, 2)], ["mugs", answer(false, 3)]]);
+    const found = compareCheckout(checklist, before, after, []);
+    expect(found.map((one) => `${one.kind} ${one.label} ${one.before}→${one.after}`)).toEqual(["broken Stove Worked→Not right", "missing Knives 4→2"]);
+  });
+  it("puts a defect on its item, and a loose one as new damage", () => {
+    const before = new Map([["stove", answer(true)]]);
+    const after = new Map([["stove", answer(false)]]);
+    const found = compareCheckout(checklist, before, after, [
+      { id: "d1", itemId: "stove", area: "Kitchen", headline: "Stove — burner cracked" },
+      { id: "d2", itemId: null, area: "Living room", headline: "Wine stain on the sofa" },
+    ]);
+    expect(found.map((one) => [one.key, one.defectIds])).toEqual([["item:stove", ["d1"]], ["defect:d2", ["d2"]]]);
+  });
+});
+
+describe("byArea", () => {
+  it("keeps each room together, in the order it first comes", () => {
+    const areas = byArea([
+      { id: "1", kind: "facility", area: "Kitchen", items: [] },
+      { id: "2", kind: "facility", area: "Bathroom", items: [] },
+      { id: "3", kind: "inventory", area: "kitchen", items: [] },
+      { id: "4", kind: "inventory", area: "Toilet", items: [] },
+    ]);
+    expect(areas.map((one) => `${one.area}:${one.facility ? "F" : ""}${one.inventory ? "I" : ""}`)).toEqual(["Kitchen:FI", "Bathroom:F", "Toilet:I"]);
   });
 });

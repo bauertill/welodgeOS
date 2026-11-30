@@ -242,3 +242,77 @@ export function standardChecklist(): ChecklistSection[] {
     section("inventory", "Safety", items(["First aid kit", 1], ["Flashlight", 1])),
   ];
 }
+
+/** One answer on an inspection sheet, as compared at check-out. */
+export type SheetAnswer = { ok: boolean | null; count: number | null; notApplicable: boolean };
+
+/** A difference between the room as the guests found it and as they left it (doc §6.12). */
+export type CheckoutFinding = {
+  /** "item:<id>" or "defect:<id>" — what the office's decision is kept against. */
+  key: string;
+  itemId: string | null;
+  area: string | null;
+  label: string;
+  kind: "broken" | "missing" | "damage";
+  before: string | null;
+  after: string | null;
+  /** The defect the inspector wrote for it at check-out, if any. */
+  defectIds: string[];
+};
+
+/**
+ * The check-out comparison (doc §6.12, the owner: "if anything breaks or anything changes when they
+ * check out and we do the checkout inspection, then we know that it was them"): item by item, what
+ * worked at check-in and does not now, and fewer of a thing than there were; then every defect the
+ * inspector added at check-out that is not on such an item — new damage. What was already wrong at
+ * check-in is not a difference.
+ */
+export function compareCheckout(
+  checklist: ChecklistSection[],
+  before: Map<string, SheetAnswer>,
+  after: Map<string, SheetAnswer>,
+  defects: { id: string; itemId: string | null; area: string | null; headline: string }[],
+): CheckoutFinding[] {
+  const findings: CheckoutFinding[] = [];
+  for (const section of checklist) {
+    for (const item of section.items) {
+      const was = before.get(item.id);
+      const now = after.get(item.id);
+      if (!now || now.notApplicable) continue;
+      if (section.kind === "facility") {
+        if (now.ok === false && was?.ok !== false)
+          findings.push({ key: `item:${item.id}`, itemId: item.id, area: section.area, label: item.label, kind: "broken", before: was?.ok === true ? "Worked" : "Not checked", after: "Not right", defectIds: [] });
+      } else {
+        const had = was && !was.notApplicable && was.count !== null ? was.count : item.expected;
+        if (now.count !== null && had !== null && now.count < had)
+          findings.push({ key: `item:${item.id}`, itemId: item.id, area: section.area, label: item.label, kind: "missing", before: String(had), after: String(now.count), defectIds: [] });
+      }
+    }
+  }
+  for (const defect of defects) {
+    const onItem = defect.itemId ? findings.find((finding) => finding.itemId === defect.itemId) : undefined;
+    if (onItem) onItem.defectIds.push(defect.id);
+    else findings.push({ key: `defect:${defect.id}`, itemId: defect.itemId, area: defect.area, label: defect.headline, kind: "damage", before: null, after: null, defectIds: [defect.id] });
+  }
+  return findings;
+}
+
+/**
+ * The checklist room by room (the owner 2026-11-30: "keep kitchen and kitchen together … It's much more
+ * practical when we're in a unit to stay in one room before moving on"): each area once, in the order
+ * it first comes, with what should work and what should be there under it.
+ */
+export function byArea(sections: ChecklistSection[]) {
+  const areas: { area: string; facility: ChecklistSection | null; inventory: ChecklistSection | null }[] = [];
+  for (const section of sections) {
+    const key = section.area.trim().toLowerCase();
+    let entry = areas.find((one) => one.area.trim().toLowerCase() === key);
+    if (!entry) {
+      entry = { area: section.area, facility: null, inventory: null };
+      areas.push(entry);
+    }
+    const current = entry[section.kind];
+    entry[section.kind] = current ? { ...current, items: [...current.items, ...section.items] } : section;
+  }
+  return areas;
+}

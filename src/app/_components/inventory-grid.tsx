@@ -15,7 +15,8 @@ import { acquisitionLabels, salesLabels } from "~/lib/inventory";
 import { severityHints, severityLabels, type Cause, type Severity } from "~/lib/position";
 import { blockKind, buildBlocks, continuesStay, type Block, type BlockKind } from "~/lib/stock-blocks";
 import { useRemembered } from "~/lib/remembered";
-import { api } from "~/trpc/react";
+import { readinessLabels, type Readiness } from "~/lib/inspections";
+import { api, type RouterOutputs } from "~/trpc/react";
 
 /** A drag-select anchor/end, addressed by position rather than id, so the
  * rectangle between two points is a simple index range. */
@@ -540,7 +541,7 @@ export function InventoryGrid({
   // The guests from the rooming lists (doc §6.9, the owner 2026-11-26): their names written on
   // the room, from the first night of their stay shown, across the nights they are there.
   const guestStarts = useMemo(() => {
-    const starts = new Map<string, { names: string[]; span: number; arrival: string | null }>();
+    const starts = new Map<string, { names: string[]; span: number; arrival: string | null; stay: NonNullable<typeof grid.data>["guests"][number] }>();
     const keys = dates.map((date) => dayKey(date));
     for (const stay of grid.data?.guests ?? []) {
       let from = keys.findIndex((key) => key >= stay.checkIn);
@@ -550,7 +551,7 @@ export function InventoryGrid({
       const span = (until < 0 ? keys.length : until) - from;
       if (span <= 0) continue;
       from = Math.max(0, from);
-      starts.set(`${stay.slotId}|${keys[from]}`, { names: stay.names, span, arrival: stay.arrival });
+      starts.set(`${stay.slotId}|${keys[from]}`, { names: stay.names, span, arrival: stay.arrival, stay });
     }
     return starts;
   }, [grid.data?.guests, dates]);
@@ -607,6 +608,9 @@ export function InventoryGrid({
     y: number;
     /** Set when the pointer is on the block's check-out day rather than one of its nights. */
     checkOutDay?: Date;
+    /** The guests' stay in the room pointed at — its room's own details are shown, not the booking's. */
+    stay?: GuestStay;
+    rowIndex?: number;
   } | null>(null);
 
 
@@ -1170,6 +1174,10 @@ export function InventoryGrid({
                                             // On a check-out day, the stay leaving is what the rep is
                                             // pointing at.
                                             const shown = checkOutOf ?? blockId;
+                                            // Closer to arrival, the room pointed at matters more than the booking
+                                            // (the owner 2026-11-30): its guests' stay that night, if there is one.
+                                            const night = dayKey(date);
+                                            const stay = (grid.data?.guests ?? []).find((one) => one.slotId === slot.id && one.checkIn <= night && night < one.checkOut);
                                             setHovered(
                                               shown != null
                                                 ? {
@@ -1177,6 +1185,8 @@ export function InventoryGrid({
                                                     x: e.clientX,
                                                     y: e.clientY,
                                                     checkOutDay: checkOutOf != null ? date : undefined,
+                                                    stay,
+                                                    rowIndex,
                                                   }
                                                 : null,
                                             );
@@ -1258,12 +1268,12 @@ export function InventoryGrid({
                                             if (!guest) return null;
                                             return (
                                               <span
-                                                title={`${guest.names.join(", ")}${guest.arrival ? ` — arriving ${guest.arrival}` : ""}`}
                                                 style={{ width: `calc(${guest.span * 100}% - 8px)` }}
                                                 className={`pointer-events-none absolute left-[4px] z-[2] flex items-center overflow-hidden rounded px-1.5 text-[10px] leading-none font-medium whitespace-nowrap ${
                                                   block?.labelRow === rowIndex ? "bottom-[4px] h-[13px]" : "top-[6px] bottom-[6px]"
                                                 } ${block?.kind === "SOLD" ? "bg-white/25 text-white" : "bg-white/80 text-ink-800 ring-1 ring-ink-200"}`}
                                               >
+                                                <span className={`mr-1 inline-block h-2 w-2 shrink-0 rounded-full ${readinessDot[guest.stay.readiness]}`} />
                                                 <span className="truncate">{guest.names.join(", ")}</span>
                                               </span>
                                             );
@@ -1296,7 +1306,26 @@ export function InventoryGrid({
         </div>
       )}
 
-      {hovered && !dragging && blocks[hovered.block] && (
+      {hovered && !dragging && hovered.stay && (
+        <RoomStaySummary
+          stay={hovered.stay}
+          room={(() => {
+            const row = hovered.rowIndex !== undefined ? visibleRows[hovered.rowIndex] : undefined;
+            for (const property of grid.data?.properties ?? [])
+              for (const category of property.categories)
+                for (const slot of category.slots)
+                  if (slot.id === row?.slotId) return { property: property.name, roomType: category.name, number: slot.unitNumber ?? `#${slot.slotNumber}` };
+            return null;
+          })()}
+          client={(() => {
+            const b = blocks[hovered.block];
+            return b ? (b.client ?? null) : null;
+          })()}
+          x={hovered.x}
+          y={hovered.y}
+        />
+      )}
+      {hovered && !dragging && !hovered.stay && blocks[hovered.block] && (
         <BlockSummary
           block={blocks[hovered.block]!}
           dates={dates}
@@ -1910,5 +1939,60 @@ function RoomCount({ categoryId, count }: { categoryId: string; count: number })
       </button>
       {save.error && <span className="max-w-xl text-[#c03654]">{save.error.message}</span>}
     </span>
+  );
+}
+
+/** The dot before the guests' names: where their room stands (doc §6.10). */
+const readinessDot: Record<Readiness, string> = {
+  NOT_PLANNED: "bg-ink-300",
+  PLANNED: "bg-[#5b8fd6]",
+  IN_PROGRESS: "bg-[#5b8fd6]",
+  TO_FIX: "bg-[#c03654]",
+  TO_CHECK: "bg-[#e09a3a]",
+  READY: "bg-[#7bc043]",
+};
+
+type GuestStay = NonNullable<RouterOutputs["inventory"]["grid"]>["guests"][number];
+
+/**
+ * Pointing at a room with guests on the stock sheet (the owner 2026-11-30: "instead of the whole
+ * booking, we are closer to arrival so would be better if we could see more info on the exact room we
+ * are hovering over"): that room — who is in it and when, where it stands (its inspection, open
+ * defects) and their check-in: link sent, passports, key, checked in or out.
+ */
+function RoomStaySummary({ stay, room, client, x, y }: { stay: GuestStay; room: { property: string; roomType: string; number: string } | null; client: string | null; x: number; y: number }) {
+  const left = Math.min(x + 14, window.innerWidth - 300);
+  const top = y + 16 + 300 > window.innerHeight ? y - 16 - 300 : y + 16;
+  const line = (label: string, value: string, tone = "text-ink-900") => (
+    <div className="flex justify-between gap-4">
+      <dt className="text-ink-500">{label}</dt>
+      <dd className={`text-right font-medium ${tone}`}>{value}</dd>
+    </div>
+  );
+  const inspection = stay.inspection
+    ? `${stay.inspection.kind === "CHECK_OUT" ? "Check-out" : stay.inspection.status === "DONE" ? "Done" : stay.inspection.status === "IN_PROGRESS" ? "Under way" : "Planned"}${stay.inspection.on ? ` · ${formatDay(new Date(stay.inspection.on))}` : ""}`
+    : "Not planned";
+  return (
+    <div className="pointer-events-none fixed z-[1030] w-72 rounded-xl bg-white p-3 text-[12px] shadow-xl ring-1 ring-black/5" style={{ left, top }}>
+      <p className="text-ink-900 text-[14px] font-semibold">
+        {room ? room.number : "Room"} <span className="text-ink-500 text-[12px] font-light">· {room?.roomType}</span>
+      </p>
+      {room && <p className="text-ink-500 text-[11px]">{room.property}</p>}
+      <p className="text-ink-900 mt-2 font-medium">{stay.names.join(", ")}</p>
+      <p className="text-ink-500 text-[11px]">
+        {client ? `${client} · ` : ""}
+        {formatDay(parseDay(stay.checkIn))} – {formatDay(parseDay(stay.checkOut))}
+        {stay.arrival ? ` · arriving ${stay.arrival}` : ""}
+      </p>
+      <dl className="border-ink-100 mt-2 space-y-1 border-t pt-2">
+        {line("Room", readinessLabels[stay.readiness], stay.readiness === "READY" ? "text-[#0a7a47]" : stay.readiness === "TO_FIX" ? "text-[#c03654]" : "text-ink-900")}
+        {line("Inspection", inspection)}
+        {line("Open defects", stay.openDefects ? String(stay.openDefects) : "None", stay.openDefects ? "text-[#c03654]" : "text-ink-900")}
+        {line("Check-in sent", stay.linkSent ? formatDay(new Date(stay.linkSent)) : "Not yet")}
+        {line("Passports", `${stay.passports}/${Math.max(1, stay.guestCount)}`)}
+        {stay.keyHandedOver && line("Key", "Handed over")}
+        {line("Guests", stay.checkedOutAt ? "Checked out" : stay.checkedInAt ? "Checked in" : "Not arrived yet", stay.checkedInAt && !stay.checkedOutAt ? "text-[#0a7a47]" : "text-ink-900")}
+      </dl>
+    </div>
   );
 }

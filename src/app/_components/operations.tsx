@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ChecklistEditor, cleanChecklist } from "~/app/_components/checklist-editor";
 import { CheckInView } from "~/app/_components/check-in-view";
+import { CheckOutView } from "~/app/_components/check-out-view";
 import { GuestsView } from "~/app/_components/guest-links";
 import { Button, Field, FormError, friendlyError, Input, Select } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
@@ -58,7 +59,7 @@ export function DefectBadge({ defect }: { defect: { severity: DefectSeverity; st
 const unitLabel = (apartment: Pick<Apartment, "unitNumber" | "slotNumber" | "isApartment">) =>
   apartment.unitNumber ? `${apartment.isApartment ? "Apt" : "Room"} ${apartment.unitNumber}` : `#${apartment.slotNumber}`;
 
-export type OperationsView = "calendar" | "check-in" | "rooms" | "defects" | "reports" | "guests";
+export type OperationsView = "calendar" | "check-in" | "check-out" | "rooms" | "defects" | "reports" | "guests";
 
 /**
  * The event's Operations, in four views (doc §6.10, the owner 2026-11-29: "the Operations tab is
@@ -71,16 +72,18 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
   const views: { slug: OperationsView; label: string; count?: number; alert?: boolean }[] = [
     // The calendar first (the owner 2026-11-29); checklist suggestions wait on the Defects view.
     { slug: "calendar", label: "Calendar" },
-    { slug: "check-in", label: "Check-in" },
-    { slug: "rooms", label: "Rooms", count: data?.apartments.length },
+    { slug: "rooms", label: "Pre-Inspections", count: data?.apartments.length },
     {
       slug: "defects",
       label: "Defects",
       count: (data?.inbox.length ?? 0) + (data?.canApprove ? (data?.suggestions.length ?? 0) : 0),
       alert: data?.inbox.some((defect) => defect.status === "OPEN" && (defect.severity === "BEFORE_CHECK_IN" || defect.severity === "NOT_SURE")) || (data?.canApprove && (data?.suggestions.length ?? 0) > 0),
     },
+    { slug: "check-in", label: "Check-in" },
     { slug: "reports", label: "Reports" },
     { slug: "guests", label: "Apartment Guidelines" },
+    // Last: the end of the stay (the owner 2026-11-30).
+    { slug: "check-out", label: "Check-out" },
   ];
   return (
     <div className="space-y-5">
@@ -104,6 +107,7 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
       {view === "rooms" && <OperationsBoard eventId={eventId} />}
       {view === "calendar" && <CalendarView eventId={eventId} />}
       {view === "check-in" && data && <CheckInView eventId={eventId} timeZone={data?.timeZone ?? null} />}
+      {view === "check-out" && data && <CheckOutView eventId={eventId} timeZone={data?.timeZone ?? null} />}
       {view === "defects" && <DefectsView eventId={eventId} />}
       {view === "reports" && <ReportsView eventId={eventId} />}
       {view === "guests" && <GuestsView eventId={eventId} />}
@@ -139,6 +143,66 @@ function NeedsYou({ eventId, overview }: { eventId: string; overview: Overview |
           {line.text} →
         </Link>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A property with no inspections needed (the owner 2026-11-30: "With hotels that don't need inspections
+ * we need to call the hotel the day before to make sure the rooming list matches if we can't go there,
+ * otherwise we need to go to the hotel and double check"): each arrival day, its rooming list confirmed
+ * with the hotel — by phone, or there — and its task the day before.
+ */
+function ConfirmWithHotel({ eventId, propertyId, days, onChange }: { eventId: string; propertyId: string; days: Overview["confirmations"][number]["days"]; onChange: () => void }) {
+  const confirm = api.inspection.confirmRoomingList.useMutation({ onSuccess: onChange });
+  const tasks = api.inspection.confirmationTasks.useMutation({ onSuccess: onChange });
+  const today = dayKey(new Date());
+  if (!days.length) return null;
+  const missingTask = days.some((one) => one.day >= today && !one.task && !one.confirmedAt);
+  return (
+    <div className="border-[#7bc043]/40 border-b bg-[#f7fcf0] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-ink-900 text-[12px] font-semibold">Rooming list with the hotel — the day before each arrival, call them, or go and check</p>
+        {missingTask && (
+          <button type="button" disabled={tasks.isPending} onClick={() => tasks.mutate({ eventId, propertyId })} className="text-brand-700 text-[12px] hover:underline">
+            Make the tasks for new arrival days
+          </button>
+        )}
+      </div>
+      <ul className="mt-1.5 space-y-1">
+        {days.map((one) => (
+          <li key={one.day} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+            <span className="text-ink-900 w-40 font-medium">
+              {formatDate(parseDay(one.day))} · {one.rooms} {one.rooms === 1 ? "room" : "rooms"}
+            </span>
+            {one.confirmedAt ? (
+              <>
+                <span className="font-semibold text-[#0a7a47]">
+                  ✓ Confirmed {one.how === "VISIT" ? "on site" : "by phone"} {formatDate(one.confirmedAt)}
+                  {one.confirmedBy ? ` · ${one.confirmedBy.name?.split(" ")[0] ?? one.confirmedBy.email}` : ""}
+                </span>
+                <button type="button" onClick={() => confirm.mutate({ eventId, propertyId, day: one.day, how: null })} className="text-ink-400 hover:underline">
+                  undo
+                </button>
+              </>
+            ) : (
+              <>
+                <span className={one.day <= dayKey(new Date(Date.now() + 864e5)) && one.day >= today ? "font-medium text-[#c03654]" : "text-ink-500"}>
+                  Confirm by {formatDate(new Date(parseDay(one.day).getTime() - 864e5))}
+                  {one.task ? ` · task with ${one.task.assignees.map((person) => person.name?.split(" ")[0]).join(", ") || "nobody yet"}` : ""}
+                </span>
+                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ eventId, propertyId, day: one.day, how: "CALL" })} className="rounded-full border border-[#0a7a47]/40 px-2.5 py-0.5 font-medium text-[#0a7a47] hover:bg-[#e8f6ee]">
+                  📞 Called — it matches
+                </button>
+                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ eventId, propertyId, day: one.day, how: "VISIT" })} className="rounded-full border border-[#0a7a47]/40 px-2.5 py-0.5 font-medium text-[#0a7a47] hover:bg-[#e8f6ee]">
+                  🏨 Checked there
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <FormError message={confirm.error ? friendlyError(confirm.error) : tasks.error ? friendlyError(tasks.error) : null} />
     </div>
   );
 }
@@ -183,6 +247,11 @@ function CalendarView({ eventId }: { eventId: string }) {
   const arrivals = useMemo(() => {
     const map = new Map<string, Apartment[]>();
     for (const room of rooms) for (const day of room.arrivals) map.set(day, [...(map.get(day) ?? []), room]);
+    return map;
+  }, [rooms]);
+  const departures = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const room of rooms) for (const day of room.departures) map.set(day, (map.get(day) ?? 0) + 1);
     return map;
   }, [rooms]);
   const inspections = useMemo(() => {
@@ -278,6 +347,11 @@ function CalendarView({ eventId }: { eventId: string }) {
                       {inspecting.length} to inspect
                     </span>
                   )}
+                  {(departures.get(day) ?? 0) > 0 && (
+                    <span className="block truncate rounded bg-[#efe9ff] px-1 py-0.5 text-[10px] font-medium text-[#5b3fd0] sm:text-[11px]">
+                      ↗ {departures.get(day)} {departures.get(day) === 1 ? "leaves" : "leave"}
+                    </span>
+                  )}
                 </span>
                 {arriving.length > 0 && <ArrivalsHover day={day} rooms={arriving} align={column >= 4 ? "right" : "left"} />}
               </button>
@@ -298,6 +372,9 @@ function CalendarView({ eventId }: { eventId: string }) {
         </span>
         <span>
           <span className="bg-ink-100 mr-1 inline-block h-2.5 w-2.5 rounded-sm align-middle" /> inspections of rooms arriving later
+        </span>
+        <span>
+          <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#efe9ff] align-middle" /> rooms whose guests leave — check-out
         </span>
       </p>
       {picked && <DayPanel day={picked} arriving={arrivals.get(picked) ?? []} inspecting={inspections.get(picked) ?? []} onPlan={(slotIds) => setPlanning({ slotIds, day: undefined })} onPlanOn={(slotIds) => setPlanning({ slotIds, day: picked })} />}
@@ -667,9 +744,9 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
   }, [apartments]);
   const shown = filter ? apartments.filter((apartment) => apartment.readiness === filter) : apartments;
   const byProperty = useMemo(() => {
-    const groups = new Map<string, { id: string; name: string; isApartment: boolean; rows: Apartment[] }>();
+    const groups = new Map<string, { id: string; name: string; isApartment: boolean; inspected: boolean; rows: Apartment[] }>();
     for (const apartment of shown) {
-      const group = groups.get(apartment.propertyId) ?? { id: apartment.propertyId, name: apartment.property, isApartment: apartment.isApartment, rows: [] };
+      const group = groups.get(apartment.propertyId) ?? { id: apartment.propertyId, name: apartment.property, isApartment: apartment.isApartment, inspected: apartment.inspected, rows: [] };
       group.rows.push(apartment);
       groups.set(apartment.propertyId, group);
     }
@@ -688,21 +765,6 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {notInspected.length > 0 && (
-            <Select
-              className="w-auto py-1 text-[13px]"
-              value=""
-              disabled={setInspected.isPending}
-              onChange={(e) => e.target.value && setInspected.mutate({ eventId, propertyId: e.target.value, on: true })}
-            >
-              <option value="">No inspections needed at {notInspected.length} — inspect one again…</option>
-              {notInspected.map((property) => (
-                <option key={property.propertyId} value={property.propertyId}>
-                  {property.name} · {property.rooms} {property.rooms === 1 ? "room" : "rooms"}
-                </option>
-              ))}
-            </Select>
-          )}
           <Link href="/checklists" className="text-brand-700 text-[13px] hover:underline">
             Standard checklists →
           </Link>
@@ -775,8 +837,8 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
             const ready = group.rows.filter((row) => row.readiness === "READY").length;
             const defects = group.rows.reduce((n, row) => n + row.openDefects, 0);
             return (
-              <div key={group.id} className="border-ink-200/60 overflow-hidden rounded-xl border bg-white">
-                <div className={`border-ink-200/60 flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${folded ? "" : "border-b"}`}>
+              <div key={group.id} className={`overflow-hidden rounded-xl border bg-white ${group.inspected ? "border-ink-200/60" : "border-[#7bc043]/60"}`}>
+                <div className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${group.inspected ? "border-ink-200/60" : "border-[#7bc043]/40 bg-[#f1f9e6]"} ${folded ? "" : "border-b"}`}>
                   <label className="flex items-center gap-2">
                     <button
                       type="button"
@@ -796,6 +858,7 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                     <Link href={`/properties/${group.id}`} className="text-ink-900 font-semibold hover:underline">
                       {group.name}
                     </Link>
+                    {!group.inspected && <span className="rounded-full bg-[#7bc043] px-2 py-0.5 text-[11px] font-bold text-white">✓ No inspections needed</span>}
                     <span className="text-ink-500 text-[12px] font-light">
                       · {group.rows.length} {group.rows.length === 1 ? (group.isApartment ? "apartment" : "room") : group.isApartment ? "apartments" : "rooms"} · {ready} ready
                       {defects ? <span className="font-medium text-[#c03654]"> · {defects} open defect{defects === 1 ? "" : "s"}</span> : null}
@@ -813,21 +876,26 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                         {name} checklist
                       </button>
                     ))}
-                    {!filter && (
+                    {group.inspected ? (
                       <button
                         type="button"
                         disabled={setInspected.isPending}
                         onClick={() => {
-                          if (window.confirm(`No inspections needed at ${group.name} for this event? It leaves this list; its inspections and defects so far are kept, and it can be brought back.`))
+                          if (window.confirm(`No inspections needed at ${group.name} for this event? Its rooms count as ready, and whoever looks after it gets a task the day before each arrival to confirm the rooming list with the hotel.`))
                             setInspected.mutate({ eventId, propertyId: group.id, on: false });
                         }}
                         className="text-ink-500 hover:text-ink-800 hover:underline"
                       >
                         No inspections needed
                       </button>
+                    ) : (
+                      <button type="button" disabled={setInspected.isPending} onClick={() => setInspected.mutate({ eventId, propertyId: group.id, on: true })} className="text-ink-500 hover:text-ink-800 hover:underline">
+                        Inspect after all
+                      </button>
                     )}
                   </span>
                 </div>
+                {!group.inspected && <ConfirmWithHotel eventId={eventId} propertyId={group.id} days={overview.data?.confirmations.find((one) => one.propertyId === group.id)?.days ?? []} onChange={() => void overview.refetch()} />}
                 {!collapsed.includes(group.id) && (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[640px] text-left text-[13px]">
@@ -849,6 +917,7 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                           <td className="px-4 py-2.5">
                             <input
                               type="checkbox"
+                              disabled={!row.inspected}
                               checked={chosen.includes(row.slotId)}
                               onChange={() => setChosen(chosen.includes(row.slotId) ? chosen.filter((id) => id !== row.slotId) : [...chosen, row.slotId])}
                               className="accent-brand-500"
@@ -863,7 +932,9 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                             <GuestsCell arrivals={row.arrivalClients} />
                           </td>
                           <td className="text-ink-700 px-2 py-2.5 font-light">
-                            {row.inspection
+                            {!row.inspected
+                              ? "Not needed"
+                              : row.inspection
                               ? [inspectionStatusLabels[row.inspection.status], row.inspection.scheduledOn ? formatDate(row.inspection.scheduledOn) : null, row.inspection.inspector?.name?.split(" ")[0]].filter(Boolean).join(" · ")
                               : "—"}
                           </td>
@@ -872,7 +943,7 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                             <ReadinessBadge readiness={row.readiness} />
                           </td>
                           <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                            {row.inspection?.status === "IN_PROGRESS" ? (
+                            {!row.inspected ? null : row.inspection?.status === "IN_PROGRESS" ? (
                               <Link href={`/inspections/${row.inspection.id}`} className="text-brand-700 font-medium hover:underline">
                                 Carry on →
                               </Link>

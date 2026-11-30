@@ -316,8 +316,24 @@ function CheckInReport({ data, onChange, onDiffers }: { data: Page; onChange: ()
   );
 }
 
+type ReportSection = NonNullable<Report["body"]>["sections"][number];
+
+/** The report room by room: each area once, what works and what's there together under it. */
+function areasOf(sections: ReportSection[]) {
+  const areas: { area: string; facility: ReportSection | null; inventory: ReportSection | null }[] = [];
+  for (const section of sections) {
+    let entry = areas.find((one) => one.area.trim().toLowerCase() === section.area.trim().toLowerCase());
+    if (!entry) areas.push((entry = { area: section.area, facility: null, inventory: null }));
+    const kind = section.kind === "facility" ? "facility" : "inventory";
+    const current = entry[kind];
+    entry[kind] = current ? { ...current, items: [...current.items, ...section.items] } : section;
+  }
+  return areas;
+}
+
 function ReportBody({ body }: { body: NonNullable<Report["body"]> }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState<string>("facility");
   return (
     <div className="mt-4 space-y-4">
       {body.known.length > 0 && (
@@ -339,40 +355,60 @@ function ReportBody({ body }: { body: NonNullable<Report["body"]> }) {
       <div>
         <p className={label}>Room by room</p>
         <ul className="divide-ink-100 border-ink-100 mt-1.5 divide-y rounded-xl border">
-          {body.sections.map((section, index) => {
-            const key = `${index}`;
-            const items = section.items.filter((item) => !item.notApplicable);
-            const issues = items.filter((item) => item.ok === false || (item.expected !== null && item.count !== null && item.count < item.expected)).length;
+          {areasOf(body.sections).map((room) => {
+            const key = room.area;
+            const sections = [room.facility, room.inventory].filter((one): one is ReportSection => one !== null);
+            const issuesOf = (section: ReportSection) =>
+              section.items.filter((item) => !item.notApplicable && (item.ok === false || (item.expected !== null && item.count !== null && item.count < item.expected))).length;
+            const issues = sections.reduce((n, section) => n + issuesOf(section), 0);
+            const shown = sections.find((section) => section.kind === tab) ?? sections[0]!;
             return (
               <li key={key}>
                 <button type="button" onClick={() => setOpen(open === key ? null : key)} className="flex w-full items-center justify-between px-3 py-2.5 text-left">
-                  <span className="text-ink-900 text-[14px] font-medium">
-                    {section.area} <span className="text-ink-500 font-light">· {section.kind === "facility" ? "what works" : "what's there"}</span>
-                  </span>
+                  <span className="text-ink-900 text-[14px] font-medium">{room.area}</span>
                   <span className="text-ink-500 text-[12px]">
                     {issues ? <span className="font-medium text-[#c03654]">{issues} noted</span> : "all good"} {open === key ? "▴" : "▾"}
                   </span>
                 </button>
                 {open === key && (
-                  <ul className="space-y-1 px-3 pb-3">
-                    {items.map((item, itemIndex) => (
-                      <li key={itemIndex} className="flex items-start justify-between gap-3 text-[13px]">
-                        <span className="text-ink-700 font-light">
-                          {item.label}
-                          {item.note ? <span className="text-ink-500 block text-[12px] italic">{item.note}</span> : null}
-                        </span>
-                        <span className="shrink-0 font-medium">
-                          {section.kind === "facility" ? (
-                            item.ok === true ? <span className="text-[#0a7a47]">✓ works</span> : item.ok === false ? <span className="text-[#c03654]">✗ not working</span> : <span className="text-ink-400">—</span>
-                          ) : item.count !== null ? (
-                            <span className={item.expected !== null && item.count < item.expected ? "text-[#c03654]" : "text-ink-900"}>{item.count}</span>
-                          ) : (
-                            <span className="text-ink-400">—</span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="px-3 pb-3">
+                    {sections.length > 1 && (
+                      <div className="bg-ink-50 mb-2 flex rounded-lg p-0.5">
+                        {sections.map((section) => (
+                          <button
+                            key={section.kind}
+                            type="button"
+                            onClick={() => setTab(section.kind)}
+                            className={`flex-1 rounded-md px-2 py-1.5 text-[12px] font-medium ${section.kind === shown.kind ? "text-ink-900 bg-white shadow-sm" : "text-ink-500"}`}
+                          >
+                            {section.kind === "facility" ? "What works" : "What's there"}
+                            {issuesOf(section) ? <span className="ml-1 text-[#c03654]">· {issuesOf(section)}</span> : null}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <ul className="space-y-1">
+                      {shown.items
+                        .filter((item) => !item.notApplicable)
+                        .map((item, itemIndex) => (
+                          <li key={itemIndex} className="flex items-start justify-between gap-3 text-[13px]">
+                            <span className="text-ink-700 font-light">
+                              {item.label}
+                              {item.note ? <span className="text-ink-500 block text-[12px] italic">{item.note}</span> : null}
+                            </span>
+                            <span className="shrink-0 font-medium">
+                              {shown.kind === "facility" ? (
+                                item.ok === true ? <span className="text-[#0a7a47]">✓ works</span> : item.ok === false ? <span className="text-[#c03654]">✗ not working</span> : <span className="text-ink-400">—</span>
+                              ) : item.count !== null ? (
+                                <span className={item.expected !== null && item.count < item.expected ? "text-[#c03654]" : "text-ink-900"}>{item.count}</span>
+                              ) : (
+                                <span className="text-ink-400">—</span>
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
                 )}
               </li>
             );

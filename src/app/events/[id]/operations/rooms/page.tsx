@@ -7,7 +7,7 @@ import { formatRange } from "~/lib/format";
 import { auth } from "~/server/auth";
 import { api } from "~/trpc/server";
 
-export const metadata = { title: "Operations · Rooms" };
+export const metadata = { title: "Pre-Inspections" };
 
 /** §6.10 — the rooms to get ready for check-in: where each stands, planning and starting inspections. */
 export default async function EventOperationsRoomsPage({ params }: { params: Promise<{ id: string }> }) {

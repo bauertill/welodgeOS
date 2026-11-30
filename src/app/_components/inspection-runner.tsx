@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, FormError, friendlyError, Input, Textarea } from "~/app/_components/form";
 import { DefectBadge, DefectTaskPopup, ReadinessBadge, SeverityBadge } from "~/app/_components/operations";
 import { formatDate } from "~/lib/format";
-import { defectStatusLabels, defectStatusText, inspectionStatusLabels, isSpeedTest, missingText, severityHints, severityLabels, severityOrder, speedTestUrl, type ChecklistItem, type ChecklistSection, type Readiness } from "~/lib/inspections";
+import { byArea, defectStatusLabels, defectStatusText, inspectionStatusLabels, isSpeedTest, type SheetAnswer, missingText, severityHints, severityLabels, severityOrder, speedTestUrl, type ChecklistItem, type ChecklistSection, type Readiness } from "~/lib/inspections";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 /**
@@ -85,7 +85,17 @@ export function InspectionRunner({ id }: { id: string }) {
             {data.event.name} · Operations
           </Link>
         </p>
+        {data.kind === "CHECK_OUT" && (
+          <p className="mt-1 inline-block rounded-full bg-[#efe9ff] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#5b3fd0] uppercase">
+            Check-out{data.stay ? ` · ${data.stay.client} · ${formatDate(data.stay.checkIn)} – ${formatDate(data.stay.checkOut)}` : ""}
+          </p>
+        )}
         <h1 className="text-ink-900 mt-1 text-xl leading-tight font-semibold md:text-2xl">{data.unit}</h1>
+        {data.kind === "CHECK_OUT" && (
+          <p className="text-ink-700 mt-1 text-[13px]">
+            {data.stay?.guests.length ? `${data.stay.guests.join(", ")} — ` : ""}what does not work any more, what is missing, any new damage. Each item shows what it was when they arrived.
+          </p>
+        )}
         <p className="text-ink-500 mt-1 text-[13px] font-light">
           {[data.slot.category.name, data.scheduledOn ? formatDate(data.scheduledOn) : null, data.inspector?.name ?? data.inspector?.email, inspectionStatusLabels[data.status]].filter(Boolean).join(" · ")}
         </p>
@@ -104,8 +114,8 @@ export function InspectionRunner({ id }: { id: string }) {
         )}
         {data.status === "DONE" && (
           <p className="text-ink-500 mt-3 text-[12px] font-light">
-            <Link href={`/inspections/${id}/report`} className="text-brand-700 mr-2 font-medium hover:underline">
-              Full report →
+            <Link href={data.kind === "CHECK_OUT" ? `/inspections/${id}/checkout` : `/inspections/${id}/report`} className="text-brand-700 mr-2 font-medium hover:underline">
+              {data.kind === "CHECK_OUT" ? "Check-out report →" : "Full report →"}
             </Link>
             Finished {data.finishedAt ? formatDate(data.finishedAt) : ""}.{" "}
             <button type="button" className="text-brand-700 hover:underline" onClick={() => reopen.mutate({ id })}>
@@ -117,47 +127,53 @@ export function InspectionRunner({ id }: { id: string }) {
 
       <Photos inspectionId={id} photos={data.photos} editable={editable} onChange={refresh} />
 
-      {data.checklist.map((section) => (
-        <SectionCard key={section.id} section={section}>
-          {section.items.map((item) =>
-            section.kind === "facility" ? (
-              <FacilityRow
-                key={item.id}
-                item={item}
-                answer={answers[item.id]}
-                editable={editable}
-                defect={defectFor(item.id)}
-                onAnswer={(ok) => answer(item, { ok })}
-                onNotApplicable={() => answer(item, { na: true })}
-                suggestion={suggestionOf(item)}
-                result={data.results.find((one) => one.itemId === item.id)}
-                inspectionId={id}
-                area={section.area}
-                onSaved={refresh}
-              />
-            ) : (
-              <InventoryRow
-                key={item.id}
-                item={item}
-                answer={answers[item.id]}
-                editable={editable}
-                defect={defectFor(item.id)}
-                onCount={(count) => answer(item, { count, ok: item.expected === null ? null : count >= item.expected })}
-                onNotApplicable={() => answer(item, { na: true })}
-                suggestion={suggestionOf(item)}
-                result={data.results.find((one) => one.itemId === item.id)}
-                inspectionId={id}
-                area={section.area}
-                onSaved={refresh}
-              />
-            ),
+      {byArea(data.checklist).map((room) => (
+        <AreaCard key={room.area} room={room} answers={answers} editable={editable}>
+          {(section) => (
+            <>
+              {section.items.map((item) =>
+                section.kind === "facility" ? (
+                  <FacilityRow
+                    key={item.id}
+                    item={item}
+                    answer={answers[item.id]}
+                    editable={editable}
+                    defect={defectFor(item.id)}
+                    onAnswer={(ok) => answer(item, { ok })}
+                    was={data.kind === "CHECK_OUT" ? (data.baselineAnswers[item.id] ?? null) : undefined}
+                    onNotApplicable={() => answer(item, { na: true })}
+                    suggestion={suggestionOf(item)}
+                    result={data.results.find((one) => one.itemId === item.id)}
+                    inspectionId={id}
+                    area={section.area}
+                    onSaved={refresh}
+                  />
+                ) : (
+                  <InventoryRow
+                    key={item.id}
+                    item={item}
+                    answer={answers[item.id]}
+                    editable={editable}
+                    defect={defectFor(item.id)}
+                    onCount={(count) => answer(item, { count, ok: item.expected === null ? null : count >= item.expected })}
+                    was={data.kind === "CHECK_OUT" ? (data.baselineAnswers[item.id] ?? null) : undefined}
+                    onNotApplicable={() => answer(item, { na: true })}
+                    suggestion={suggestionOf(item)}
+                    result={data.results.find((one) => one.itemId === item.id)}
+                    inspectionId={id}
+                    area={section.area}
+                    onSaved={refresh}
+                  />
+                ),
+              )}
+              {editable && (
+                <li>
+                  <SuggestItem inspectionId={id} kind={section.kind} area={section.area} onDone={refresh} />
+                </li>
+              )}
+            </>
           )}
-          {editable && (
-            <li>
-              <SuggestItem inspectionId={id} kind={section.kind} area={section.area} onDone={refresh} />
-            </li>
-          )}
-        </SectionCard>
+        </AreaCard>
       ))}
 
       {editable && (
@@ -243,14 +259,57 @@ export function InspectionRunner({ id }: { id: string }) {
   );
 }
 
-function SectionCard({ section, children }: { section: ChecklistSection; children: React.ReactNode }) {
+/**
+ * One room of the unit (the owner 2026-11-30: stay in one room before moving on): what should work and
+ * what should be there, as two tabs under the room's name, each with how many are done.
+ */
+function AreaCard({
+  room,
+  answers,
+  editable,
+  children,
+}: {
+  room: { area: string; facility: ChecklistSection | null; inventory: ChecklistSection | null };
+  answers: Record<string, Answer>;
+  editable: boolean;
+  children: (section: ChecklistSection) => React.ReactNode;
+}) {
+  const tabs = [room.facility, room.inventory].filter((one): one is ChecklistSection => one !== null);
+  const [tab, setTab] = useState(tabs[0]!.kind);
+  const shown = tabs.find((one) => one.kind === tab) ?? tabs[0]!;
+  const done = (section: ChecklistSection) => section.items.filter((item) => {
+    const a = answers[item.id];
+    return a && (a.ok !== null || a.count !== null || a.na === true);
+  }).length;
+  const all = tabs.every((section) => done(section) === section.items.length);
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <div className="bg-ink-900 flex items-baseline justify-between px-4 py-2.5 text-white">
-        <p className="font-semibold">{section.area}</p>
-        <p className="text-[11px] tracking-wider text-white/60 uppercase">{section.kind === "facility" ? "Facility check" : "Inventory"}</p>
+      <div className="bg-ink-900 flex items-center justify-between gap-2 px-4 pt-2.5 text-white">
+        <p className="pb-2 font-semibold">
+          {room.area}
+          {editable && all && <span className="ml-2 text-[12px] font-normal text-[#bef264]">✓ done</span>}
+        </p>
       </div>
-      <ul className="divide-ink-200/50 divide-y">{children}</ul>
+      <div className="bg-ink-900 flex gap-1 px-2">
+        {tabs.map((section) => {
+          const on = section.kind === shown.kind;
+          const count = done(section);
+          return (
+            <button
+              key={section.kind}
+              type="button"
+              onClick={() => setTab(section.kind)}
+              className={`rounded-t-lg px-3 py-2 text-[13px] font-medium ${on ? "text-ink-900 bg-white" : "text-white/70 hover:text-white"}`}
+            >
+              {section.kind === "facility" ? "What works" : "What's there"}
+              <span className={`ml-1.5 text-[11px] ${count === section.items.length ? (on ? "text-[#0a7a47]" : "text-[#bef264]") : on ? "text-ink-400" : "text-white/50"}`}>
+                {count}/{section.items.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <ul className="divide-ink-200/50 divide-y">{children(shown)}</ul>
     </div>
   );
 }
@@ -264,6 +323,7 @@ function FacilityRow({
   onNotApplicable,
   suggestion,
   result,
+  was,
   inspectionId,
   area,
   onSaved,
@@ -276,6 +336,7 @@ function FacilityRow({
   onNotApplicable: () => void;
   suggestion?: Suggestion;
   result?: Result;
+  was?: SheetAnswer | null;
   inspectionId: string;
   area: string;
   onSaved: () => void;
@@ -288,6 +349,7 @@ function FacilityRow({
         <span className={`min-w-0 flex-1 text-[14px] ${na ? "text-ink-500 line-through decoration-ink-300" : "text-ink-900"}`}>
           {item.label}
           <SuggestedTag suggestion={suggestion} />
+          {was !== undefined && <WasAtCheckIn text={was === null ? "not checked" : was.notApplicable ? "N/A" : was.ok === true ? "✓ worked" : was.ok === false ? "✗ already not right" : "not checked"} />}
         </span>
         <div className="flex shrink-0 gap-2">
           <NotApplicableButton on={na} editable={editable} onClick={onNotApplicable} label={item.label} />
@@ -433,6 +495,7 @@ function InventoryRow({
   onNotApplicable,
   suggestion,
   result,
+  was,
   inspectionId,
   area,
   onSaved,
@@ -445,6 +508,7 @@ function InventoryRow({
   onNotApplicable: () => void;
   suggestion?: Suggestion;
   result?: Result;
+  was?: SheetAnswer | null;
   inspectionId: string;
   area: string;
   onSaved: () => void;
@@ -459,6 +523,7 @@ function InventoryRow({
           {item.label}
           <SuggestedTag suggestion={suggestion} />
           {item.expected !== null && <span className="text-ink-500 block text-[12px] font-light no-underline">should be {item.expected}</span>}
+          {was !== undefined && <WasAtCheckIn text={was === null || was.count === null ? (was?.notApplicable ? "N/A" : "not counted") : `${was.count} there`} />}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
           <NotApplicableButton on={na} editable={editable} onClick={onNotApplicable} label={item.label} />
@@ -593,6 +658,11 @@ function ItemExtras({
       )}
     </div>
   );
+}
+
+/** On a check-out inspection: what the item was when the guests arrived. */
+function WasAtCheckIn({ text }: { text: string }) {
+  return <span className="block text-[12px] font-medium text-[#5b3fd0] no-underline">At check-in: {text}</span>;
 }
 
 /** N/A: not in this apartment, not this kind of room — checked, with no defect. */
