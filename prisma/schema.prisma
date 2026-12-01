@@ -2721,10 +2721,39 @@ model Offer {
   updatedAt       DateTime          @updatedAt
 
   lines         OfferLine[]
+  /// Charges besides the rooms — parking, a meeting room (the owner, 2026-12-01).
+  extras        OfferExtra[]
   payments      OfferPayment[]
   cancellations OfferCancellation[]
 
   @@index([salesRequestId])
+}
+
+/// Something charged on an offer besides its rooms (the owner, 2026-12-01: "we also have parking costs,
+/// some rooms have parking others not, this needs to be accounted for"): what it is, for whom, how
+/// many, for which dates and at what rate — by the night (parking: first night to departure day) or
+/// by the day (a meeting room: first day to last, both counted). Counted in the offer's total, its
+/// payments and the client's contract, and listed in the agreement's Schedules 2 and 2.1. It is not
+/// a room-night: nothing is blocked or sold for it.
+model OfferExtra {
+  id        String     @id @default(cuid())
+  offer     Offer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  offerId   String
+  /// "Parking", "Production office".
+  name      String
+  /// Who or what it is for — "Rooms 1, 2 and 9" — said in the agreement.
+  forWhat   String?
+  /// How many: parking spaces, rooms.
+  quantity  Int
+  per       ChargedPer @default(NIGHT)
+  /// By the night: the first night and the departure day. By the day: the first and the last day.
+  fromDate  DateTime   @db.Date
+  untilDate DateTime   @db.Date
+  /// Per unit per night or per day, in the offer's currency.
+  rateCents Int
+  position  Int        @default(0)
+
+  @@index([offerId])
 }
 
 /// Rooms of one category for one stay, at a rate per room per night.

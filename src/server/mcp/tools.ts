@@ -13,9 +13,11 @@ import { db } from "~/server/db";
  * it: look things up, and make everyday changes. Every tool calls the same
  * action the site's own pages call — so the same rules apply, and every
  * change is written to the history in that person's name, "via Claude". No
- * tool deletes, buys, blocks or sells rooms, or makes an offer. Since
- * 2026-11-20 it can add properties, hotel quotations and contracts (with their
- * payments and deadlines) from a PDF the person shares (the owner's choice).
+ * tool deletes, buys or sells rooms. Since 2026-11-20 it can add properties,
+ * hotel quotations and contracts (with their payments and deadlines) from a PDF
+ * the person shares; since 2026-12-01 it can request or block rooms for a sales
+ * request and make or change an offer (the owner: "MCP should be able to do
+ * this") — always shown to the person and confirmed first.
  */
 
 type Person = { id: string; name: string | null; email: string | null; image: string | null };
@@ -40,7 +42,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         `You are working in WeLodge OS for ${person.name ?? person.email} of We Lodge, who buys accommodation from hotels and sells it to B2B clients for events.`,
         "Words matter: a room-night is Bought / Option / In progress with the hotel, and Sold / Blocked / Requested with the client. A sales request moves Initial interest → Specify → Proposal sent → Negotiation → Contracted, or is Lost/Declined.",
         "Look things up before changing them, use ids from what you found, and say what you changed. Every change is recorded as made by this person via Claude.",
-        "You cannot delete anything, or buy, block or sell rooms, or make offers — point the person to the site for those.",
+        "You cannot delete anything, or buy or sell rooms — point the person to the site for those. You can request or block rooms for a sales request (room_availability, then block_rooms) and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before either, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
         "When the person shares a PDF — a hotel's quotation (their proposal to us), a contractor's quote (add_contractor_quote), a signed contract, a property's fact sheet — read it, find the event, property, client or contract it belongs to (search before adding, so nothing is added twice), then show the person in a short list what you will add and ask them to confirm before writing. Never guess a figure or a date the PDF does not give: leave it out and say so. Terms that do not fit a field go, in words, into the notes or terms. Afterwards say what you added, with the link.",
@@ -1025,6 +1027,168 @@ export function welodgeServer(person: Person, headers: Headers) {
     async ({ contractId, deadline }) => {
       const saved = await addDeadline(contractId, deadline);
       return { deadlineId: (saved as { id: string }).id };
+    },
+  );
+
+  // --- Rooms and offers for a sales request (doc §4.11; the owner 2026-12-01: "MCP should be able to do this") ---
+
+  tool(
+    "room_availability",
+    "For a sales request: the room types at its event, and — given dates and a room type — how many rooms are free for every night of the stay (held by no other client), how many of those we have bought, and how many the client already has. Use before block_rooms.",
+    { salesRequestId: z.string(), categoryId: z.string().optional(), checkIn: day.optional(), checkOut: day.optional() },
+    read,
+    async ({ salesRequestId, categoryId, checkIn, checkOut }) => {
+      const roomTypes = await caller.sales.roomOptions({ id: salesRequestId });
+      if (!categoryId || !checkIn || !checkOut) return { roomTypes, note: "Give categoryId, checkIn and checkOut for how many are free." };
+      const free = await caller.sales.availability({ id: salesRequestId, categoryId, checkIn, checkOut });
+      return { roomType: roomTypes.find((one) => one.id === categoryId)?.label ?? categoryId, checkIn, checkOut, ...free };
+    },
+  );
+
+  tool(
+    "block_rooms",
+    "Request or block rooms of one room type for a sales request's client, for a stay (checkOut is the departure day, never a night). BLOCK holds them for this client until blockUntil — nobody else can be given them; REQUEST only asks for them. The rooms are picked as on the site (free every night, the client's own stay carrying on first, then bought ones), through the same rules, ledger and undo. Show the person what you will block and get their yes first. Selling is done on the site.",
+    {
+      salesRequestId: z.string(),
+      categoryId: z.string().describe("The room type, from room_availability"),
+      rooms: z.number().int().min(1).max(500),
+      checkIn: day,
+      checkOut: day,
+      action: z.enum(["BLOCK", "REQUEST"]).default("BLOCK"),
+      blockUntil: day.optional().describe("Until when a block holds — required for BLOCK"),
+      pricePerNight: z.number().min(0).optional().describe("The client's rate per room per night, if agreed"),
+      currency: z.string().length(3).optional(),
+      clientRef: z.string().max(200).optional(),
+    },
+    write,
+    async ({ salesRequestId, categoryId, rooms, checkIn, checkOut, action, blockUntil, pricePerNight, currency, clientRef }) => {
+      if (action === "BLOCK" && !blockUntil) throw new Error("A block needs a date it holds until (blockUntil).");
+      const done = await caller.sales.addRooms({
+        id: salesRequestId,
+        categoryId,
+        rooms,
+        checkIn,
+        checkOut,
+        action,
+        blockExpiry: blockUntil ?? "",
+        sellPriceCents: cents(pricePerNight),
+        ...(currency && { sellCurrency: currency.toUpperCase() }),
+        ...(clientRef && { clientRef }),
+      });
+      return { done, link: `/sales/${salesRequestId}` };
+    },
+  );
+
+  tool(
+    "offer_context",
+    "Before making an offer on a sales request: the client's rate card answer (rooms, dates, our rates), the room types at the event with their ids, the currency, the default holding date, the terms of the last offer on this event, whether the contracting details are in — and the request's offers so far.",
+    { salesRequestId: z.string() },
+    read,
+    async ({ salesRequestId }) => ({
+      context: await caller.offer.formContext({ salesRequestId, responseId: null }),
+      offers: (await caller.offer.forRequest({ salesRequestId })).map((offer) => ({
+        id: offer.id,
+        status: offer.status,
+        currency: offer.currency,
+        total: offer.totalCents / 100,
+        validUntil: offer.validUntil,
+        agreementSentOn: offer.agreementSentOn,
+        lines: offer.lines.map((line) => ({ roomType: `${line.category.property.name} · ${line.category.name}`, categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, ratePerNight: line.rateCents / 100 })),
+        extras: offer.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, from: extra.fromDate, until: extra.untilDate, rate: extra.rateCents / 100 })),
+        payments: offer.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn, percent: payment.percentBasisPoints / 100 })),
+        cancellations: offer.cancellations,
+        inclusions: offer.inclusions,
+        conditions: offer.conditions,
+      })),
+    }),
+  );
+
+  const offerShape = {
+    salesRequestId: z.string(),
+    currency: z.string().length(3).default("USD"),
+    validUntil: day.describe("The offer holds until — the rooms are blocked until then once the agreement is sent"),
+    lines: z
+      .array(z.object({ categoryId: z.string().describe("Room type id, from offer_context"), rooms: z.number().int().min(1).max(500), checkIn: day, checkOut: day, ratePerNight: z.number().min(0) }))
+      .min(1)
+      .max(50)
+      .describe("Rooms by room type and period — one line per period at its own rate"),
+    extras: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(120).describe("Parking, Production office…"),
+          forWhat: z.string().max(300).default("").describe("Who it is for — Rooms 1, 2 and 9"),
+          quantity: z.number().int().min(1).max(5000).describe("Spaces, rooms…"),
+          per: z.enum(["NIGHT", "DAY"]).default("NIGHT").describe("NIGHT: first night to departure day, like a room. DAY: first and last day both counted"),
+          from: day,
+          until: day,
+          rate: z.number().min(0).describe("Per unit per night or per day"),
+        }),
+      )
+      .max(50)
+      .default([])
+      .describe("Charges besides the rooms — parking, a meeting room"),
+    payments: z
+      .array(z.object({ onSignature: z.boolean().default(false), dueOn: day.optional(), percent: pct }))
+      .max(20)
+      .default([])
+      .describe("The payment schedule, adding up to 100%"),
+    cancellations: z
+      .array(
+        z.object({
+          cutoffOn: day.optional().describe("Up to and including this day — leave out for a term in words"),
+          rooms: z.number().int().min(1).optional().describe("A number of rooms that may be cancelled, rather than a share"),
+          roomType: z.string().max(200).default(""),
+          percent: pct.optional().describe("A share of the rooms that may be cancelled"),
+          feePercent: pct.optional().describe("The cancellation fee, as a % of the booking's value"),
+          remarks: z.string().max(500).default(""),
+        }),
+      )
+      .max(20)
+      .default([]),
+    inclusions: z.string().max(3000).default("").describe("What the rate includes, one per line"),
+    conditions: z.string().max(3000).default("").describe("Special conditions, one per line"),
+  };
+  type OfferArgs = z.objectOutputType<typeof offerShape, z.ZodTypeAny>;
+  const offerValues = (input: OfferArgs) => ({
+    salesRequestId: input.salesRequestId,
+    responseId: null,
+    currency: input.currency.toUpperCase(),
+    validUntil: input.validUntil,
+    inclusions: input.inclusions,
+    conditions: input.conditions,
+    lines: input.lines.map((line) => ({ categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: cents(line.ratePerNight)! })),
+    extras: input.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.from, untilDate: extra.until, rateCents: cents(extra.rate)! })),
+    payments: input.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn ?? "", percentBasisPoints: bp(payment.percent)!, plusTaxes: false })),
+    cancellations: input.cancellations.map((cut) => ({
+      kind: "CLIENT_CANCELLATION" as const,
+      cutoffOn: cut.cutoffOn ?? "",
+      rooms: cut.rooms ?? null,
+      roomType: cut.roomType,
+      percentBasisPoints: bp(cut.percent),
+      feeBasisPoints: bp(cut.feePercent),
+      remarks: cut.remarks,
+    })),
+  });
+
+  tool(
+    "make_offer",
+    "Make an offer to a sales request's client, as on the site: its rooms are requested for the client (blocked once the agreement is marked sent), the request moves to Negotiation, and the agreement is drawn up from it. Parking and other charges go in extras and count in the total, the payments and the agreement. Show the person the whole offer — lines, extras, total, payments, cancellation, holding date — and get their yes first.",
+    offerShape,
+    write,
+    async (input) => {
+      const made = await caller.offer.create(offerValues(input));
+      return { made, link: `/sales/${input.salesRequestId}`, agreement: `/offers/${made.id}/agreement` };
+    },
+  );
+
+  tool(
+    "change_offer",
+    "Change an open offer — give it whole, as make_offer (offer_context shows it as it stands). Changing rooms, dates or rates lets go of the rooms held and takes the new ones in one step. Show the person what changes and get their yes first.",
+    { offerId: z.string(), ...offerShape },
+    write,
+    async ({ offerId, ...input }) => {
+      const changed = await caller.offer.update({ ...offerValues(input as OfferArgs), id: offerId });
+      return { changed, link: `/sales/${input.salesRequestId}`, agreement: `/offers/${offerId}/agreement` };
     },
   );
 

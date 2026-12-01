@@ -79,6 +79,25 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
                     <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.totalCents)}</td>
                   </tr>
                 ))}
+                {/* Parking and other charges besides the rooms (2026-12-01). */}
+                {offer.extras.map((extra) => (
+                  <tr key={extra.id}>
+                    <td className={`${td} text-ink-900 font-medium`}>{extra.name}</td>
+                    <td className={`${td} text-ink-700`}>{extra.forWhat}</td>
+                    <td className={`${td} text-right`}>{extra.quantity}</td>
+                    <td className={`${td} whitespace-nowrap`}>{formatDate(extra.fromDate)}</td>
+                    <td className={`${td} whitespace-nowrap`}>{formatDate(extra.untilDate)}</td>
+                    <td className={`${td} text-right`}>
+                      {extra.units}
+                      {extra.per === "DAY" && <span className="text-ink-500 block text-xs font-light">{extra.units === 1 ? "day" : "days"}</span>}
+                    </td>
+                    <td className={`${td} text-right whitespace-nowrap`}>
+                      {money(extra.rateCents)}
+                      <span className="text-ink-500 block text-xs font-light">each per {extra.per === "DAY" ? "day" : "night"}</span>
+                    </td>
+                    <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(extra.totalCents)}</td>
+                  </tr>
+                ))}
               </tbody>
               <tfoot>
                 <tr className="bg-brand-50">
