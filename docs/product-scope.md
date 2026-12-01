@@ -552,7 +552,12 @@ row of the List. It always asks first; the task's comments go with it, and it ca
 undone. Anyone can delete any task, as anyone can edit one; its files are deleted with it.
 
 **My work** is at the top of *My profile*: the open tasks you complete, and the open tasks
-you asked of others, each with a link to the board.
+you asked of others, each with a link to the board. **My work is worked on where it is**
+(the owner, 2026-12-01): its tasks are grouped *In progress*, *To do*, then *Backlog*; each
+row's status is changed from the row itself (*Done* takes it off the list), and a row is
+dragged by its ⋮⋮ handle into order within its group. That order is the same as the status's
+column on the task board — one order, not one per person — so moving a task up in My work
+moves it up on the board too, with everyone else's tasks keeping their places.
 
 **Tagging someone in the details** (the owner, 2026-11-18): the task's *Details* take
 @mentions as comments do — typing @ offers the team — and whoever is tagged is told (in the
