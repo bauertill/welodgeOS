@@ -1164,7 +1164,10 @@ ones starred), with **Our
 properties** and **Google public transport** (every metro, rail and bus line with its
 stations — off to start), and *Show all* / *Hide all* — there in full screen too (the map's
 own full-screen button, top right, takes the panel with it); the choice is remembered per event in
-the browser. **Places show as small round icons in their layer's colour** (2026-10-13; names on
+the browser. **Each layer opens to its points** (the owner, 2026-12-01, as on Google My Maps):
+the ▸ before it lists every point in it by name — our properties under Contracted, Hotels and
+Apartments, with any layer shown under those — with a box to find one in a long list; a click on
+a name takes the map there and opens its panel, ticking its layer on if it was off. **Places show as small round icons in their layer's colour** (2026-10-13; names on
 the map overwhelmed it) — the name appears on pointing at one, its details on clicking. The
 icon is the place's **sport**, read from its name or notes, the first sport mentioned (a squash
 centre a racket 🎾, Dodger Stadium ⚾, the Coliseum's ceremonies 🎆); with none, its kind
