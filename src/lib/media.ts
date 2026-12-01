@@ -1,6 +1,7 @@
 /**
- * A property's media (doc §3.10): photos stay in Dropbox and are shown from
- * their shared links; videos stay on YouTube. Nothing is uploaded to us.
+ * A property's media (doc §3.10): photos are shown from their Dropbox shared
+ * links, or uploaded to the site's file store (2026-12-01) and shown from
+ * /api/photos; videos are on YouTube, Dropbox or uploaded the same way.
  */
 
 /**

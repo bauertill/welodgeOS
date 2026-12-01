@@ -3,13 +3,14 @@ import { NextResponse } from "next/server";
 
 import { auth } from "~/server/auth";
 import { db } from "~/server/db";
-import { filesConfigured, MAX_FILE_BYTES, STORE, STORED_FILE_PREFIX, taskFilePrefix } from "~/server/files";
+import { filesConfigured, MAX_FILE_BYTES, PHOTO_PAYLOAD, propertyPhotoPrefix, STORE, STORED_FILE_PREFIX, taskFilePrefix } from "~/server/files";
 
 /**
  * Lets the browser upload a file straight to the private file store (doc
  * §2.8): only for someone signed in, only under an existing task's own place,
  * and no larger than the limit. Or, for a record's document field, under
- * uploads/ (recorded afterwards by files.record). The file is recorded on the task afterwards
+ * uploads/ (recorded afterwards by files.record). Or a property's photo for
+ * clients, under that property's place (recorded by media.addUploads). The file is recorded on the task afterwards
  * (task.addFile), which checks it arrived.
  */
 export async function POST(request: Request) {
@@ -27,6 +28,13 @@ export async function POST(request: Request) {
         if (clientPayload === STORE) {
           if (!pathname.startsWith(STORED_FILE_PREFIX)) throw new Error("That is not a place for uploads.");
           return { maximumSizeInBytes: MAX_FILE_BYTES, addRandomSuffix: true };
+        }
+        // A property's photo or video for clients (§3.10, Media) — under that property's own place, pictures and videos only.
+        if (clientPayload?.startsWith(PHOTO_PAYLOAD)) {
+          const propertyId = clientPayload.slice(PHOTO_PAYLOAD.length);
+          const property = propertyId ? await db.property.findUnique({ where: { id: propertyId }, select: { id: true } }) : null;
+          if (!property || !pathname.startsWith(propertyPhotoPrefix(property.id))) throw new Error("That property was not found.");
+          return { maximumSizeInBytes: MAX_FILE_BYTES, addRandomSuffix: true, allowedContentTypes: ["image/*", "video/*"] };
         }
         const taskId = clientPayload ?? "";
         const task = taskId ? await db.task.findUnique({ where: { id: taskId }, select: { id: true, private: true, createdById: true } }) : null;

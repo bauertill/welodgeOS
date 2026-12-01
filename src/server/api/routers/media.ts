@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isDropboxFolder, isLink, photoSrc } from "~/lib/media";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
+import { deleteStored, propertyPhotoPrefix, storedFile } from "~/server/files";
 import { closeGetMediaTasks } from "~/server/get-media";
 
 const MAX_PHOTOS = 60;
@@ -12,8 +13,12 @@ const link = z.string().trim().max(2000);
 /**
  * A property's media (doc §3.10, Media): the YouTube video, the Dropbox folder
  * with all the team's photos, and the photos picked from it for clients —
- * Dropbox links, in order, the first the cover, each perhaps a room category's.
+ * Dropbox links or uploaded to the site's file store (2026-12-01), in order,
+ * the first the cover, each perhaps a room category's.
  */
+
+/** An uploaded photo's address on the site, with its name on the end (which also tells a video). */
+const uploadedUrl = (id: string, name: string) => `/api/photos/${id}/${encodeURIComponent(name)}`;
 export const mediaRouter = createTRPCRouter({
   forProperty: protectedProcedure.input(z.object({ propertyId: z.string() })).query(async ({ ctx, input }) => {
     const property = await ctx.db.property.findUnique({
@@ -34,6 +39,7 @@ export const mediaRouter = createTRPCRouter({
         id: photo.id,
         url: photo.url,
         src: photoSrc(photo.url),
+        uploaded: Boolean(photo.pathname),
         name: photo.name,
         caption: photo.caption,
         categoryId: photo.categoryId,
@@ -94,6 +100,55 @@ export const mediaRouter = createTRPCRouter({
       });
     }),
 
+  /**
+   * Photos and videos dropped or chosen from the computer (the owner, 2026-12-01): the browser
+   * has put them in the store under the property's place; they are recorded here, after the
+   * ones already picked, each checked to have arrived.
+   */
+  addUploads: protectedProcedure
+    .input(z.object({ propertyId: z.string(), files: z.array(z.object({ pathname: z.string().max(1000), name: z.string().trim().min(1).max(300) })).min(1).max(MAX_PHOTOS) }))
+    .mutation(async ({ ctx, input }) => {
+      for (const file of input.files) {
+        if (!file.pathname.startsWith(propertyPhotoPrefix(input.propertyId))) throw new TRPCError({ code: "BAD_REQUEST", message: "That file is not this property's upload." });
+        if (!(await storedFile(file.pathname))) throw new TRPCError({ code: "BAD_REQUEST", message: `${file.name} did not arrive — try uploading it again.` });
+      }
+      return ctx.db.$transaction(async (tx) => {
+        const existing = await tx.propertyPhoto.findMany({ where: { propertyId: input.propertyId }, select: { pathname: true, position: true } });
+        const have = new Set(existing.map((photo) => photo.pathname));
+        const fresh = input.files.filter((file) => !have.has(file.pathname));
+        if (existing.length + fresh.length > MAX_PHOTOS) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: `Up to ${MAX_PHOTOS} photos per property — pick the best ones.` });
+        }
+        let position = existing.reduce((max, photo) => Math.max(max, photo.position + 1), 0);
+        for (const file of fresh) {
+          const photo = await tx.propertyPhoto.create({
+            data: { propertyId: input.propertyId, url: "", pathname: file.pathname, name: file.name, position: position++, addedById: ctx.session.user.id },
+          });
+          await tx.propertyPhoto.update({ where: { id: photo.id }, data: { url: uploadedUrl(photo.id, file.name) } });
+        }
+        if (fresh.length) {
+          await logAudit(tx, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: `Media: ${fresh.length} ${fresh.length === 1 ? "photo or video" : "photos and videos"} uploaded for clients` });
+          await closeGetMediaTasks(tx, { propertyId: input.propertyId, actorId: ctx.session.user.id });
+        }
+        return { added: fresh.length };
+      });
+    }),
+
+  /** Put the photos in this order — what dragging them around the tab does. */
+  reorderPhotos: protectedProcedure
+    .input(z.object({ propertyId: z.string(), ids: z.array(z.string()).max(200) }))
+    .mutation(async ({ ctx, input }) => {
+      await ctx.db.$transaction(async (tx) => {
+        const current = (await tx.propertyPhoto.findMany({ where: { propertyId: input.propertyId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true } })).map(
+          (one) => one.id,
+        );
+        // Photos added meanwhile by someone else keep their place at the end.
+        const order = [...input.ids.filter((id) => current.includes(id)), ...current.filter((id) => !input.ids.includes(id))];
+        for (const [position, id] of order.entries()) await tx.propertyPhoto.update({ where: { id }, data: { position } });
+      });
+      return { ok: true };
+    }),
+
   updatePhoto: protectedProcedure
     .input(z.object({ id: z.string(), caption: z.string().trim().max(300), categoryId: z.string().nullable() }))
     .mutation(async ({ ctx, input }) => {
@@ -125,12 +180,14 @@ export const mediaRouter = createTRPCRouter({
     }),
 
   removePhoto: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
-    const photo = await ctx.db.propertyPhoto.delete({ where: { id: input.id }, select: { propertyId: true, name: true } });
+    const photo = await ctx.db.propertyPhoto.delete({ where: { id: input.id }, select: { propertyId: true, name: true, pathname: true } });
+    // An uploaded one has no other home: it leaves the store too.
+    if (photo.pathname) await deleteStored([photo.pathname]);
     await logAudit(ctx.db, {
       actorId: ctx.session.user.id,
       entity: "Property",
       entityId: photo.propertyId,
-      summary: `Media: photo removed${photo.name ? ` (${photo.name})` : ""} — also off any rate card showing it`,
+      summary: `Media: photo removed${photo.name ? ` (${photo.name})` : ""} — also off any rate card showing it${photo.pathname ? ", and deleted from the file store" : ""}`,
     });
     return { ok: true };
   }),

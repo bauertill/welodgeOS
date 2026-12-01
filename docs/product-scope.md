@@ -1784,7 +1784,8 @@ stack of cards:
   below), **Quotations**, **Contracts** (§7.1) and **Log**. The address remembers the tab,
   so a link can open one. The Updates box is one line until something is typed into it.
 - **Media** (2026-10-11) — what clients see of the property on a rate card (§4.11).
-  Nothing is uploaded to us: photos stay in the team's Dropbox, videos on YouTube.
+  Photos live in the team's Dropbox, videos on YouTube; since 2026-12-01 the photos and
+  videos for clients can also be uploaded straight into OS (below).
   - **Video**: the YouTube link (the same *Video* field as before), played on the tab.
   - **Photos folder**: the Dropbox link to the property's folder, with its room-category
     subfolders — *Open in Dropbox*.
@@ -1800,6 +1801,17 @@ stack of cards:
     card; the first is the **Cover**, *Make cover* and ← → change the order; *Remove*
     takes it off here and off any rate card showing it, never out of Dropbox. Photos are
     shown web-sized, however large the file.
+  - **Uploaded from the computer** (the owner, 2026-12-01: "allow for dragging and dropping
+    photos, they can be stored in Vercel"): photos and videos dropped anywhere on *Photos &
+    videos for clients*, or chosen with **Upload from computer** — several at once, up to
+    100 MB each, other kinds of file refused by name. They go into the site's private file
+    store (§2.8), under the property, and join the end of the list like a picked photo, with
+    caption, room category and order. Clients and guests see them without signing in, by
+    an address that only a photo still on the property answers; a video plays in parts, so
+    phones can play it. *Remove* on an uploaded one deletes it from the store as well — it
+    has no other copy. Uploads are counted in the 60.
+  - **Dragging a photo** onto another moves it there (2026-12-01); *Make cover* and ← →
+    still work.
 - On the right, one **Details** panel instead of a card per subject: Notes, Where it is,
   Contacts, Amenities, More about the property and Contracting details, each a section
   that folds shut. The last two start shut, saying how many of their fields are filled.
@@ -5309,6 +5321,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Hotels' terms on the rate card | **Built** (2026-11-27) | See the hotels' terms — a read-only popup over the rate card with each property's supplier contract and quotation payment and cancellation terms |
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |
+| §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |
 

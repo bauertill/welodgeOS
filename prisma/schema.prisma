@@ -2638,8 +2638,10 @@ model PropertyPhoto {
   id         String          @id @default(cuid())
   property   Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   propertyId String
-  /// The Dropbox shared link to the photo, as given.
+  /// The Dropbox shared link to the photo, as given — or, for one uploaded to us, its address on the site.
   url        String
+  /// Where an uploaded photo is in the site's file store; none for a Dropbox link.
+  pathname   String?         @unique
   /// The file's name, for us.
   name       String?
   caption    String?
