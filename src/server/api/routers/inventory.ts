@@ -588,25 +588,24 @@ export async function applyInventoryChange(tx: Prisma.TransactionClient, actorId
       {
         if (action === "REQUEST") {
           // A request is a claim, not a hold — many clients may hold one on the
-          // same night, and asking twice is the same claim (doc §4.3).
-          await Promise.all(
-            ids.map((roomNightId) =>
-              tx.roomNightRequest.upsert({
-                where: {
-                  roomNightId_clientId: { roomNightId, clientId: input.clientId! },
-                },
-                update: requestData,
-                create: {
-                  roomNightId,
-                  clientId: input.clientId!,
-                  ...requestData,
-                  clientRef: requestData.clientRef ?? null,
-                  notes: requestData.notes ?? null,
-                  ownerId: requestData.ownerId ?? null,
-                },
-              }),
-            ),
-          );
+          // same night, and asking twice is the same claim (doc §4.3). Done in two
+          // statements however many nights, not one per night: a large offer asked
+          // for thousands and ran past the transaction's minute (2026-12-01).
+          await tx.roomNightRequest.updateMany({
+            where: { roomNightId: { in: ids }, clientId: input.clientId! },
+            data: requestData,
+          });
+          await tx.roomNightRequest.createMany({
+            data: ids.map((roomNightId) => ({
+              roomNightId,
+              clientId: input.clientId!,
+              ...requestData,
+              clientRef: requestData.clientRef ?? null,
+              notes: requestData.notes ?? null,
+              ownerId: requestData.ownerId ?? null,
+            })),
+            skipDuplicates: true,
+          });
         } else if (action === "WITHDRAW_REQUEST") {
           await tx.roomNightRequest.deleteMany({
             where: { roomNightId: { in: ids }, clientId: input.clientId! },
