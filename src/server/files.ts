@@ -12,6 +12,10 @@ export const MAX_FILE_LABEL = "100 MB";
 /** Where a task's files go in the store: under the task, so an upload can only be recorded on its own task. */
 export const taskFilePrefix = (taskId: string) => `tasks/${taskId}/`;
 
+/** Where a property's photos for clients go in the store (doc §3.10, Media), and the upload's marker for them. */
+export const propertyPhotoPrefix = (propertyId: string) => `property-photos/${propertyId}/`;
+export const PHOTO_PAYLOAD = "property-photo:";
+
 /** Where documents for records' file fields go, and the upload's marker for them. */
 export const STORED_FILE_PREFIX = "uploads/";
 export const STORE = "store";

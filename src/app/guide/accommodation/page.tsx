@@ -104,7 +104,7 @@ export default async function AccommodationGuidePage() {
 
       {/* 5. Photos */}
       <Section id="photos" number={5} title="Photos and videos" icon="M4 7h3l2-3h6l2 3h3v12H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z">
-        <p>Photos stay in the team&apos;s Dropbox and videos on YouTube or Dropbox. OS holds the links and shows them; nothing is uploaded into OS itself.</p>
+        <p>All the photos go in the team&apos;s Dropbox, and videos on YouTube or Dropbox. The best few for clients go into OS: picked from Dropbox, or dropped straight in from your computer or phone.</p>
         <Steps items={photos} />
         <Note>Walk-through videos from a visit go in the site visit report, as links beside the place and the issue they show.</Note>
       </Section>
@@ -198,7 +198,7 @@ const work: [string, string, string][] = [
   ["Find a property worth a look", "Properties → Scout a new property (it lands in Prospect)", "“Add this hotel to LA28 as a prospect: [link]”"],
   ["Contact it, wait to hear back", "Drag it to Reached out", "On the board, by hand"],
   ["Visit it", "Property → Site visits → + New site visit report", "Paste your notes and video links; Claude posts the report"],
-  ["Photos and videos", "Property → Media: the Dropbox folder and the video", "—"],
+  ["Photos and videos", "Property → Media: drop them in, or pick from the Dropbox folder", "—"],
   ["Meet a provider or landlord", "Their provider page; notes as an update on each property", "“Post a meeting feedback update on [property]…”"],
   ["Share news or an insight", "Property → Updates, tagging @Name or @LA", "“Post an update on [property] and tag @LA”"],
   ["Get rates, negotiate", "Property → Quotations → + Add quotation", "Attach the hotel's PDF: Claude adds the quotation"],
@@ -236,8 +236,8 @@ const verdicts: ["STRONG" | "NEEDS_WORK" | "NOT_READY" | "NO_GO", string][] = [
 const photos: [string, string][] = [
   ["Dropbox first.", "Put the property's photos in its Dropbox folder, with a subfolder per room type."],
   ["Open the Media tab.", "Paste the Photos folder link and the Video (YouTube) link."],
-  ["Pick the best.", "Under Photos & videos for clients, click Choose from Dropbox and tick the best few, up to 60. Videos count too. Or Paste photo links, one per line."],
-  ["Caption and order.", "Give each a caption and its room type. The first is the cover; Make cover and the arrows change the order."],
+  ["Pick the best.", "Drag photos and videos from your computer onto Photos & videos for clients, or click Upload from computer. Or Choose from Dropbox and tick them there. Up to 60; videos count too."],
+  ["Caption and order.", "Give each a caption and its room type. The first is the cover: drag a photo to move it, or use Make cover."],
   ["Choose for a client's eyes.", "These are what clients see on a rate card."],
 ];
 

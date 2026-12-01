@@ -3,7 +3,7 @@ import Image from "next/image";
 import { isVideo } from "~/lib/media";
 
 /**
- * A property photo or video (doc §3.10, Media). A photo from Dropbox is made
+ * A property photo or video (doc §3.10, Media). A photo from Dropbox or uploaded to us is made
  * web-sized on the way; one from anywhere else is shown as it is. A video —
  * told by its file name — shows its first frame with a ▶, or plays with its
  * controls where asked (full size).
@@ -36,6 +36,7 @@ export function Photo({
       </>
     );
   }
-  const fromDropbox = src.startsWith("https://dl.dropboxusercontent.com/");
-  return <Image src={src} alt={alt} fill sizes={sizes} unoptimized={!fromDropbox} priority={priority} className={`object-cover ${className}`} />;
+  // From Dropbox or uploaded to us: made web-sized. Anywhere else: shown as it is.
+  const sized = src.startsWith("https://dl.dropboxusercontent.com/") || src.startsWith("/api/photos/");
+  return <Image src={src} alt={alt} fill sizes={sizes} unoptimized={!sized} priority={priority} className={`object-cover ${className}`} />;
 }
