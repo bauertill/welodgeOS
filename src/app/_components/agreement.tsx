@@ -6,7 +6,7 @@ import { Fragment, useState } from "react";
 import { Button, FormError, friendlyError, Input, Textarea } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
 import { PrintButton } from "~/app/_components/print-button";
-import { agreementGaps, readAgreement, type AgreementBlock } from "~/lib/agreement";
+import { agreementGaps, readAgreement, splitCover, type AgreementBlock } from "~/lib/agreement";
 import { applyRedlines, readRedlines, wordDiff, type RedlineReading } from "~/lib/agreement-redlines";
 import { dayKey, today } from "~/lib/dates";
 import { formatDate, formatMomentInWords } from "~/lib/format";
@@ -56,11 +56,17 @@ function bySchedule(blocks: AgreementBlock[]) {
 
 /** The agreement drawn as a document — on screen as on paper. */
 export function AgreementDocument({ text }: { text: string }) {
-  const blocks = readAgreement(text);
+  const { cover, rest } = splitCover(readAgreement(text));
   let index = 0;
   return (
     <article className="text-ink-900 mx-auto max-w-3xl rounded-2xl bg-white px-12 py-12 text-[13px] leading-relaxed shadow-[0_1px_3px_rgba(0,0,0,0.06)] print:max-w-none print:rounded-none print:p-0 print:shadow-none">
-      {bySchedule(blocks).map((part, p) => (
+      {cover.length > 0 && (
+        // The cover: logo, title and parties, centred — in the middle of a page of its own on paper.
+        <section className="border-ink-200 mb-10 border-b pt-6 pb-14 text-center print:mb-0 print:flex print:h-[92vh] print:break-after-page print:flex-col print:justify-center print:border-0 print:p-0">
+          {cover.map((block) => drawBlock(block, index++, false))}
+        </section>
+      )}
+      {bySchedule(rest).map((part, p) => (
         // A wide schedule — Schedule 2.1's rooms, dates and rates — prints on a landscape page of its own.
         <section key={p} className={part.wide ? "landscape-page" : undefined}>
           {part.blocks.map((block) => drawBlock(block, index++, part.wide))}
@@ -163,7 +169,7 @@ function drawBlock(block: AgreementBlock, index: number, wide: boolean) {
             );
           case "contents":
             return (
-              <div key={index} className="my-8 print:break-after-page">
+              <div key={index} className="mb-8 print:break-after-page">
                 <h2 className="mb-2 text-[14px] font-semibold tracking-wide">CONTENTS</h2>
                 <ol className="columns-2 gap-8 text-[12px]">
                   {block.clauses.map((clause) => (

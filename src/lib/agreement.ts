@@ -299,5 +299,15 @@ export function readAgreement(text: string): AgreementBlock[] {
   return blocks;
 }
 
+/**
+ * The cover page and the rest (the owner, 2026-12-01): everything before the contents — the
+ * logo, the title and the parties — is centred on a first page of its own; the contents follow
+ * on the second, and the clauses start on the third. No contents, no cover.
+ */
+export function splitCover(blocks: AgreementBlock[]) {
+  const at = blocks.findIndex((block) => block.kind === "contents");
+  return at > 0 ? { cover: blocks.slice(0, at), rest: blocks.slice(at) } : { cover: [], rest: blocks };
+}
+
 /** The [missing: …] gaps left in a filled agreement. */
 export const agreementGaps = (text: string) => [...new Set([...text.matchAll(/\[missing: ([^\]]+)\]/g)].map((match) => match[1]!))];
