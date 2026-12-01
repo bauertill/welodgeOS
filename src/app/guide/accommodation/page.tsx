@@ -113,8 +113,8 @@ export default async function AccommodationGuidePage() {
       <Section id="updates" number={6} title="Providers, updates and insights" icon="M7 8h10M7 12h6m-9 8 3-3h11a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v15Z">
         <div className="grid gap-3 md:grid-cols-2">
           <Card title="Providers">
-            The chains, management companies and landlords behind properties. A provider&apos;s page lists its properties, contacts and every visit to them. Set a property&apos;s provider on
-            its page, or ask Claude.
+            The chains, management companies and landlords behind properties. Providers, in the menu, lists them all; a provider&apos;s page has its properties, contacts and every
+            visit to them. On a property, the Provider section shows its provider: Edit there to choose one or add a new one. Or ask Claude.
           </Card>
           <Card title="Updates">
             The running history of a property: calls, meetings, news. Property → Updates, then post. Templates: + Meeting feedback, + Call summary, + Site inspection feedback.
@@ -199,7 +199,7 @@ const work: [string, string, string][] = [
   ["Contact it, wait to hear back", "Drag it to Reached out", "On the board, by hand"],
   ["Visit it", "Property → Site visits → + New site visit report", "Paste your notes and video links; Claude posts the report"],
   ["Photos and videos", "Property → Media: drop them in, or pick from the Dropbox folder", "—"],
-  ["Meet a provider or landlord", "Their provider page; notes as an update on each property", "“Post a meeting feedback update on [property]…”"],
+  ["Meet a provider or landlord", "Providers → their page; notes as an update on each property", "“Post a meeting feedback update on [property]…”"],
   ["Share news or an insight", "Property → Updates, tagging @Name or @LA", "“Post an update on [property] and tag @LA”"],
   ["Get rates, negotiate", "Property → Quotations → + Add quotation", "Attach the hotel's PDF: Claude adds the quotation"],
   ["A serious candidate", "Drag it to Shortlisted", "On the board, by hand"],

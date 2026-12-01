@@ -1,6 +1,7 @@
 "use client";
 
 import type { PropertyType } from "generated/prisma";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -368,6 +369,108 @@ export function WhereItIsCard({ property, totalLabel }: { property: PropertyForC
         <Row label="Website" value={property.website ? <WebsiteLink url={property.website} /> : null} />
       </dl>
     </EditableCard>
+  );
+}
+
+/**
+ * The property's provider — its landlord, chain or group — and what we hold on it, at the top of
+ * the Details panel (the owner, 2026-12-01: "when a property has a provider, we should have a
+ * space where the information relating to that provider can be found"): its contacts, website,
+ * notes, its other properties, and the way to its own page. Edit chooses or adds the provider.
+ */
+export function ProviderCard({ property, backTo }: { property: PropertyForCards; backTo?: string }) {
+  return (
+    <EditableCard
+      title="Provider"
+      summary={property.provider?.name ?? "none"}
+      defaultOpen
+      editor={(done) => <ProviderEditor property={property} onDone={done} />}
+    >
+      {property.provider ? (
+        <ProviderSummary providerId={property.provider.id} propertyId={property.id} backTo={backTo} />
+      ) : (
+        <p className="text-ink-500 text-sm font-light">None yet — Edit to choose its landlord, chain or group, or add a new one.</p>
+      )}
+    </EditableCard>
+  );
+}
+
+function ProviderEditor({ property, onDone }: { property: PropertyForCards; onDone: () => void }) {
+  const saved = useSaved();
+  const [providerId, setProviderId] = useState(property.providerId ?? "");
+  const patch = api.property.patch.useMutation({
+    onSuccess: () => {
+      saved();
+      onDone();
+    },
+  });
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        patch.mutate({ id: property.id, providerId: providerId || null });
+      }}
+    >
+      <ProviderPicker value={providerId} onChange={setProviderId} />
+      <SaveRow pending={patch.isPending} onCancel={onDone} error={patch.error ? friendlyError(patch.error) : null} />
+    </form>
+  );
+}
+
+function ProviderSummary({ providerId, propertyId, backTo }: { providerId: string; propertyId: string; backTo?: string }) {
+  const provider = api.provider.byId.useQuery({ id: providerId });
+  const back = backTo ? `?back=${encodeURIComponent(backTo)}` : "";
+  if (!provider.data) return <p className="text-ink-500 text-sm font-light">Loading…</p>;
+  const data = provider.data;
+  const others = data.properties.filter((one) => one.id !== propertyId);
+  return (
+    <div className="space-y-3 text-sm font-light">
+      <Link href={`/providers/${data.id}${back}`} className="text-brand-700 block font-medium hover:underline">
+        {data.name} →
+      </Link>
+      {data.website && <WebsiteLink url={data.website} />}
+      {data.notes && <p className="text-ink-700 whitespace-pre-line">{data.notes}</p>}
+      <div>
+        <p className="text-ink-500 mb-1 text-xs">Contacts</p>
+        {data.contacts.length === 0 ? (
+          <p className="text-ink-500 text-xs">None recorded on the provider.</p>
+        ) : (
+          <ul className="space-y-2">
+            {data.contacts.map((contact) => (
+              <li key={contact.id}>
+                <span className="text-ink-900 font-medium">{contact.name}</span>
+                {contact.role && <span className="text-ink-500 block text-xs">{contact.role}</span>}
+                {contact.email && (
+                  <a href={`mailto:${contact.email}`} className="text-brand-700 block text-xs">
+                    {contact.email}
+                  </a>
+                )}
+                {contact.phone && <span className="text-ink-500 block text-xs">{contact.phone}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {others.length > 0 && (
+        <div>
+          <p className="text-ink-500 mb-1 text-xs">
+            Its other {others.length === 1 ? "property" : `${others.length} properties`}
+          </p>
+          <ul className="space-y-0.5">
+            {others.map((one) => (
+              <li key={one.id}>
+                <Link href={`/properties/${one.id}${back}`} className="text-brand-700 hover:underline">
+                  {one.name}
+                </Link>
+                {one.city && <span className="text-ink-500 text-xs"> · {one.city}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="text-ink-500 text-xs">Its site visits, updates and contracting details are on its page.</p>
+    </div>
   );
 }
 

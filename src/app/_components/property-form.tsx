@@ -384,12 +384,13 @@ export function PropertyForm({
   const namedContacts = values.contacts.filter((contact) => contact.name.trim()).length;
   const tabs: { key: TabKey; label: string; count?: number }[] = [
     { key: "property", label: "Property" },
+    // Who we speak to, second (the owner, 2026-12-01).
+    { key: "contacts", label: "Contacts", count: namedContacts },
     { key: "rooms", label: hasBedConfiguration ? "Room categories" : "Unit types", count: namedCategories },
     { key: "amenities", label: "Amenities", count: values.amenityIds.length },
     { key: "details", label: "Details" },
     { key: "services", label: "Services" },
     { key: "contracting", label: "Contracting" },
-    { key: "contacts", label: "Contacts", count: namedContacts },
     { key: "notes", label: "Notes" },
   ];
   const at = tabs.findIndex((entry) => entry.key === tab);

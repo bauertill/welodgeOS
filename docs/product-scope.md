@@ -808,8 +808,8 @@ it replaces the quick screen of 2026-10-03). *Scout a new property* on an event 
 it is a page of its own. Every field is there every time, but grouped into **tabs** rather than
 one long page to scroll: *Property* (name, type, stars, address — searched on Google Maps where
 that is switched on — city, country, the position on the map, website, phone, total rooms),
-*Room categories* (or *Unit types*), *Amenities*, *Details*, *Services*, *Contracting*,
-*Contacts* and *Notes*. A tab shows how many room categories, amenities or contacts it holds.
+*Contacts* (second since 2026-12-01, the owner's request), *Room categories* (or *Unit types*),
+*Amenities*, *Details*, *Services*, *Contracting* and *Notes*. A tab shows how many room categories, amenities or contacts it holds.
 Anything typed is kept while clicking between tabs, and **saving works from any tab** — nothing
 has to be visited first; *Next* steps through them in order for whoever wants to. If something
 stops the save (no name, a name already in the library, a look-alike not yet confirmed as
@@ -1598,14 +1598,19 @@ contracting details** — the same fields as a property's — entered once:
 Most properties will have their own details and leave the provider's empty; the fallback is
 for the exception, not the rule.
 
-**Providers are reached through an event, not from the menu.** Like a property (§3.5), a
-provider is entered once and shared by every event its hotels are on, but it has no section
-of its own: everything about properties is worked on inside an event. A provider is opened
-from its name — on a property's row on the Properties tab, in the side panel, or on the
-property's page — and its page's back link returns to that event. On the Properties tab,
-**Every provider** filters the list down to one chain's hotels on this event. A provider is
-added from a property's form, and renamed, given contacts and contracting details, or
-deleted on its own page.
+**Providers have a section of their own** (the owner, 2026-12-01: "when a property has a
+provider, we should have a space where the information relating to that provider can be found…
+we should be able to add a provider there and then see all our providers and their
+information"; before, a provider was reached only through an event). **Providers** is in the
+left-hand menu: every provider with its properties, the events they are on, and how many
+contacts and site visits it has, searched by its name or a property's, and **+ Add provider**.
+A provider's page — its contacts, contracting details, properties, site visits and updates —
+is renamed, edited or deleted there; its back link returns to the event it was opened from, or
+to Providers. On a property's page, **Provider** is the first section of the Details panel after
+the notes, always open: the provider's name (to its page), website, notes, contacts and its
+other properties — or *None yet*; **Edit** there chooses the provider or adds a new one. On the
+Properties tab, **Every provider** filters an event's list down to one chain's hotels, and a
+provider is still opened from its name on a property's row or in the side panel.
 
 **2. Agreed for this event — per event, never overwriting another event's.** These live
 on the property's entry in the event's list (§3.5), beside its status:
@@ -5254,7 +5259,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.8 Travel times | **Built** | Bike, car and public transport, from an opened property to each of the event's places of interest, fetched from Google's Routes API per look and never stored. A mode Google cannot answer for reads "not available" |
 | §3.8 Side panel | **Built** | Replaces the pin bubble: what the property is, rooms still available per category (§5.3, conservative), and the travel times |
 | §3.9 Groups | **Built** | Per event: add, rename, recolour (ten colours), move up and down, delete — its properties go to *No group*, nothing leaves the list. Each group's header shows how many properties it holds, and collapses. A property's group is chosen in its row |
-| §3.9 Providers | **Built** | Reached through an event, not the menu: from a provider's name on the Properties tab, in the side panel or on the property's page, whose back link returns to the event. A page per provider with its contracting details, contacts and properties. Added from a property's form. The Properties tab filters by provider. A property with no contracting details of its own shows its provider's, marked "From …"; its provider's contacts are listed after its own |
+| §3.9 Providers | **Built** | *Providers* in the menu (2026-12-01): every provider with its properties, events, contacts and site visits, searched, *+ Add provider*; a *Provider* section at the top of a property's Details panel with its contacts, website, notes and other properties, chosen or added with Edit. Also opened from a provider's name on the Properties tab and in the side panel, whose back link returns to the event. A page per provider with its contracting details, contacts and properties. Added from a property's form. The Properties tab filters by provider. A property with no contracting details of its own shows its provider's, marked "From …"; its provider's contacts are listed after its own |
 | §3.9 Property details | **Built** | Area, year built, general email, video, check-in and check-out times, breakfast, cleaning, laundry, gym, public transport, and the eight contracting details — on the property's form and page. Changes are recorded in its activity. Each section of the property's page edits in place, room categories included (add, edit, remove, with the inventory rules). The video is a column on the Properties tab, with Open and Copy link |
 | §3.10 Quotations | **Built** | On the property's page, third of its tabs (Updates, Room categories, Quotations, Contracts, Log — since 2026-10-06), one tinted line each until opened, per event; the facts in one Details panel of folding sections, empty fields left out; Updates showing only the latest. Several per property per event, lines of periods × room categories with rooms and rates, the rooms quoted for, rates include and taxes as on a room category, quoted terms as text, Drive link; totals worked out; Received/Accepted/Declined; *Accept and make the contract* creates the supplier contract and buys the quoted rooms on the stock sheet (2026-11-05); *Buy its rooms on the stock sheet* for one already tied to a contract. *With quotations* filters the list and the map. Sales request overlay, Google Places research, website reading and hotel forms not built |
 | §2.3 / §4.5 Event currency, ≈ USD | **Built** (2026-11-18) | Currency chosen on the event (BRL added to every currency list); new quotations, unset room type rates and new rate cards start in it; quotations in another currency also show ≈ USD at today's ECB rate, a guide only |
@@ -5327,6 +5332,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Hotels' terms on the rate card | **Built** (2026-11-27) | See the hotels' terms — a read-only popup over the rate card with each property's supplier contract and quotation payment and cancellation terms |
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |
+| §3.9 Property and provider pages, 2026-12-01 | **Built** | *Providers* in the menu with *+ Add provider*; a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
