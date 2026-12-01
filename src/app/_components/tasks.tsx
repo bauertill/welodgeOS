@@ -4,7 +4,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import type { ContactOutcome, Priority, TaskStatus } from "generated/prisma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 import { AcquirePanel, AcquireWhatToDo } from "~/app/_components/acquire-task";
 import { ContractPanel } from "~/app/_components/offers";
@@ -2137,7 +2137,7 @@ export function MyWork() {
         {open.length === 0 ? (
           <p className="text-ink-500 text-sm font-light">{mine.isLoading ? "…" : "Nothing for you to complete right now."}</p>
         ) : (
-          <TaskTable tasks={open} compact />
+          <MyWorkTable tasks={open} />
         )}
       </div>
       {askedOpen.length > 0 && (
@@ -2146,6 +2146,182 @@ export function MyWork() {
             Asked of others<span className="text-ink-500 ml-1.5 text-xs font-light">{askedOpen.length} open</span>
           </h2>
           <TaskTable tasks={askedOpen} compact />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * My work, worked on where it is (the owner, 2026-12-01: "allow us to change the status here
+ * … and re-order our tasks"): in progress first, then to do, then the backlog; each status
+ * changed from its own row, and rows dragged by their handle into order — the same order as
+ * that column on the task board, so the two never disagree. Dragged into another status, the
+ * task moves there. Done takes it off the list.
+ */
+const myWorkOrder: TaskStatus[] = ["IN_PROGRESS", "TODO", "BACKLOG"];
+
+function MyWorkTable({ tasks }: { tasks: Task[] }) {
+  const utils = api.useUtils();
+  const update = api.task.update.useMutation();
+  const reorder = api.task.reorder.useMutation();
+  // Shown at once while the change is saved; the server's answer replaces it.
+  const [local, setLocal] = useState<{ status: Record<string, TaskStatus>; order: Partial<Record<TaskStatus, string[]>> }>({ status: {}, order: {} });
+  useEffect(() => setLocal({ status: {}, order: {} }), [tasks]);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [mark, setMark] = useState<{ status: TaskStatus; index: number } | null>(null);
+  const statusOf = (task: Task) => local.status[task.id] ?? task.status;
+  const rowsIn = (status: TaskStatus) => {
+    const rows = tasks.filter((task) => statusOf(task) === status);
+    const order = local.order[status];
+    if (order) rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    return rows;
+  };
+  const groups = myWorkOrder.map((status) => ({ status, rows: rowsIn(status) }));
+  const failed = update.error ?? reorder.error;
+
+  const save = async (id: string, to: TaskStatus, from: TaskStatus, ids: string[] | null) => {
+    try {
+      if (to !== from) await update.mutateAsync({ id, status: to });
+      if (ids) await reorder.mutateAsync({ status: to as "BACKLOG" | "TODO" | "IN_PROGRESS", ids });
+    } catch {
+      // Said under the table.
+    } finally {
+      void utils.task.invalidate();
+      void utils.audit.invalidate();
+    }
+  };
+  const setStatus = (task: Task, to: TaskStatus) => {
+    const from = statusOf(task);
+    if (to === from) return;
+    setLocal((now) => ({ ...now, status: { ...now.status, [task.id]: to } }));
+    void save(task.id, to, from, null);
+  };
+  const drop = (status: TaskStatus, index: number) => {
+    const task = tasks.find((one) => one.id === dragging);
+    setDragging(null);
+    setMark(null);
+    if (!task) return;
+    const from = statusOf(task);
+    const current = rowsIn(status).map((one) => one.id);
+    const was = current.indexOf(task.id);
+    const at = was !== -1 && was < index ? index - 1 : index;
+    const ids = current.filter((one) => one !== task.id);
+    ids.splice(at, 0, task.id);
+    if (from === status && ids.every((one, i) => one === current[i])) return;
+    setLocal((now) => ({ status: { ...now.status, [task.id]: status }, order: { ...now.order, [status]: ids } }));
+    void save(task.id, status, from, ids);
+  };
+
+  const line = <tr aria-hidden><td colSpan={6} className="p-0"><div className="bg-brand-500 h-0.5" /></td></tr>;
+  return (
+    <div className="border-ink-200/60 overflow-x-auto rounded-xl border bg-white">
+      <table className="w-full text-left">
+        <thead className="bg-ink-50/60">
+          <tr>
+            <th className={`${th} w-6`}><span className="sr-only">Order</span></th>
+            <th className={th}>Task</th>
+            <th className={th}>Status</th>
+            <th className={th}>Priority</th>
+            <th className={th}>To complete</th>
+            <th className={th}>Deadline</th>
+          </tr>
+        </thead>
+        {groups.map(({ status, rows }) =>
+          rows.length === 0 ? null : (
+            <tbody
+              key={status}
+              onDragOver={(e) => {
+                if (!dragging) return;
+                e.preventDefault();
+                if (!(e.target as HTMLElement).closest("[data-row]")) setMark({ status, index: rows.length });
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (mark?.status === status) drop(status, mark.index);
+              }}
+            >
+              <tr>
+                <td colSpan={6} className="border-ink-200/40 text-ink-500 border-b bg-ink-50/30 px-3 py-1.5 text-[11px] font-medium tracking-wider uppercase">
+                  {taskStatusLabels[status]}
+                  <span className="ml-1.5 font-light normal-case">{rows.length}</span>
+                </td>
+              </tr>
+              {rows.map((task, index) => (
+                <Fragment key={task.id}>
+                  {mark?.status === status && mark.index === index && line}
+                  <tr
+                    data-row
+                    className={`hover:bg-ink-50/40 ${dragging === task.id ? "opacity-40" : ""}`}
+                    onDragOver={(e) => {
+                      if (!dragging) return;
+                      e.preventDefault();
+                      const box = e.currentTarget.getBoundingClientRect();
+                      setMark({ status, index: e.clientY < box.top + box.height / 2 ? index : index + 1 });
+                    }}
+                  >
+                    <td className={`${td} text-ink-400 w-6 pr-0`}>
+                      <span
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", task.id);
+                          const row = e.currentTarget.closest("tr");
+                          if (row) e.dataTransfer.setDragImage(row, 16, 16);
+                          setDragging(task.id);
+                        }}
+                        onDragEnd={() => {
+                          setDragging(null);
+                          setMark(null);
+                        }}
+                        title="Drag to put in order"
+                        className="hover:text-ink-700 cursor-grab select-none active:cursor-grabbing"
+                      >
+                        ⋮⋮
+                      </span>
+                    </td>
+                    <td className={`${td} text-ink-900`}>
+                      {task.private && <PrivateMark />}
+                      <Link href={`/tasks/${task.id}`} className="hover:text-brand-700 font-medium">
+                        {task.title}
+                      </Link>
+                      <span className="block">
+                        <About task={task} />
+                      </span>
+                    </td>
+                    <td className={td}>
+                      <select
+                        value={statusOf(task)}
+                        onChange={(e) => setStatus(task, e.target.value as TaskStatus)}
+                        aria-label={`Status of ${task.title}`}
+                        title={taskStatusHints[statusOf(task)]}
+                        className={`cursor-pointer appearance-none rounded-full border-0 py-0.5 pr-6 pl-2.5 text-[11px] font-medium ${taskStatusStyles[statusOf(task)]}`}
+                        style={{ backgroundImage: "none" }}
+                      >
+                        {taskStatusOrder.map((one) => (
+                          <option key={one} value={one}>
+                            {taskStatusLabels[one]}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="-ml-5 pointer-events-none inline-block w-5 text-center text-[9px] opacity-60">▾</span>
+                    </td>
+                    <td className={td}>{task.priority ? <PriorityBadge priority={task.priority} /> : <span className="text-ink-400">—</span>}</td>
+                    <td className={td}>{task.assignees.length ? task.assignees.map(firstName).join(", ") : <span className="text-ink-400">Nobody yet</span>}</td>
+                    <td className={td}>
+                      <Deadline task={task} />
+                    </td>
+                  </tr>
+                </Fragment>
+              ))}
+              {mark?.status === status && mark.index === rows.length && line}
+            </tbody>
+          ),
+        )}
+      </table>
+      {failed && (
+        <div className="px-3 py-2">
+          <FormError message={friendlyError(failed)} />
         </div>
       )}
     </div>
