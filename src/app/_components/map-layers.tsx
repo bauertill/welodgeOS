@@ -195,6 +195,8 @@ export function LayersPanel({
   setDraftPoint,
   picking,
   setPicking,
+  pinsIn,
+  onGoTo,
 }: {
   eventId: string;
   layers: MapLayer[];
@@ -208,6 +210,10 @@ export function LayersPanel({
   /** The next click on the map sets the new place's spot. */
   picking: boolean;
   setPicking: (picking: boolean) => void;
+  /** Our properties in each of the three property layers, for their lists of points. */
+  pinsIn?: Record<"contracted" | "hotels" | "apartments", { id: string; name: string }[]>;
+  /** A point picked in a layer's list: the map goes to it and opens it. */
+  onGoTo?: (kind: "pin" | "place", id: string) => void;
 }) {
   const router = useRouter();
   const utils = api.useUtils();
@@ -284,8 +290,74 @@ export function LayersPanel({
     setPicking(false);
   };
 
+  /**
+   * A layer opened to its points (the owner, 2026-12-01: "on Google Maps we can click to expand
+   * the layer where we can see all the points in that layer — if we click on one it goes to it").
+   */
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState<Record<string, string>>({});
+  const toggleExpanded = (id: string) =>
+    setExpanded((now) => {
+      const next = new Set(now);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const caret = (id: string, name: string, count: number) =>
+    onGoTo && count > 0 ? (
+      <button
+        type="button"
+        onClick={() => toggleExpanded(id)}
+        className="text-ink-500 hover:text-ink-900 w-3 shrink-0 text-center text-[13px] leading-none"
+        aria-expanded={expanded.has(id)}
+        aria-label={`${expanded.has(id) ? "Close" : "Open"} the list of ${name}`}
+        title={expanded.has(id) ? "Close the list" : "See every point in it"}
+      >
+        {expanded.has(id) ? "▾" : "▸"}
+      </button>
+    ) : (
+      <span className="w-3 shrink-0" aria-hidden />
+    );
+  const pointList = (id: string, points: { kind: "pin" | "place"; id: string; name: string }[]) => {
+    if (!onGoTo || !expanded.has(id) || points.length === 0) return null;
+    const q = (filter[id] ?? "").trim().toLowerCase();
+    const sorted = [...points].sort((a, b) => a.name.localeCompare(b.name));
+    const listed = q ? sorted.filter((point) => point.name.toLowerCase().includes(q)) : sorted;
+    return (
+      <div className="border-ink-200/60 mb-1 ml-5 border-l pl-1.5">
+        {points.length > 12 && (
+          <input
+            value={filter[id] ?? ""}
+            onChange={(e) => setFilter((now) => ({ ...now, [id]: e.target.value }))}
+            placeholder={`Find in ${points.length}…`}
+            aria-label="Find a point in this layer"
+            className="border-ink-200 my-1 w-full rounded border bg-white px-1.5 py-0.5 text-[11px] outline-none"
+          />
+        )}
+        <ul className="max-h-56 overflow-y-auto">
+          {listed.map((point) => (
+            <li key={`${point.kind}:${point.id}`}>
+              <button
+                type="button"
+                onClick={() => onGoTo(point.kind, point.id)}
+                className="text-ink-700 hover:bg-brand-50 hover:text-brand-800 block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px]"
+                title={point.name}
+              >
+                {point.name}
+              </button>
+            </li>
+          ))}
+          {listed.length === 0 && <li className="text-ink-400 px-1.5 py-0.5 text-[11px]">None called that.</li>}
+        </ul>
+      </div>
+    );
+  };
+  const placesOf = (layerIds: string[]) =>
+    places.filter((place) => place.layerId && layerIds.includes(place.layerId)).map((place) => ({ kind: "place" as const, id: place.id, name: place.name }));
+
   const row = (id: string, name: string, swatch: React.ReactNode, count?: number, layer?: MapLayer, under?: boolean) => (
     <div key={id} className={`hover:bg-ink-50 group flex items-center gap-2 rounded py-1 ${under ? "pr-1.5 pl-7" : "px-1.5"}`}>
+      {!under && caret(id, name, count ?? 0)}
       {under ? (
         <span className="text-ink-400 w-3.5 shrink-0 text-center" aria-hidden>
           ↳
@@ -448,6 +520,7 @@ export function LayersPanel({
         layer,
         under,
       )}
+      {!under && pointList(layer.id, placesOf([layer.id]))}
       {editing?.id === layer.id && layerForm}
       {adding?.layerId === layer.id && addForm}
     </div>
@@ -464,6 +537,7 @@ export function LayersPanel({
     return (
       <div key={id}>
         <div className="hover:bg-ink-50 flex items-center gap-2 rounded px-1.5 py-1" title={grouped.length ? `${count ?? 0} on the board · ${points} map-only (${grouped.map((layer) => layer.name).join(", ")})` : undefined}>
+          {caret(id, name, (count ?? 0) + points)}
           <input type="checkbox" checked={shown.isShown(id)} onChange={() => shown.toggle(id)} className="accent-brand-500 h-3.5 w-3.5 shrink-0" aria-label={`Show ${name}`} />
           {swatch}
           <span className="text-ink-900 min-w-0 flex-1 truncate">{name}</span>
@@ -503,6 +577,7 @@ export function LayersPanel({
             {layerForm}
           </>
         )}
+        {pointList(id, [...(pinsIn?.[id] ?? []).map((pin) => ({ kind: "pin" as const, id: pin.id, name: pin.name })), ...placesOf(grouped.map((layer) => layer.id))])}
         {grouped.some((layer) => layer.id === adding?.layerId) && addForm}
       </div>
     );
@@ -517,6 +592,7 @@ export function LayersPanel({
         <div className="border-ink-200/60 max-h-[calc(max(32rem,78vh)-7rem)] overflow-y-auto border-t px-1.5 py-1.5">
           {/* Our properties first — Contracted, Hotels, Apartments — then the map's layers (the owner, 2026-11-25). */}
           {row("contracted", "Contracted", <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm border-2 border-[#0a7a47] bg-white" />, propertyCounts?.contracted)}
+          {pointList("contracted", (pinsIn?.contracted ?? []).map((pin) => ({ kind: "pin" as const, id: pin.id, name: pin.name })))}
           {groupRow("hotels", "Hotels", <span className="border-ink-300 inline-block h-2.5 w-2.5 shrink-0 rounded-sm border-2 bg-white" />, propertyCounts?.hotels)}
           {groupRow("apartments", "Apartments", <span className="border-ink-300 inline-block h-2.5 w-2.5 shrink-0 rounded-full border-2 bg-white" />, propertyCounts?.apartments)}
           {layers.filter((layer) => !layer.groupedWith).map((layer) => layerRow(layer))}
