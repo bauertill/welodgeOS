@@ -12,6 +12,7 @@ import {
   DetailsPanel,
   MoreAboutCard,
   PanelSection,
+  ProviderCard,
   RoomCategoriesCard,
   WhereItIsCard,
 } from "~/app/_components/property-cards";
@@ -161,6 +162,8 @@ export default async function PropertyPage({
                 <p className="text-ink-700 text-sm font-light whitespace-pre-line">{property.notes}</p>
               </PanelSection>
             )}
+            {/* Its landlord, chain or group, and what we hold on them (the owner, 2026-12-01). */}
+            <ProviderCard property={property} backTo={cameFrom ? `/events/${cameFrom.event.id}` : undefined} />
             <PanelSection
               title="The hotel's own form"
               summary={property.contractingSubmittedAt ? "details sent" : property.contractingToken ? "link out" : "not sent"}

@@ -21,15 +21,15 @@ export default async function ProviderPage({
   const { id } = await params;
   const provider = await api.provider.byId({ id });
   if (!provider) notFound();
-  // A provider is reached through an event (doc §3.9), and "back" returns to
-  // it. Only an event page is accepted.
+  // Opened from an event (doc §3.9), "back" returns to it — only an event page is
+  // accepted; otherwise to the Providers page.
   const { back } = await searchParams;
   const backTo = back && /^\/events\/[A-Za-z0-9]+$/.test(back) ? back : undefined;
 
   return (
     <>
       <PageHeader
-        back={backTo ? { href: backTo, label: "Back to the event's properties" } : { href: "/events", label: "All events" }}
+        back={backTo ? { href: backTo, label: "Back to the event's properties" } : { href: "/providers", label: "All providers" }}
         title={provider.name}
         subtitle={`${provider.properties.length} ${provider.properties.length === 1 ? "property" : "properties"}`}
       />

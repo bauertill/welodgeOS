@@ -11,8 +11,8 @@ import { api } from "~/trpc/react";
 
 // Properties has no standalone section — a property belongs to the event(s)
 // it is scouted for, so it is browsed and managed from inside an event's own
-// tab, not as a global list (doc §3.5). Providers follow the same rule: a
-// chain is reached through its properties on an event (doc §3.9).
+// tab, not as a global list (doc §3.5). Providers have their own page since
+// 2026-12-01 (doc §3.9): a landlord or chain is dealt with across events.
 export const navItems = [
   { href: "/", label: "Dashboard" },
   { href: "/events", label: "Events" },
@@ -20,20 +20,22 @@ export const navItems = [
   { href: "/tasks", label: "Tasks" },
   // What the whole team should see (doc §2.6, the team 2026-11-17).
   { href: "/updates", label: "Updates" },
+  // Landlords, chains and groups, with their contacts and properties (doc §3.9, the owner 2026-12-01).
+  { href: "/providers", label: "Providers" },
 ] as const;
 
 /**
  * The sales side (doc §4.10, §4.11) is one menu item that opens a panel, as
  * Events does: its Requests and Clients pages live under these paths.
  */
-const salesPaths = ["/sales", "/clients", "/stagger"];
+const salesPaths = ["/sales", "/clients", "/stagger", "/artifacts"];
 
 /**
  * Pages opened by people outside We Lodge — a client filling in their
  * contracting details (doc §4.11) — show none of our own menus or header.
  */
 export function isPublicPath(pathname: string) {
-  return pathname.startsWith("/contracting/") || pathname.startsWith("/oauth/") || pathname.startsWith("/needs/") || pathname.startsWith("/property-details/") || pathname.startsWith("/rate-card/") || pathname.startsWith("/offer/") || pathname.startsWith("/rate-cards/") || pathname.startsWith("/stagger/view/") || pathname.startsWith("/stay/") || pathname.startsWith("/guest-details/") || pathname.startsWith("/rooming/");
+  return pathname.startsWith("/contracting/") || pathname.startsWith("/oauth/") || pathname.startsWith("/needs/") || pathname.startsWith("/property-details/") || pathname.startsWith("/rate-card/") || pathname.startsWith("/offer/") || pathname.startsWith("/rate-cards/") || pathname.startsWith("/stagger/view/") || pathname.startsWith("/stay/") || pathname.startsWith("/guest-details/") || pathname.startsWith("/rooming/") || pathname.startsWith("/room/");
 }
 
 /** The team's own sidebar and header, left out on a public page. */

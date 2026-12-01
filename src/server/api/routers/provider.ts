@@ -36,6 +36,27 @@ export const providerRouter = createTRPCRouter({
     }),
   ),
 
+  /**
+   * The Providers page (the owner, 2026-12-01: "we should have a space where the information
+   * relating to that provider can be found"): every provider with its properties, the events
+   * they are on, and how many contacts it has.
+   */
+  overview: protectedProcedure.query(({ ctx }) =>
+    ctx.db.provider.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        website: true,
+        _count: { select: { contacts: true, updates: true, siteVisits: true } },
+        properties: {
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, city: true, scoutingEntries: { select: { event: { select: { id: true, name: true } } } } },
+        },
+      },
+    }),
+  ),
+
   byId: protectedProcedure.input(z.object({ id: z.string() })).query(({ ctx, input }) =>
     ctx.db.provider.findUnique({
       where: { id: input.id },
