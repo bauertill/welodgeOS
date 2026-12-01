@@ -1,5 +1,6 @@
 import { nightsBetween } from "~/lib/dates";
 import { formatMoney } from "~/lib/format";
+import { extraTotal, extraUnits } from "~/lib/offers";
 
 /**
  * Filling the framework agreement (doc §4.11, 2026-10-14): its {{fields}}
@@ -33,6 +34,8 @@ export type AgreementData = {
   /** The event's city and its venues (places of interest marked Venue, on the event's map). */
   event: { name: string; startDate: Date; endDate: Date; country: string | null; city?: string | null; venues?: string[] };
   lines: { property: string; propertyAddress: string | null; room: string; rooms: number; checkIn: Date; checkOut: Date; rateCents: number }[];
+  /** Charges besides the rooms — parking, a meeting room (2026-12-01). */
+  extras?: { name: string; forWhat: string | null; quantity: number; per: "NIGHT" | "DAY"; fromDate: Date; untilDate: Date; rateCents: number }[];
   payments: { onSignature: boolean; dueOn: Date | null; percentBasisPoints: number }[];
   cancellations: { kind: string; cutoffOn: Date | null; percentBasisPoints: number | null; feeBasisPoints: number | null; rooms: number | null; roomType: string | null; remarks: string | null }[];
   inclusions: string[];
@@ -153,6 +156,10 @@ function scheduleTwo(data: AgreementData) {
     ["Number of Units and Unit Type: See Schedule 2.1 attached hereto; and", []],
     ["Arrival Date and Departure Date: See Schedule 2.1 attached hereto; and", []],
     [`Rate Per Room Per Night: See Schedule 2.1 attached hereto${data.inclusions.length ? ", which includes the following:" : "."}`, data.inclusions],
+    // Parking and other charges besides the rooms (the owner, 2026-12-01), each said in full; also in Schedule 2.1.
+    ...((data.extras ?? []).length
+      ? ([["Additional Charges: See Schedule 2.1 attached hereto, being:", (data.extras ?? []).map((extra) => extraSentence(extra, data.currency))]] as [string, string[]][])
+      : []),
     ["Payment Terms:", paymentLines(data, "x").map((line) => line.replace(/^x\.\d+ /, ""))],
     [
       "Cancellation Policy:",
@@ -172,12 +179,26 @@ function scheduleTwo(data: AgreementData) {
   return parts.flatMap(([head, items], index) => [`${index + 1}. ${head}`, ...items.map((item, i) => `${index + 1}.${i + 1} ${item}`)]);
 }
 
+/** "Parking for Rooms 1, 2 and 9: Three (3) spaces, 17 June 2027 to 27 July 2027 (40 nights), at US$ 25.00 per space per night." */
+function extraSentence(extra: NonNullable<AgreementData["extras"]>[number], currency: string) {
+  const units = extraUnits(extra);
+  const unit = extra.per === "DAY" ? "day" : "night";
+  return `${extra.name}${extra.forWhat ? ` for ${extra.forWhat}` : ""}: ${extra.quantity <= 100 ? `${numberInWords(extra.quantity)} (${extra.quantity})` : extra.quantity}, ${plainDate(extra.fromDate)} to ${plainDate(extra.untilDate)} (${units} ${unit}${units === 1 ? "" : "s"}), at ${formatMoney(extra.rateCents, currency)} each per ${unit} — ${formatMoney(extraTotal(extra), currency)}.`;
+}
+
 function scheduleTwoOne(data: AgreementData) {
   const rows = data.lines.map((line) => {
     const nights = nightsBetween(line.checkIn, line.checkOut);
     return `| ${line.property} | ${line.room} | ${line.rooms} | ${plainDate(line.checkIn)} | ${plainDate(line.checkOut)} | ${nights} | ${formatMoney(line.rateCents, data.currency)} | ${formatMoney(line.rooms * nights * line.rateCents, data.currency)} |`;
   });
-  const total = data.lines.reduce((sum, line) => sum + line.rooms * nightsBetween(line.checkIn, line.checkOut) * line.rateCents, 0);
+  // Parking and other charges under the rooms: what, for whom, how many, the dates, nights (or days), the rate (2026-12-01).
+  for (const extra of data.extras ?? []) {
+    const units = extraUnits(extra);
+    rows.push(
+      `| ${extra.name} | ${extra.forWhat ?? ""} | ${extra.quantity} | ${plainDate(extra.fromDate)} | ${plainDate(extra.untilDate)} | ${units}${extra.per === "DAY" ? (units === 1 ? " day" : " days") : ""} | ${formatMoney(extra.rateCents, data.currency)} | ${formatMoney(extraTotal(extra), data.currency)} |`,
+    );
+  }
+  const total = data.lines.reduce((sum, line) => sum + line.rooms * nightsBetween(line.checkIn, line.checkOut) * line.rateCents, 0) + (data.extras ?? []).reduce((sum, extra) => sum + extraTotal(extra), 0);
   return [
     "| Accommodation | Unit type | Units | Arrival | Departure | Nights | Rate per room per night | Total |",
     ...rows,

@@ -10,6 +10,7 @@ import { DEFAULT_AGREEMENT_TEMPLATE } from "~/lib/agreement-template";
 import { DEFAULT_HOTEL_AGREEMENT_TEMPLATE } from "~/lib/hotel-agreement-template";
 import { addDays, dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
 import { formatDate, formatMoney } from "~/lib/format";
+import { extraTotal, extraUnits, type OfferExtraTerms } from "~/lib/offers";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { cutSummary } from "~/lib/cancellation";
 import { cancellationInput, paymentInput } from "~/server/api/routers/quotation";
@@ -41,6 +42,17 @@ const lineInput = z.object({
   rateCents: z.number().int().min(0),
 });
 
+/** A charge besides the rooms — parking, a meeting room (2026-12-01). */
+const extraInput = z.object({
+  name: z.string().trim().min(1, "Say what each extra charge is, like Parking").max(120),
+  forWhat: z.string().max(300),
+  quantity: z.number().int().min(1, "Each extra charge needs at least one").max(5000),
+  per: z.enum(["NIGHT", "DAY"]),
+  fromDate: day,
+  untilDate: day,
+  rateCents: z.number().int().min(0),
+});
+
 const offerInput = z.object({
   salesRequestId: z.string(),
   responseId: z.string().nullable(),
@@ -49,6 +61,7 @@ const offerInput = z.object({
   inclusions: z.string().max(3000),
   conditions: z.string().max(3000),
   lines: z.array(lineInput).min(1, "An offer needs at least one line of rooms").max(50),
+  extras: z.array(extraInput).max(50).default([]),
   payments: z.array(paymentInput).max(20),
   cancellations: z.array(cancellationInput).max(20),
 });
@@ -58,6 +71,7 @@ const include = {
     orderBy: { position: "asc" as const },
     include: { category: { select: { id: true, name: true, property: { select: { id: true, name: true, address: true, city: true } } } } },
   },
+  extras: { orderBy: { position: "asc" as const } },
   payments: { orderBy: { position: "asc" as const } },
   cancellations: { orderBy: { position: "asc" as const } },
   createdBy: { select: { name: true } },
@@ -67,9 +81,29 @@ const include = {
 
 const blank = (value: string) => (value.trim() ? value.trim() : null);
 
-/** An offer's total: every line's rooms × nights × rate. */
-export const offerTotal = (lines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number }[]) =>
-  lines.reduce((sum, line) => sum + line.rooms * nightsBetween(line.checkIn, line.checkOut) * line.rateCents, 0);
+/** An offer's total: every line's rooms × nights × rate, and its extra charges — parking and the like (2026-12-01). */
+export const offerTotal = (lines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number }[], extras: OfferExtraTerms[] = []) =>
+  lines.reduce((sum, line) => sum + line.rooms * nightsBetween(line.checkIn, line.checkOut) * line.rateCents, 0) + extras.reduce((sum, extra) => sum + extraTotal(extra), 0);
+
+const extrasOut = (extras: z.infer<typeof extraInput>[]) =>
+  extras.map((extra, position) => ({
+    name: extra.name.trim(),
+    forWhat: extra.forWhat.trim() || null,
+    quantity: extra.quantity,
+    per: extra.per,
+    fromDate: parseDay(extra.fromDate),
+    untilDate: parseDay(extra.untilDate),
+    rateCents: extra.rateCents,
+    position,
+  }));
+const checkExtras = (extras: z.infer<typeof extraInput>[]) => {
+  for (const extra of extras) {
+    const from = parseDay(extra.fromDate);
+    const until = parseDay(extra.untilDate);
+    if (extra.per === "NIGHT" ? until <= from : until < from)
+      throw new TRPCError({ code: "BAD_REQUEST", message: `${extra.name}: ${extra.per === "NIGHT" ? "the last day must be after the first night" : "the last day cannot be before the first"}.` });
+  }
+};
 
 /** Our agreements, each with the wording it starts as (doc §4.11): for clients, and for hotels at US events. */
 export const AGREEMENT_TEMPLATES = { framework: DEFAULT_AGREEMENT_TEMPLATE, "hotel-us": DEFAULT_HOTEL_AGREEMENT_TEMPLATE } as const;
@@ -127,6 +161,7 @@ async function filledAgreement(db: PrismaClient, offerId: string) {
       checkOut: line.checkOut,
       rateCents: line.rateCents,
     })),
+    extras: offer.extras,
     payments: offer.payments,
     cancellations: offer.cancellations,
     inclusions: lines(offer.inclusions),
@@ -205,7 +240,7 @@ async function closeOffer(
   if (offer.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "This offer is not open any more." });
   const request = offer.salesRequest;
   if (!request.eventId || !request.event) throw new TRPCError({ code: "BAD_REQUEST", message: "The request has no event." });
-  const total = offerTotal(offer.lines);
+  const total = offerTotal(offer.lines, offer.extras);
   const signedOn = how.signed ? how.signedOn : null;
   const contract = await tx.contract.create({
     data: {
@@ -414,7 +449,7 @@ export const offerRouter = createTRPCRouter({
   forRequest: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
     const offers = await ctx.db.offer.findMany({ where: { salesRequestId: input.salesRequestId }, orderBy: { createdAt: "desc" }, include });
     const now = today();
-    return offers.map((offer) => ({ ...offer, totalCents: offerTotal(offer.lines), runOut: offer.status === "OPEN" && offer.validUntil < now }));
+    return offers.map((offer) => ({ ...offer, totalCents: offerTotal(offer.lines, offer.extras), runOut: offer.status === "OPEN" && offer.validUntil < now }));
   }),
 
   /**
@@ -434,6 +469,7 @@ export const offerRouter = createTRPCRouter({
         for (const line of input.lines) {
           if (parseDay(line.checkOut) <= parseDay(line.checkIn)) throw new TRPCError({ code: "BAD_REQUEST", message: "Each line's departure must be after its arrival." });
         }
+        checkExtras(input.extras);
         const offer = await tx.offer.create({
           data: {
             salesRequestId: input.salesRequestId,
@@ -453,6 +489,7 @@ export const offerRouter = createTRPCRouter({
                 position,
               })),
             },
+            extras: { create: extrasOut(input.extras) },
             payments: {
               create: input.payments.map((payment, position) => ({
                 onSignature: payment.onSignature,
@@ -477,7 +514,7 @@ export const offerRouter = createTRPCRouter({
         });
         // The rooms, requested for the client — or nothing is made. They are blocked when the agreement is marked sent.
         await takeRooms(tx, actorId, input.salesRequestId, input.lines, input.currency, input.validUntil, false);
-        const total = offerTotal(input.lines.map((line) => ({ ...line, checkIn: parseDay(line.checkIn), checkOut: parseDay(line.checkOut) })));
+        const total = offerTotal(input.lines.map((line) => ({ ...line, checkIn: parseDay(line.checkIn), checkOut: parseDay(line.checkOut) })), extrasOut(input.extras));
         await tx.salesRequest.update({
           where: { id: input.salesRequestId },
           data: { valueCents: total, valueCurrency: input.currency },
@@ -516,6 +553,7 @@ export const offerRouter = createTRPCRouter({
         for (const line of input.lines) {
           if (parseDay(line.checkOut) <= parseDay(line.checkIn)) throw new TRPCError({ code: "BAD_REQUEST", message: "Each line's departure must be after its arrival." });
         }
+        checkExtras(input.extras);
         const key = (line: { categoryId: string; rooms: number; checkIn: string; checkOut: string; rateCents: number }) =>
           [line.categoryId, line.rooms, line.checkIn, line.checkOut, line.rateCents].join("|");
         const before = offer.lines.map((line) => key({ ...line, checkIn: dayKey(line.checkIn), checkOut: dayKey(line.checkOut) }));
@@ -535,6 +573,7 @@ export const offerRouter = createTRPCRouter({
           }
         }
         await tx.offerLine.deleteMany({ where: { offerId: offer.id } });
+        await tx.offerExtra.deleteMany({ where: { offerId: offer.id } });
         await tx.offerPayment.deleteMany({ where: { offerId: offer.id } });
         await tx.offerCancellation.deleteMany({ where: { offerId: offer.id } });
         await tx.offer.update({
@@ -554,6 +593,7 @@ export const offerRouter = createTRPCRouter({
                 position,
               })),
             },
+            extras: { create: extrasOut(input.extras) },
             payments: {
               create: input.payments.map((payment, position) => ({
                 onSignature: payment.onSignature,
@@ -576,7 +616,7 @@ export const offerRouter = createTRPCRouter({
             },
           },
         });
-        const total = offerTotal(input.lines.map((line) => ({ ...line, checkIn: parseDay(line.checkIn), checkOut: parseDay(line.checkOut) })));
+        const total = offerTotal(input.lines.map((line) => ({ ...line, checkIn: parseDay(line.checkIn), checkOut: parseDay(line.checkOut) })), extrasOut(input.extras));
         await tx.salesRequest.update({ where: { id: offer.salesRequestId }, data: { ...(firm && { blockedUntil: validUntil }), valueCents: total, valueCurrency: input.currency } });
         await logAudit(tx, {
           actorId,
@@ -668,7 +708,7 @@ export const offerRouter = createTRPCRouter({
         totalCents: nights * line.rooms * line.rateCents,
       };
     });
-    const totalCents = offerTotal(offer.lines);
+    const totalCents = offerTotal(offer.lines, offer.extras);
     const list = (text: string | null) => (text ?? "").split("\n").map((one) => one.trim()).filter(Boolean);
     return {
       clientName: offer.salesRequest.tradeName?.trim() || offer.salesRequest.client.name,
@@ -679,6 +719,7 @@ export const offerRouter = createTRPCRouter({
       preparedBy: offer.createdBy?.name ?? null,
       status: offer.status,
       lines,
+      extras: offer.extras.map((extra) => ({ id: extra.id, name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.fromDate, untilDate: extra.untilDate, units: extraUnits(extra), rateCents: extra.rateCents, totalCents: extraTotal(extra) })),
       totalCents,
       roomNights: lines.reduce((sum, line) => sum + line.roomNights, 0),
       payments: offer.payments.map((payment) => ({

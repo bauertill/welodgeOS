@@ -710,9 +710,19 @@ manager is the person, unless another is named — they get its deadline reminde
 PDF itself is not stored by Claude: paste its Google Drive link and Claude puts it on the
 contract or quotation.
 
-**It cannot** delete anything, buy, block or sell rooms, take or extend options, make offers,
-or mark a request Contracted on registering its contract — those stay on the site, by hand.
-Widening that is a decision for the owner, tool by tool.
+**Rooms and offers** (the owner, 2026-12-01: "MCP should be able to do this", on Claude
+reporting it could neither block Moxie's apartments nor make a formal offer). Claude can now see
+which room types an event has and how many are free for a stay (*room_availability*), **request or
+block rooms** for a sales request's client until a date (*block_rooms* — the rooms picked as *Add
+rooms* picks them, through the same rules, ledger and undo), and **make or change an offer**
+(*offer_context*, *make_offer*, *change_offer* — rooms by period, parking and other charges,
+payments, cancellation, inclusions, conditions, how long it holds), exactly as the offer popup
+does: its rooms requested, blocked once the agreement is marked sent. Before either it shows the
+person what it will do and waits for their yes, and never invents a rate, a date or a term.
+
+**It cannot** delete anything, buy or sell rooms, take or extend options, mark an agreement sent or
+signed, or mark a request Contracted on registering its contract — those stay on the site, by
+hand. Widening that is a decision for the owner, tool by tool.
 
 **Keys.** Allowing gives Claude a key good for an hour, which it renews by itself with a second
 key good for 60 days of disuse; each renewal replaces both, and the old ones stop working.
@@ -3417,6 +3427,19 @@ follow-up and the signing come next and are not built yet (§12).
 - **Whether the agreement can be drawn up**: the popup opens with *✓ Contracting details are
   in — the company, signed by …* in green, or, in yellow, that the company or the signatory
   is still missing, and where it comes from (their rate card asks; the contracting link).
+- **Parking and other charges** (the owner, 2026-12-01: "with this booking we also have parking
+  costs, some rooms have parking others not, this needs to be accounted for"). *+ Add parking or
+  another charge* under the rooms adds a line of its own: **what** (*Parking*, *Production
+  office*), **for whom** (*Rooms 1, 2 and 9*), **how many** (spaces), **from → until**, the
+  **rate each** and whether it is charged **per night** (first night to the departure day, like a
+  room) or **per day** (first and last day both counted — a meeting room), with what it comes to.
+  Rooms with parking and rooms without are said by the lines themselves: one parking line per
+  group of rooms with the same dates. These charges count in the offer's **total**, its
+  **payments** and the request's value, are listed on the offer, on the client's shared offer page
+  and in the agreement — Schedule 2 *Additional Charges*, each in a sentence, and rows under the
+  rooms in Schedule 2.1 — and are in the **contract's total** when it is signed. They are not
+  room-nights: nothing is requested, blocked or sold for them. Buying the parking from the hotel
+  is not yet tracked (§12).
 - **How long it holds**: *The offer holds until* starts **seven days from today**, in the rate
   card's currency.
 - **Its terms**: the payments due (a share on signature, or by a date) and the cancellation
@@ -5228,7 +5251,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |
 | §4.11 Selling from the request | **Built** | Add rooms (request, block, sell) by category, count and dates, with the rooms picked for the rep; each row blocked, sold, extended, released, withdrawn or cancelled from the request — all through the inventory's rules, ledger and undo. Nights carry their request; the stock sheet asks which request, and loose holds can be tied to one. Moving the stage is offered, never automatic |
 | §4.11 The offer | **Built** (2026-10-14) | Made from the client's rate card answer in a popup — lines, rates, holding date (7 days), payment and cancellation terms (the last offer on the event's to start), inclusions and conditions; requests its rooms, all or nothing — blocked until it runs out once its agreement is marked sent (2026-11-20); request to Negotiation; flagged when it runs out, extended or withdrawn by a person |
-| §4.11 The agreement | **Built** (2026-10-14) | The framework agreement filled from the contracting details, the offer and the event — payment schedule in words, Schedules 1, 2 and 2.1, validity line; neutral wording for signatories; gaps highlighted and listed; wording changed per client or for every client; print/save as PDF; marked as sent. USD account only. 2026-12-01: wording brought up to the new blank agreement; Schedule 1 and the Event venues (10.4, 17.1) filled from the event; "n/a" signatories ignored |
+| §4.11 The agreement | **Built** (2026-10-14) | The framework agreement filled from the contracting details, the offer and the event — payment schedule in words, Schedules 1, 2 and 2.1, validity line; neutral wording for signatories; gaps highlighted and listed; wording changed per client or for every client; print/save as PDF; marked as sent. USD account only. 2026-12-01: wording brought up to the new blank agreement; Schedule 1 and the Event venues (10.4, 17.1) filled from the event; "n/a" signatories ignored. 2026-12-01: parking and other charges on an offer — in its total, payments, agreement and contract; buying them from the hotel not tracked yet |
 | §4.11 Rate card for any client | **Built** (2026-10-26) | From the event's properties board, Contracted properties ticked to start; not tied to a request; each answer (with the company) finds or adds the client and starts its own sales request at Proposal sent with lines, contact and a Contract task; no one sees another's answer; a resend from the same browser stays on its request |
 | §4.11 Addenda, Mark as…, the offer before there is one | **Built** (2026-10-30) | A request can be an addendum to one of the client's contracts for the same event — started with + Addendum from the client's new *Contracts* card or a request's *Contract* card, chosen on the new-request form, or set afterwards on the request; banner, *Addendum* tags, addenda listed under each contract; signed, it is its own contract named *Addendum to …*. *Close as…* became *Mark as…*, adding *Contract sent*, *Waiting for approval* and *Pending* beside the stage, cleared on closing. *Make an offer →* shown on any open request with no offer or rate card answer. Registering a request stays busy until its page opens. Not yet: addendum wording (§9.13) |
 | §4.11 Get rate task | **Built** (2026-10-18) | *Get rate* on a sourcing row with no rate for the request; a task for whoever handled the hotel, else the accommodation managers, with the dates, rooms and budget; email, call, register the quote; closes on its own when the quote is in |

@@ -10,7 +10,7 @@ import { Popup } from "~/app/_components/popup";
 import { checkTerms, TermsEditor, toCancellationDraft, toPercent, type CancellationDraft, type PaymentDraft } from "~/app/_components/terms-editor";
 import { dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
 import { contractHref, percent } from "~/lib/finance";
-import { canTrust } from "~/lib/offers";
+import { canTrust, extraTotal, extraUnits } from "~/lib/offers";
 import { cutSummary } from "~/lib/cancellation";
 import { formatDate, formatMoney, formatRange } from "~/lib/format";
 import { api, type RouterOutputs } from "~/trpc/react";
@@ -19,6 +19,8 @@ import { FileField } from "~/app/_components/file-field";
 
 /** A line of rooms; `property` only narrows the room types offered (the owner, 2026-11-18: search the property, then pick its room type). */
 type LineDraft = { categoryId: string; rooms: string; checkIn: string; checkOut: string; rate: string; property?: string; /** Lines with the same block are one room type's periods. */ block?: number };
+/** A charge besides the rooms — parking, a meeting room (the owner, 2026-12-01). */
+type ExtraDraft = { name: string; forWhat: string; quantity: string; per: "NIGHT" | "DAY"; fromDate: string; untilDate: string; rate: string };
 let blocks = 0;
 const newBlock = () => ++blocks;
 /** Side by side lines of the same room type start as one block of periods — each period with its own rooms (2026-11-27). */
@@ -77,6 +79,22 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       ? context.lines.map((line) => ({ categoryId: line.categoryId, rooms: String(line.rooms), checkIn: line.checkIn, checkOut: line.checkOut, rate: String(line.rateCents / 100) }))
       : [{ categoryId: "", rooms: "1", checkIn: dayKey(context.event.startDate), checkOut: dayKey(context.event.endDate), rate: "" }],
   ));
+  const [extras, setExtras] = useState<ExtraDraft[]>(() =>
+    (offer?.extras ?? []).map((extra) => ({
+      name: extra.name,
+      forWhat: extra.forWhat ?? "",
+      quantity: String(extra.quantity),
+      per: extra.per,
+      fromDate: dayKey(extra.fromDate),
+      untilDate: dayKey(extra.untilDate),
+      rate: String(extra.rateCents / 100),
+    })),
+  );
+  const setExtra = (index: number, change: Partial<ExtraDraft>) => setExtras((current) => current.map((extra, i) => (i === index ? { ...extra, ...change } : extra)));
+  const extraOf = (extra: ExtraDraft) =>
+    extra.fromDate && extra.untilDate && Number(extra.quantity) > 0 && toCents(extra.rate) !== null
+      ? { quantity: Number(extra.quantity), per: extra.per, fromDate: parseDay(extra.fromDate), untilDate: parseDay(extra.untilDate), rateCents: toCents(extra.rate)! }
+      : null;
   const [currency, setCurrency] = useState(offer?.currency ?? context.currency);
   const [validUntil, setValidUntil] = useState(offer ? dayKey(offer.validUntil) : context.validUntil);
   const [inclusions, setInclusions] = useState(terms?.inclusions ?? "");
@@ -117,7 +135,12 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
     return all;
   }, []);
   const setLine = (index: number, change: Partial<LineDraft>) => setLines((current) => current.map((line, i) => (i === index ? { ...line, ...change } : line)));
-  const total = lines.reduce((sum, line) => sum + (Number(line.rooms) || 0) * nightsOf(line) * (toCents(line.rate) ?? 0), 0);
+  const total =
+    lines.reduce((sum, line) => sum + (Number(line.rooms) || 0) * nightsOf(line) * (toCents(line.rate) ?? 0), 0) +
+    extras.reduce((sum, extra) => {
+      const terms = extraOf(extra);
+      return sum + (terms ? extraTotal(terms) : 0);
+    }, 0);
   const propertyOf = (categoryId: string) => context.categories.find((category) => category.id === categoryId)?.property ?? "";
   const byProperty = context.categories.reduce<Record<string, { id: string; name: string }[]>>((groups, category) => {
     (groups[category.property] ??= []).push(category);
@@ -136,9 +159,20 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       if (rateCents === null) return setProblem(`Line ${i + 1}: give the rate per night, like 500.`);
       linesOut.push({ categoryId: line.categoryId, rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents });
     }
+    const extrasOut = [];
+    for (const [i, extra] of extras.entries()) {
+      const label = extra.name.trim() || `Extra charge ${i + 1}`;
+      if (!extra.name.trim()) return setProblem(`Extra charge ${i + 1}: say what it is, like Parking.`);
+      const quantity = Number(extra.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) return setProblem(`${label}: how many — a whole number, like 5.`);
+      if (!extra.fromDate || !extra.untilDate) return setProblem(`${label}: give its dates.`);
+      const terms = extraOf(extra);
+      if (!terms || extraUnits(terms) < 1) return setProblem(`${label}: ${extra.per === "NIGHT" ? "the last day must be after the first night" : "the last day cannot be before the first"}.`);
+      extrasOut.push({ name: extra.name.trim(), forWhat: extra.forWhat, quantity, per: extra.per, fromDate: extra.fromDate, untilDate: extra.untilDate, rateCents: terms.rateCents });
+    }
     const checked = checkTerms(payments, cancellations, "CLIENT_CANCELLATION");
     if (typeof checked === "string") return setProblem(checked);
-    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, ...checked };
+    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, extras: extrasOut, ...checked };
     if (offer) update.mutate({ ...values, id: offer.id });
     else create.mutate(values);
   };
@@ -288,14 +322,75 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
             );
           })}
         </div>
+        {extras.length > 0 && (
+          <div className="border-ink-200/60 mt-3 space-y-3 border-t pt-3">
+            <p className="text-ink-900 text-[13px] font-semibold">
+              Parking and other charges <span className="text-ink-500 font-light">— besides the rooms; in the total, the payments and the agreement</span>
+            </p>
+            {extras.map((extra, index) => {
+              const terms = extraOf(extra);
+              const units = terms ? extraUnits(terms) : 0;
+              return (
+                <div key={index} className="space-y-2 rounded-lg bg-[#f8f7fb] px-3 py-2.5">
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] sm:items-center">
+                    <Input value={extra.name} onChange={(e) => setExtra(index, { name: e.target.value })} aria-label={`Extra charge ${index + 1}: what`} placeholder="Parking" />
+                    <Input value={extra.forWhat} onChange={(e) => setExtra(index, { forWhat: e.target.value })} aria-label={`Extra charge ${index + 1}: for whom`} placeholder="For whom — e.g. Rooms 1, 2 and 9" />
+                    <button
+                      type="button"
+                      onClick={() => setExtras((current) => current.filter((_, i) => i !== index))}
+                      className="text-ink-400 text-lg leading-none hover:text-[#c03654]"
+                      aria-label={`Remove extra charge ${index + 1}`}
+                      title="Remove this charge"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-1">
+                      <Input value={extra.quantity} onChange={(e) => setExtra(index, { quantity: e.target.value })} inputMode="numeric" aria-label={`Extra charge ${index + 1}: how many`} placeholder="5" className="w-16 px-2 text-right" />
+                      <span className="text-ink-500 text-[12px]">×</span>
+                    </span>
+                    <Input type="date" value={extra.fromDate} onChange={(e) => setExtra(index, { fromDate: e.target.value })} aria-label={`Extra charge ${index + 1}: from`} className="w-40 px-2" />
+                    <span className="text-ink-400">→</span>
+                    <Input type="date" value={extra.untilDate} onChange={(e) => setExtra(index, { untilDate: e.target.value })} aria-label={`Extra charge ${index + 1}: until`} className="w-40 px-2" />
+                    <span className="flex items-center gap-1">
+                      <Input value={extra.rate} onChange={(e) => setExtra(index, { rate: e.target.value })} inputMode="decimal" aria-label={`Extra charge ${index + 1}: rate`} placeholder="25" className="w-24 px-2" />
+                      <span className="text-ink-500 text-[12px]">{currency} each per</span>
+                    </span>
+                    <Select value={extra.per} onChange={(e) => setExtra(index, { per: e.target.value as ExtraDraft["per"] })} aria-label={`Extra charge ${index + 1}: charged per`} className="w-28">
+                      <option value="NIGHT">night</option>
+                      <option value="DAY">day</option>
+                    </Select>
+                    <span className="text-ink-500 text-xs font-light">
+                      {terms && units > 0 ? `${units} ${extra.per === "DAY" ? (units === 1 ? "day" : "days") : units === 1 ? "night" : "nights"} = ${formatMoney(extraTotal(terms), currency)}` : ""}
+                    </span>
+                  </div>
+                  <p className="text-ink-400 text-[11px] font-light">
+                    {extra.per === "NIGHT" ? "By the night, like a room: from the first night to the departure day." : "By the day: the first and the last day both counted — a meeting room."}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setLines((current) => [...current, { ...current.at(-1)!, categoryId: "", rate: "", property: "", block: newBlock() }])}
-            className="text-brand-700 text-xs font-medium hover:underline"
-          >
-            + Add a line
-          </button>
+          <span className="flex flex-wrap gap-4">
+            <button
+              type="button"
+              onClick={() => setLines((current) => [...current, { ...current.at(-1)!, categoryId: "", rate: "", property: "", block: newBlock() }])}
+              className="text-brand-700 text-xs font-medium hover:underline"
+            >
+              + Add a line
+            </button>
+            <button
+              type="button"
+              onClick={() => setExtras((current) => [...current, { name: "Parking", forWhat: "", quantity: "1", per: "NIGHT", fromDate: lines[0]?.checkIn ?? "", untilDate: lines[0]?.checkOut ?? "", rate: "" }])}
+              className="text-brand-700 text-xs font-medium hover:underline"
+              title="Parking, a meeting room — anything charged besides the rooms"
+            >
+              + Add parking or another charge
+            </button>
+          </span>
           <span className="text-ink-700 text-[13px]">
             Total <strong className="font-semibold">{formatMoney(total, currency)}</strong>
           </span>
@@ -486,6 +581,15 @@ function OfferItem({ offer }: { offer: Offer }) {
               {line.rooms} × {line.category.name}
             </span>{" "}
             at {line.category.property.name} · {formatRange(line.checkIn, line.checkOut)} · {formatMoney(line.rateCents, offer.currency)} a night
+          </li>
+        ))}
+        {offer.extras.map((extra) => (
+          <li key={extra.id} className="text-ink-700 font-light">
+            <span className="text-ink-900 font-medium">
+              {extra.quantity} × {extra.name}
+            </span>
+            {extra.forWhat ? ` for ${extra.forWhat}` : ""} · {formatRange(extra.fromDate, extra.untilDate)} · {formatMoney(extra.rateCents, offer.currency)} a {extra.per === "DAY" ? "day" : "night"} ={" "}
+            {formatMoney(extraTotal(extra), offer.currency)}
           </li>
         ))}
       </ul>
