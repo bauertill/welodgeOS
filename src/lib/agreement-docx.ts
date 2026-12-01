@@ -3,6 +3,7 @@ import {
   BorderStyle,
   Document,
   HighlightColor,
+  ImageRun,
   Packer,
   PageBreak,
   PageOrientation,
@@ -17,6 +18,13 @@ import {
 } from "docx";
 
 import { readAgreement, type AgreementBlock } from "~/lib/agreement";
+import { AGREEMENT_LOGO_PNG, AGREEMENT_LOGO_SIZE } from "~/lib/agreement-logo";
+
+/** Our logo, centred above the title on the first page (the owner, 2026-12-01). */
+function logo() {
+  const data = Uint8Array.from(atob(AGREEMENT_LOGO_PNG), (c) => c.charCodeAt(0));
+  return new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [new ImageRun({ type: "png", data, transformation: AGREEMENT_LOGO_SIZE })] });
+}
 
 /**
  * The agreement as a Word document (doc §4.11, the owner 2026-11-20: "we send
@@ -93,7 +101,7 @@ function sign(who: string, how: string) {
 function block(item: AgreementBlock, wide: boolean, first: boolean): (Paragraph | Table)[] {
   switch (item.kind) {
     case "title":
-      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 32 })] })];
+      return [logo(), new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 32 })] })];
     case "clause":
       return [new Paragraph({ keepNext: true, spacing: { before: 320, after: 120 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 22 })] })];
     case "schedule":

@@ -3639,6 +3639,10 @@ offer opens it as a document, as it will print.
   until …. The rooms are held for the Client until then."** (Schedule 2, the owner's wording,
   2026-10-14); and a table of every line — hotel, unit type, units, arrival, departure,
   nights, rate, total — with the total (Schedule 2.1). Everything else is fixed wording.
+- **Our logo on the first page** (the owner, 2026-12-01: "add our logo on top of the first page of the
+  agreement… in the word doc as well"): the We Lodge logo from the blank agreement, centred above
+  the title — on the page, in its PDF and in the Word file; on every agreement we draw up, our
+  agreements with hotels and addenda included.
 - **The blank agreement's wording (2026-12-01)** replaced the earlier text where they differ: invoices
   (not rates) quoted in the currency (4.5); amounts **inclusive of VAT** and exclusive of any increase
   (5); the cancellation fee on termination up to 90 days counts only payments the hotels **cannot
