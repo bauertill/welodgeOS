@@ -3440,6 +3440,13 @@ follow-up and the signing come next and are not built yet (§12).
   rooms in Schedule 2.1 — and are in the **contract's total** when it is signed. They are not
   room-nights: nothing is requested, blocked or sold for them. Buying the parking from the hotel
   is not yet tracked (§12).
+- **No cancellation allowed** (the owner, 2026-12-01: "on an offer, we should be able to tick a
+  box that says no cancellation allowed"): a tick box above the cancellation cut-offs. Ticked, the
+  cut-offs go; the offer reads *Cancellation: none allowed*, the client's offer page *No
+  cancellation allowed*, and the agreement's Schedule 2 *"No cancellation is permitted. All
+  payments made by the Client to We Lodge are non-refundable."* — which, by clause 8.2, takes
+  precedence over clause 8's 90-day terms. A cut-off **in words** reads as its words alone, dated
+  or not (*No cancellation allowed*, not *Other 0% until 01 Jan 2027 — …*).
 - **How long it holds**: *The offer holds until* starts **seven days from today**, in the rate
   card's currency.
 - **Its terms**: the payments due (a share on signature, or by a date) and the cancellation

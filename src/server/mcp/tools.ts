@@ -1097,6 +1097,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         extras: offer.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, from: extra.fromDate, until: extra.untilDate, rate: extra.rateCents / 100 })),
         payments: offer.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn, percent: payment.percentBasisPoints / 100 })),
         cancellations: offer.cancellations,
+        noCancellation: offer.noCancellation,
         inclusions: offer.inclusions,
         conditions: offer.conditions,
       })),
@@ -1145,6 +1146,7 @@ export function welodgeServer(person: Person, headers: Headers) {
       )
       .max(20)
       .default([]),
+    noCancellation: z.boolean().default(false).describe("No cancellation allowed at all — then give no cancellations"),
     inclusions: z.string().max(3000).default("").describe("What the rate includes, one per line"),
     conditions: z.string().max(3000).default("").describe("Special conditions, one per line"),
   };
@@ -1156,6 +1158,7 @@ export function welodgeServer(person: Person, headers: Headers) {
     validUntil: input.validUntil,
     inclusions: input.inclusions,
     conditions: input.conditions,
+    noCancellation: input.noCancellation,
     lines: input.lines.map((line) => ({ categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: cents(line.ratePerNight)! })),
     extras: input.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.from, untilDate: extra.until, rateCents: cents(extra.rate)! })),
     payments: input.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn ?? "", percentBasisPoints: bp(payment.percent)!, plusTaxes: false })),

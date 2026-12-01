@@ -2698,6 +2698,9 @@ model Offer {
   inclusions      String?
   /// Special conditions — "Breakfast at a discounted rate", one per line.
   conditions      String?
+  /// No cancellation allowed at all (the owner, 2026-12-01: "tick a box that says no cancellation
+  /// allowed") — the offer then has no cut-offs, and the agreement says so.
+  noCancellation  Boolean           @default(false)
   /// The agreement as changed for this client; empty means as the framework fills it.
   agreementText   String?
   /// The client's contract made when it was signed, or trusted (doc §4.11).

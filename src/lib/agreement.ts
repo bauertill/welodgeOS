@@ -37,6 +37,8 @@ export type AgreementData = {
   /** Charges besides the rooms — parking, a meeting room (2026-12-01). */
   extras?: { name: string; forWhat: string | null; quantity: number; per: "NIGHT" | "DAY"; fromDate: Date; untilDate: Date; rateCents: number }[];
   payments: { onSignature: boolean; dueOn: Date | null; percentBasisPoints: number }[];
+  /** No cancellation allowed at all (2026-12-01). */
+  noCancellation?: boolean;
   cancellations: { kind: string; cutoffOn: Date | null; percentBasisPoints: number | null; feeBasisPoints: number | null; rooms: number | null; roomType: string | null; remarks: string | null }[];
   inclusions: string[];
   conditions: string[];
@@ -134,6 +136,8 @@ export function roomsInWords(rooms: number, roomType: string | null) {
 function cancellationText(cut: AgreementData["cancellations"][number]) {
   // A term in words, with no date: as written (doc §4.11, 2026-11-18).
   if (!cut.cutoffOn) return cut.remarks ?? "";
+  // A term in words, dated or not, is its words (2026-12-01).
+  if (cut.kind === "OTHER" && cut.remarks?.trim() && !cut.percentBasisPoints && cut.feeBasisPoints === null && cut.rooms === null) return cut.remarks.trim().replace(/([^.])$/, "$1.");
   const by = `up to and including ${plainDate(cut.cutoffOn)}`;
   const said =
     // A number of rooms the client may cancel (2026-11-18): "Two (2) family rooms may be cancelled free of charge up to and including 1 September 2027."
@@ -163,7 +167,9 @@ function scheduleTwo(data: AgreementData) {
     ["Payment Terms:", paymentLines(data, "x").map((line) => line.replace(/^x\.\d+ /, ""))],
     [
       "Cancellation Policy:",
-      data.cancellations.length
+      data.noCancellation
+        ? ["No cancellation is permitted. All payments made by the Client to We Lodge are non-refundable."]
+        : data.cancellations.length
         ? [
             ...data.cancellations.map(cancellationText),
             // The blank agreement's closing line (2026-12-01), after the dated cut-offs.
