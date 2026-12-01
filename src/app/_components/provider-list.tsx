@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button, FormError, friendlyError, Input } from "~/app/_components/form";
-import { EmptyState, Table, Td, Th } from "~/app/_components/ui";
+import { EmptyState, ScoutingStatusBadge, Table, Td, Th } from "~/app/_components/ui";
 import { api } from "~/trpc/react";
 
 /**
@@ -103,6 +103,82 @@ export function ProviderList() {
           </tbody>
         </Table>
       )}
+    </div>
+  );
+}
+
+/**
+ * An event's providers (the owner, 2026-12-01: "add providers as a tab in the event"): each
+ * landlord, chain or group with a property on the event — those properties with their status,
+ * and its contacts — opening its page, whose back link returns here.
+ */
+export function EventProviders({ eventId }: { eventId: string }) {
+  const providers = api.provider.forEvent.useQuery({ eventId });
+  const back = `?back=${encodeURIComponent(`/events/${eventId}`)}`;
+  if (!providers.data) return <p className="text-ink-500 text-sm font-light">Loading…</p>;
+  if (providers.data.length === 0) {
+    return (
+      <EmptyState
+        title="No providers on this event yet"
+        description="A property's provider is chosen in the Provider section of its page. Every provider is under Providers in the menu."
+      />
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-ink-500 text-xs font-light">
+        {providers.data.length} {providers.data.length === 1 ? "provider" : "providers"} with properties on this event.{" "}
+        <Link href="/providers" className="text-brand-700 hover:underline">
+          Every provider →
+        </Link>
+      </p>
+      <ul className="grid gap-4 md:grid-cols-2">
+        {providers.data.map((provider) => (
+          <li key={provider.id} className="border-ink-200/60 rounded-xl border bg-white p-5">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <Link href={`/providers/${provider.id}${back}`} className="text-ink-900 hover:text-brand-700 text-[15px] font-medium">
+                {provider.name} →
+              </Link>
+              {provider._count.siteVisits > 0 && (
+                <span className="text-ink-500 text-xs font-light">
+                  {provider._count.siteVisits} site {provider._count.siteVisits === 1 ? "visit" : "visits"}
+                </span>
+              )}
+            </div>
+            <p className="text-ink-500 mb-1 text-xs">Properties on this event</p>
+            <ul className="mb-3 space-y-1">
+              {provider.properties.map((property) => (
+                <li key={property.id} className="flex items-center justify-between gap-2 text-[13px] font-light">
+                  <Link href={`/properties/${property.id}${back}`} className="hover:text-brand-700 min-w-0 truncate">
+                    {property.name}
+                    {property.city && <span className="text-ink-500"> · {property.city}</span>}
+                  </Link>
+                  {property.scoutingEntries[0] && <ScoutingStatusBadge status={property.scoutingEntries[0].status} />}
+                </li>
+              ))}
+            </ul>
+            <p className="text-ink-500 mb-1 text-xs">Contacts</p>
+            {provider.contacts.length === 0 ? (
+              <p className="text-ink-500 text-xs font-light">None recorded — add them on its page.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {provider.contacts.map((contact) => (
+                  <li key={contact.id} className="text-[13px] font-light">
+                    <span className="text-ink-900 font-medium">{contact.name}</span>
+                    {contact.role && <span className="text-ink-500"> · {contact.role}</span>}
+                    {contact.email && (
+                      <a href={`mailto:${contact.email}`} className="text-brand-700 block text-xs">
+                        {contact.email}
+                      </a>
+                    )}
+                    {contact.phone && <span className="text-ink-500 block text-xs">{contact.phone}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

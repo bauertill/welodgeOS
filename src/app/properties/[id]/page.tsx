@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { ActivityLog } from "~/app/_components/activity-log";
+import { ClientEmails } from "~/app/_components/client-emails";
 import { DeleteProperty } from "~/app/_components/delete-property";
 import { PropertyQuotations } from "~/app/_components/quotations";
 import {
@@ -111,6 +112,17 @@ export default async function PropertyPage({
           <PropertyTabs
             tabs={[
               { key: "updates", label: "Updates", content: <UpdateThread propertyId={property.id} /> },
+              // Emails with its contacts and its provider's, as on a sales request (the owner, 2026-12-01).
+              {
+                key: "emails",
+                label: "Emails",
+                content: (
+                  <ClientEmails
+                    propertyId={property.id}
+                    contacts={[...property.contacts, ...(property.provider?.contacts ?? []).map((contact) => ({ ...contact, name: `${contact.name} (${property.provider!.name})` }))]}
+                  />
+                ),
+              },
               // Reports from visits, in Alex's layout (doc §3.12, 2026-11-26).
               {
                 key: "visits",

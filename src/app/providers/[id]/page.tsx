@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
+import { ClientEmails } from "~/app/_components/client-emails";
 import { ProviderForm } from "~/app/_components/provider-form";
 import { SiteVisitList } from "~/app/_components/site-visits";
 import { Card, PageHeader } from "~/app/_components/ui";
@@ -29,7 +30,7 @@ export default async function ProviderPage({
   return (
     <>
       <PageHeader
-        back={backTo ? { href: backTo, label: "Back to the event's properties" } : { href: "/providers", label: "All providers" }}
+        back={backTo ? { href: backTo, label: "Back to the event" } : { href: "/providers", label: "All providers" }}
         title={provider.name}
         subtitle={`${provider.properties.length} ${provider.properties.length === 1 ? "property" : "properties"}`}
       />
@@ -42,6 +43,11 @@ export default async function ProviderPage({
       <Card className="mt-8">
         <h2 className="text-ink-900 mb-3 text-[15px] font-medium">Updates</h2>
         <UpdateThread providerId={provider.id} />
+      </Card>
+      {/* Every email the team has with its people and its properties', from connected Gmail (§3.9, 2026-12-01). */}
+      <Card className="mt-8">
+        <h2 className="text-ink-900 mb-3 text-[15px] font-medium">Emails</h2>
+        <ClientEmails providerId={provider.id} />
       </Card>
     </>
   );

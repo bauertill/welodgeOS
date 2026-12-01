@@ -9,7 +9,8 @@ import { gmailConfigured, syncAll, syncMailbox } from "~/server/gmail";
 /**
  * Client emails (doc §4.10): each person's Gmail connection, and the emails
  * with a client's contacts — on the client, on one contact, and on each of the
- * client's sales requests. Everyone signed in sees them, read-only (the
+ * client's sales requests — and, since 2026-12-01, with a property's or a
+ * provider's (§3.9). Everyone signed in sees them, read-only (the
  * owner, 2026-11-10). Which client an email belongs to is worked out from its
  * addresses each time, so an email shows on a client as soon as the person is
  * one of its contacts.
@@ -36,6 +37,9 @@ async function emailsWith(db: PrismaClient, addresses: string[], viewerId: strin
 
 const contactAddresses = async (db: Prisma.TransactionClient, clientId: string) =>
   [...new Set((await db.clientContact.findMany({ where: { clientId, email: { not: null } }, select: { email: true } })).map((c) => c.email!.trim().toLowerCase()))];
+
+/** Addresses as they are kept on an email: trimmed, lower-cased, once each. */
+const cleanAddresses = (addresses: (string | null | undefined)[]) => [...new Set(addresses.filter((a): a is string => Boolean(a?.trim())).map((a) => a.trim().toLowerCase()))];
 
 export const emailRouter = createTRPCRouter({
   /** My Gmail connection, on My profile. */
@@ -84,6 +88,57 @@ export const emailRouter = createTRPCRouter({
   forRequest: protectedProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
     const request = await ctx.db.salesRequest.findUniqueOrThrow({ where: { id: input.id }, select: { clientId: true } });
     return emailsWith(ctx.db, await contactAddresses(ctx.db, request.clientId), ctx.session.user.id);
+  }),
+
+  /**
+   * A property's emails (the owner, 2026-12-01: "emails shared with properties and providers like
+   * on the sales side"): with its contacts, its general and contracts email, and its provider's
+   * contacts — or one contact's.
+   */
+  forProperty: protectedProcedure.input(z.object({ propertyId: z.string(), contactId: z.string().optional() })).query(async ({ ctx, input }) => {
+    const property = await ctx.db.property.findUnique({
+      where: { id: input.propertyId },
+      select: {
+        generalEmail: true,
+        contractEmail: true,
+        contacts: { select: { id: true, email: true } },
+        provider: { select: { contractEmail: true, contacts: { select: { id: true, email: true } } } },
+      },
+    });
+    if (!property) throw new TRPCError({ code: "NOT_FOUND", message: "This property no longer exists." });
+    const contacts = [...property.contacts, ...(property.provider?.contacts ?? [])];
+    if (input.contactId) {
+      const contact = contacts.find((one) => one.id === input.contactId);
+      if (!contact) throw new TRPCError({ code: "NOT_FOUND", message: "That contact is not this property's or its provider's." });
+      return emailsWith(ctx.db, cleanAddresses([contact.email]), ctx.session.user.id);
+    }
+    return emailsWith(
+      ctx.db,
+      cleanAddresses([...contacts.map((one) => one.email), property.generalEmail, property.contractEmail, property.provider?.contractEmail]),
+      ctx.session.user.id,
+    );
+  }),
+
+  /** A provider's emails: with its contacts and contracts email, and with its properties'. */
+  forProvider: protectedProcedure.input(z.object({ providerId: z.string() })).query(async ({ ctx, input }) => {
+    const provider = await ctx.db.provider.findUnique({
+      where: { id: input.providerId },
+      select: {
+        contractEmail: true,
+        contacts: { select: { email: true } },
+        properties: { select: { generalEmail: true, contractEmail: true, contacts: { select: { email: true } } } },
+      },
+    });
+    if (!provider) throw new TRPCError({ code: "NOT_FOUND", message: "This provider no longer exists." });
+    return emailsWith(
+      ctx.db,
+      cleanAddresses([
+        provider.contractEmail,
+        ...provider.contacts.map((one) => one.email),
+        ...provider.properties.flatMap((property) => [property.generalEmail, property.contractEmail, ...property.contacts.map((one) => one.email)]),
+      ]),
+      ctx.session.user.id,
+    );
   }),
 
   /** How many people have Gmail connected — said beside the emails, so an empty list is understood. */

@@ -6,7 +6,8 @@ import { env } from "~/env";
 /**
  * Client emails from Gmail (doc §4.10). Each colleague connects their own
  * mailbox, read-only; the system asks Gmail only for messages to, from or
- * copying one of our clients' contacts — nothing else in a mailbox is read —
+ * copying one of our contacts — a client's, a property's or a provider's
+ * (2026-12-01) — nothing else in a mailbox is read —
  * and keeps each such email once, as plain text, however many mailboxes it
  * is in. Google's refresh key is kept encrypted.
  */
@@ -146,6 +147,37 @@ export const searchFor = (addresses: string[], since: { afterSeconds?: number; n
   }`;
 
 /**
+ * The addresses whose emails are brought in: our clients' contacts, and — since 2026-12-01 (the
+ * owner: "we want to see emails shared with properties and providers like on the sales side") —
+ * the contacts of properties and providers, a property's general and contracts email and a
+ * provider's. Never a colleague's own address: that would bring in their whole mailbox.
+ */
+export async function knownAddresses(db: PrismaClient) {
+  const [clients, properties, providers, ownAddresses, team] = await Promise.all([
+    db.clientContact.findMany({ where: { email: { not: null } }, select: { email: true } }),
+    db.propertyContact.findMany({ where: { email: { not: null } }, select: { email: true } }),
+    db.providerContact.findMany({ where: { email: { not: null } }, select: { email: true } }),
+    db.property.findMany({ where: { OR: [{ generalEmail: { not: null } }, { contractEmail: { not: null } }] }, select: { generalEmail: true, contractEmail: true } }),
+    db.user.findMany({ where: { email: { not: null } }, select: { email: true } }),
+  ]);
+  const providerEmails = await db.provider.findMany({ where: { contractEmail: { not: null } }, select: { contractEmail: true } });
+  const ours = new Set(team.map((user) => user.email!.trim().toLowerCase()));
+  return [
+    ...new Set(
+      [
+        ...clients.map((c) => c.email),
+        ...properties.map((c) => c.email),
+        ...providers.map((c) => c.email),
+        ...ownAddresses.flatMap((p) => [p.generalEmail, p.contractEmail]),
+        ...providerEmails.map((p) => p.contractEmail),
+      ]
+        .filter((a): a is string => Boolean(a))
+        .map((a) => a.trim().toLowerCase()),
+    ),
+  ].filter((a) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a) && !ours.has(a));
+}
+
+/**
  * Bring one mailbox's emails with our contacts up to date: the addresses it
  * already covered since its last sync (a day's overlap, for safety), and any
  * contact added since then over the last month. Stops at the deadline and
@@ -156,9 +188,7 @@ export async function syncMailbox(db: PrismaClient, connectionId: string, deadli
   const started = new Date();
   try {
     const accessToken = await accessTokenFor(connection.refreshTokenEnc);
-    const known = [...new Set((await db.clientContact.findMany({ where: { email: { not: null } }, select: { email: true } })).map((c) => c.email!.trim().toLowerCase()))].filter(
-      (a) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a),
-    );
+    const known = await knownAddresses(db);
     const covered = new Set(connection.coveredAddresses);
     const old = connection.lastSyncedAt ? known.filter((a) => covered.has(a)) : [];
     const fresh = known.filter((a) => !old.includes(a));

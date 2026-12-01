@@ -155,12 +155,18 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "list_emails",
-    "The emails the team has with a client's contacts, from their connected Gmail — for a sales request or a client (one of the two), newest first, with the text. Read-only.",
-    { salesRequestId: z.string().optional(), clientId: z.string().optional(), limit: z.number().int().min(1).max(50).default(15) },
+    "The emails the team has with a client's, a property's or a provider's contacts, from their connected Gmail — for a sales request, a client, a property or a provider (one of them), newest first, with the text. Read-only.",
+    { salesRequestId: z.string().optional(), clientId: z.string().optional(), propertyId: z.string().optional(), providerId: z.string().optional(), limit: z.number().int().min(1).max(50).default(15) },
     read,
-    async ({ salesRequestId, clientId, limit }) => {
-      if (!salesRequestId === !clientId) throw new Error("Give a sales request or a client.");
-      const emails = salesRequestId ? await caller.email.forRequest({ id: salesRequestId }) : await caller.email.forClient({ clientId: clientId! });
+    async ({ salesRequestId, clientId, propertyId, providerId, limit }) => {
+      if ([salesRequestId, clientId, propertyId, providerId].filter(Boolean).length !== 1) throw new Error("Give one of: a sales request, a client, a property or a provider.");
+      const emails = salesRequestId
+        ? await caller.email.forRequest({ id: salesRequestId })
+        : propertyId
+          ? await caller.email.forProperty({ propertyId })
+          : providerId
+            ? await caller.email.forProvider({ providerId })
+            : await caller.email.forClient({ clientId: clientId! });
       return emails.slice(0, limit).map((e) => ({
         sentAt: e.sentAt,
         from: e.fromName ? `${e.fromName} <${e.fromEmail}>` : e.fromEmail,

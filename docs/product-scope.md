@@ -1610,7 +1610,10 @@ to Providers. On a property's page, **Provider** is the first section of the Det
 the notes, always open: the provider's name (to its page), website, notes, contacts and its
 other properties — or *None yet*; **Edit** there chooses the provider or adds a new one. On the
 Properties tab, **Every provider** filters an event's list down to one chain's hotels, and a
-provider is still opened from its name on a property's row or in the side panel.
+provider is still opened from its name on a property's row or in the side panel. Each event has a **Providers** tab too (the owner, 2026-12-01: "add providers as a tab in
+the event. It's related to an event"), between Position and Contractors: each provider with a
+property on the event, those properties with their status, and its contacts; its page's back
+link returns to the event.
 
 **2. Agreed for this event — per event, never overwriting another event's.** These live
 on the property's entry in the event's list (§3.5), beside its status:
@@ -2670,7 +2673,16 @@ first; everyone sees them):
   run catches up all of them. My profile shows when a mailbox was last synced, how many of its
   emails are in, and why the last sync failed, if it did. **Disconnecting** stops a mailbox being
   read; the emails already brought in stay, as the team's record.
-- **Claude** (§2.10) can read a request's or a client's emails too.
+- **Properties and providers too** (the owner, 2026-12-01: "we want to see emails shared with
+  properties and providers like on the sales side"). The contacts of properties and providers,
+  a property's general and contracts email and a provider's contracts email are brought in the
+  same way — a colleague's own address never, as that would be their whole mailbox. A property's
+  page has an **Emails** tab, second after Updates: every email with its contacts, its general
+  and contracts email and its provider's contacts, with a choice of one contact (the provider's
+  marked with its name). A provider's page has **Emails** under its updates: every email with
+  its contacts and its properties'. A contact added later has their last month brought in at
+  the next sync, as for a client.
+- **Claude** (§2.10) can read a request's, a client's, a property's or a provider's emails too.
 - **Writing emails from the system** (monday's *New email*) is not part of this. Replies are
   written in Gmail as today, and appear here once sent.
 
@@ -5332,6 +5344,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Hotels' terms on the rate card | **Built** (2026-11-27) | See the hotels' terms — a read-only popup over the rate card with each property's supplier contract and quotation payment and cancellation terms |
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |
+| §3.9 / §4.10 Property and provider emails, event Providers tab | **Built** (2026-12-01) | Emails with property and provider contacts brought in from connected Gmail; an *Emails* tab on each property (one contact to choose) and *Emails* on each provider's page; Claude reads them; a *Providers* tab on each event |
 | §3.9 Property and provider pages, 2026-12-01 | **Built** | *Providers* in the menu with *+ Add provider*; a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |

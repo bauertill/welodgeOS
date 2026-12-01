@@ -9,19 +9,38 @@ import { api, type RouterOutputs } from "~/trpc/react";
 
 /**
  * Emails with a client (doc §4.10), read-only, newest first — on a sales
- * request, and on the client's page with a choice of one contact. Opening it
+ * request, and on the client's page with a choice of one contact; and with a
+ * property's or a provider's contacts on their pages (§3.9, 2026-12-01). Opening it
  * brings the team's connected mailboxes up to date (each at most every ten
  * minutes); *Sync now* does it at once.
  */
 
 type Email = RouterOutputs["email"]["forClient"][number];
 
-export function ClientEmails({ salesRequestId, clientId, contacts }: { salesRequestId?: string; clientId?: string; contacts?: { id: string; name: string; email: string | null }[] }) {
+export function ClientEmails({
+  salesRequestId,
+  clientId,
+  propertyId,
+  providerId,
+  contacts,
+}: {
+  salesRequestId?: string;
+  clientId?: string;
+  /** A property's emails — its contacts' and its provider's (§3.9, 2026-12-01). */
+  propertyId?: string;
+  /** A provider's emails — its contacts' and its properties'. */
+  providerId?: string;
+  contacts?: { id: string; name: string; email: string | null }[];
+}) {
   const utils = api.useUtils();
   const [contactId, setContactId] = useState("");
   const byRequest = api.email.forRequest.useQuery({ id: salesRequestId ?? "" }, { enabled: Boolean(salesRequestId) });
   const byClient = api.email.forClient.useQuery({ clientId: clientId ?? "", contactId: contactId || undefined }, { enabled: Boolean(clientId) });
-  const emails = salesRequestId ? byRequest : byClient;
+  const byProperty = api.email.forProperty.useQuery({ propertyId: propertyId ?? "", contactId: contactId || undefined }, { enabled: Boolean(propertyId) });
+  const byProvider = api.email.forProvider.useQuery({ providerId: providerId ?? "" }, { enabled: Boolean(providerId) });
+  const emails = salesRequestId ? byRequest : propertyId ? byProperty : providerId ? byProvider : byClient;
+  const whose = propertyId ? "the property's contacts" : providerId ? "the provider's and its properties' contacts" : "the client's contacts";
+  const choosing = Boolean(clientId ?? propertyId);
   const connected = api.email.connectedCount.useQuery();
   const refresh = api.email.refresh.useMutation({ onSettled: () => void utils.email.invalidate() });
   // Once per opening: fetch what is new since the last sync.
@@ -37,12 +56,12 @@ export function ClientEmails({ salesRequestId, clientId, contacts }: { salesRequ
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-ink-500 text-xs font-light">
-          {rows.length} {rows.length === 1 ? "email" : "emails"} with {clientId && contactId ? "this contact" : "the client's contacts"}, from{" "}
+          {rows.length} {rows.length === 1 ? "email" : "emails"} with {choosing && contactId ? "this contact" : whose}, from{" "}
           {connected.data ?? "…"} connected {connected.data === 1 ? "mailbox" : "mailboxes"} · read-only
           {refresh.isPending && " · checking for new ones…"}
         </p>
         <div className="flex items-center gap-3">
-          {clientId && contacts && contacts.length > 1 && (
+          {choosing && contacts && contacts.filter((contact) => contact.email).length > 1 && (
             <div className="w-56">
               <Select value={contactId} onChange={(e) => setContactId(e.target.value)} aria-label="Whose emails" className="py-1 text-xs">
                 <option value="">Every contact</option>
@@ -67,7 +86,7 @@ export function ClientEmails({ salesRequestId, clientId, contacts }: { salesRequ
             ? "…"
             : connected.data === 0
               ? "No emails yet — nobody has connected their Gmail. Connect yours on My profile → Gmail."
-              : "No emails with the client's contacts in the connected mailboxes yet. An email shows here once its sender or a recipient is one of the client's contacts."}{" "}
+              : `No emails with ${whose} in the connected mailboxes yet. An email shows here once its sender or a recipient is one of them, with their email address recorded.`}{" "}
           {connected.data === 0 && (
             <Link href="/team/profile#gmail" className="text-brand-700 hover:underline">
               My profile →
@@ -138,7 +157,7 @@ export function GmailCard({ outcome }: { outcome?: string }) {
   const sync = api.email.syncMine.useMutation({ onSettled: () => void utils.email.invalidate() });
   const connection = mine.data?.connection;
   const said: Record<string, string> = {
-    connected: "✓ Gmail connected — your last month of emails with clients is coming in.",
+    connected: "✓ Gmail connected — your last month of emails with clients, properties and providers is coming in.",
     cancelled: "Connecting was cancelled at Google.",
     expired: "That took too long — try Connect Gmail again.",
     "no-key": "Google did not give a key to keep — try again; if it repeats, disconnect WeLodge OS in your Google account and connect again.",
@@ -149,8 +168,9 @@ export function GmailCard({ outcome }: { outcome?: string }) {
     <div id="gmail" className="border-ink-200/60 mb-8 rounded-xl border bg-white p-5">
       <h2 className="text-ink-900 text-[15px] font-medium">Gmail</h2>
       <p className="text-ink-500 mt-1 mb-3 text-sm font-light">
-        Connect your Gmail and your emails with clients show on their sales requests and pages, for the whole team — read-only, like monday&rsquo;s emails.
-        Only emails to or from a client&rsquo;s contacts are brought in; nothing else in your mailbox is read, and nothing is ever sent, changed or deleted.
+        Connect your Gmail and your emails with clients, properties and providers show on their sales requests and pages, for the whole team — read-only, like
+        monday&rsquo;s emails. Only emails to or from one of their contacts are brought in; nothing else in your mailbox is read, and nothing is ever sent, changed or
+        deleted.
       </p>
       {outcome && said[outcome] && <p className="mb-3 text-[13px] text-[#0a7a47]">{said[outcome]}</p>}
       {mine.data && !mine.data.configured ? (
