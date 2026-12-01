@@ -23,6 +23,13 @@ const guides = [
     size: `${guideSections.length} sections`,
   },
   {
+    href: "/guide/accommodation",
+    title: "Accommodation team guide",
+    team: "Scouting, visits and negotiating",
+    text: "The properties board, scouting a property, site visit reports, photos, updates, quotations, Claude, and handing over to the back office.",
+    size: "A ten-minute read",
+  },
+  {
     href: "/guide/site-visits",
     title: "Site visit reports with Claude",
     team: "Anyone who visits properties",

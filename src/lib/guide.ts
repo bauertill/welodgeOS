@@ -305,9 +305,11 @@ export const guideSections: GuideSection[] = [
       head: ["Claude can", "Claude cannot"],
       rows: [
         ["Find clients, requests, properties, tasks and emails", "Delete anything"],
-        ["Register a sales request", "Block, sell or buy rooms"],
-        ["Change a request's details, follow-up, stage or manager", "Make offers or contracts"],
+        ["Register a sales request", "Sell or buy rooms"],
+        ["Change a request's details, follow-up, stage or manager", "Mark an agreement sent or signed"],
         ["Post an Update, add a contact, create or move a task", "—"],
+        ["Write a site visit report, add a property or a hotel's quotation from a PDF", "—"],
+        ["Request or block rooms, and make or change an offer — after your yes", "—"],
       ],
     },
     tips: [
