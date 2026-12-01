@@ -20,6 +20,8 @@ export type CutTerm = {
 export function cutSummary(cut: CutTerm) {
   const words = cut.remarks?.trim() ? ` — ${cut.remarks.trim()}` : "";
   if (!cut.cutoffOn) return cut.remarks?.trim() ?? "";
+  // A term in words says its words — "No cancellation allowed", not "Other 0% until …" (the owner, 2026-12-01).
+  if (cut.kind === "OTHER" && cut.remarks?.trim() && !cut.percentBasisPoints && cut.feeBasisPoints === null && cut.rooms === null) return cut.remarks.trim();
   if (cut.rooms !== null) {
     const what = `${cut.rooms} ${cut.roomType?.trim() || (cut.rooms === 1 ? "room" : "rooms")}`;
     return `${what} may be cancelled ${cut.feeBasisPoints ? `for ${percent(cut.feeBasisPoints)}` : "free"} until ${formatDate(cut.cutoffOn)}${words}`;

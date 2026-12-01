@@ -64,6 +64,8 @@ const offerInput = z.object({
   extras: z.array(extraInput).max(50).default([]),
   payments: z.array(paymentInput).max(20),
   cancellations: z.array(cancellationInput).max(20),
+  /** No cancellation allowed at all — then no cut-offs (2026-12-01). */
+  noCancellation: z.boolean().default(false),
 });
 
 const include = {
@@ -164,6 +166,7 @@ async function filledAgreement(db: PrismaClient, offerId: string) {
     extras: offer.extras,
     payments: offer.payments,
     cancellations: offer.cancellations,
+    noCancellation: offer.noCancellation,
     inclusions: lines(offer.inclusions),
     conditions: lines(offer.conditions),
     validUntil: offer.validUntil,
@@ -478,6 +481,7 @@ export const offerRouter = createTRPCRouter({
             validUntil,
             inclusions: blank(input.inclusions),
             conditions: blank(input.conditions),
+            noCancellation: input.noCancellation,
             createdById: actorId,
             lines: {
               create: input.lines.map((line, position) => ({
@@ -499,7 +503,7 @@ export const offerRouter = createTRPCRouter({
               })),
             },
             cancellations: {
-              create: input.cancellations.map((cut, position) => ({
+              create: (input.noCancellation ? [] : input.cancellations).map((cut, position) => ({
                 kind: cut.kind,
                 cutoffOn: cut.cutoffOn ? parseDay(cut.cutoffOn) : null,
                 percentBasisPoints: cut.percentBasisPoints,
@@ -583,6 +587,7 @@ export const offerRouter = createTRPCRouter({
             validUntil,
             inclusions: blank(input.inclusions),
             conditions: blank(input.conditions),
+            noCancellation: input.noCancellation,
             lines: {
               create: input.lines.map((line, position) => ({
                 categoryId: line.categoryId,
@@ -603,7 +608,7 @@ export const offerRouter = createTRPCRouter({
               })),
             },
             cancellations: {
-              create: input.cancellations.map((cut, position) => ({
+              create: (input.noCancellation ? [] : input.cancellations).map((cut, position) => ({
                 kind: cut.kind,
                 cutoffOn: cut.cutoffOn ? parseDay(cut.cutoffOn) : null,
                 percentBasisPoints: cut.percentBasisPoints,
@@ -728,7 +733,7 @@ export const offerRouter = createTRPCRouter({
         percentBasisPoints: payment.percentBasisPoints,
         amountCents: Math.round((totalCents * payment.percentBasisPoints) / 10_000),
       })),
-      cancellations: offer.cancellations.map(cutSummary).filter(Boolean),
+      cancellations: offer.noCancellation ? ["No cancellation allowed"] : offer.cancellations.map(cutSummary).filter(Boolean),
       inclusions: list(offer.inclusions),
       conditions: list(offer.conditions),
     };

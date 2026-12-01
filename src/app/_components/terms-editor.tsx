@@ -96,6 +96,7 @@ export function TermsEditor({
   setCancellations,
   taxes = false,
   roomTypes = [],
+  noCancellation,
 }: {
   payments: PaymentDraft[];
   setPayments: React.Dispatch<React.SetStateAction<PaymentDraft[]>>;
@@ -105,6 +106,8 @@ export function TermsEditor({
   taxes?: boolean;
   /** The room types on offer, suggested for a "Rooms may be cancelled" line. */
   roomTypes?: string[];
+  /** An offer's "No cancellation allowed" tick box (the owner, 2026-12-01): ticked, there are no cut-offs. */
+  noCancellation?: { value: boolean; set: (value: boolean) => void };
 }) {
   const listId = useId();
   const setCut = (index: number, patch: Partial<CancellationDraft>) =>
@@ -174,6 +177,16 @@ export function TermsEditor({
     </div>
     <div>
       <span className="text-ink-700 mb-1.5 block text-[13px] font-medium">Cancellation cut-offs</span>
+      {noCancellation && (
+        <label className="text-ink-900 mb-2 flex items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={noCancellation.value} onChange={(e) => noCancellation.set(e.target.checked)} className="accent-brand-500 h-4 w-4" />
+          No cancellation allowed
+        </label>
+      )}
+      {noCancellation?.value ? (
+        <p className="text-ink-500 text-xs font-light">The client cannot cancel. The offer and the agreement say so, with no cut-offs.</p>
+      ) : (
+      <>
       <div className="space-y-2">
         {cancellations.map((cut, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2">
@@ -249,6 +262,8 @@ export function TermsEditor({
       <button type="button" onClick={() => setCancellations((current) => [...current, { kind: current.at(-1)?.kind ?? "FEE", cutoffOn: "", percent: "", remarks: "", rooms: "", roomType: current.at(-1)?.roomType ?? "" }])} className="text-brand-700 mt-1.5 text-xs font-medium hover:underline">
         + Add a cut-off
       </button>
+      </>
+      )}
     </div>
     </>
   );

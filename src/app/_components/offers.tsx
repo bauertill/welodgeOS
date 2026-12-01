@@ -109,6 +109,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       ? terms.cancellations.map((cut) => toCancellationDraft(cut, dayKey))
       : [{ kind: "FEE", cutoffOn: "", percent: "", remarks: "" }],
   );
+  const [noCancellation, setNoCancellation] = useState(offer?.noCancellation ?? false);
   const [problem, setProblem] = useState<string | null>(null);
   const saved = () => {
     void utils.offer.invalidate();
@@ -170,9 +171,9 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       if (!terms || extraUnits(terms) < 1) return setProblem(`${label}: ${extra.per === "NIGHT" ? "the last day must be after the first night" : "the last day cannot be before the first"}.`);
       extrasOut.push({ name: extra.name.trim(), forWhat: extra.forWhat, quantity, per: extra.per, fromDate: extra.fromDate, untilDate: extra.untilDate, rateCents: terms.rateCents });
     }
-    const checked = checkTerms(payments, cancellations, "CLIENT_CANCELLATION");
+    const checked = checkTerms(payments, noCancellation ? [] : cancellations, "CLIENT_CANCELLATION");
     if (typeof checked === "string") return setProblem(checked);
-    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, extras: extrasOut, ...checked };
+    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, extras: extrasOut, ...checked, noCancellation };
     if (offer) update.mutate({ ...values, id: offer.id });
     else create.mutate(values);
   };
@@ -419,6 +420,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
           cancellations={cancellations}
           setCancellations={setCancellations}
           roomTypes={lines.map((line) => context.categories.find((category) => category.id === line.categoryId)?.name ?? "").filter(Boolean)}
+          noCancellation={{ value: noCancellation, set: setNoCancellation }}
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="The rate includes — one per line">
@@ -593,10 +595,16 @@ function OfferItem({ offer }: { offer: Offer }) {
           </li>
         ))}
       </ul>
-      {(offer.payments.length > 0 || offer.cancellations.length > 0) && (
+      {(offer.payments.length > 0 || offer.cancellations.length > 0 || offer.noCancellation) && (
         <p className="text-ink-500 mt-2 text-xs font-light">
           {offer.payments.map((payment) => `${percent(payment.percentBasisPoints)} ${payment.onSignature ? "on signature" : `by ${formatDate(payment.dueOn!)}`}`).join(" · ")}
-          {offer.cancellations.length > 0 && (
+          {offer.noCancellation && (
+            <>
+              {offer.payments.length > 0 && <br />}
+              Cancellation: none allowed
+            </>
+          )}
+          {!offer.noCancellation && offer.cancellations.length > 0 && (
             <>
               {offer.payments.length > 0 && <br />}
               Cancellation:{" "}
