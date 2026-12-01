@@ -98,7 +98,7 @@ async function filledAgreement(db: PrismaClient, offerId: string) {
           signatory2Name: true,
           signatory2Designation: true,
           client: { select: { name: true } },
-          event: { select: { name: true, startDate: true, endDate: true, country: true } },
+          event: { select: { name: true, startDate: true, endDate: true, country: true, city: true, placesOfInterest: { where: { category: "VENUE" }, orderBy: { name: "asc" }, select: { name: true } } } },
           amendsContract: { select: { name: true } },
         },
       },
@@ -117,7 +117,7 @@ async function filledAgreement(db: PrismaClient, offerId: string) {
       ],
     },
     currency: offer.currency,
-    event: request.event,
+    event: { ...request.event, venues: request.event.placesOfInterest.map((place) => place.name) },
     lines: offer.lines.map((line) => ({
       property: line.category.property.name,
       propertyAddress: line.category.property.address ?? line.category.property.city,

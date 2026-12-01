@@ -30,7 +30,8 @@ export const inUnitedStates = (country: string | null) => /^(us|usa|u\.s\.a?\.?|
 export type AgreementData = {
   client: { name: string | null; address: string | null; signatories: { name: string; designation: string | null }[] };
   currency: string;
-  event: { name: string; startDate: Date; endDate: Date; country: string | null };
+  /** The event's city and its venues (places of interest marked Venue, on the event's map). */
+  event: { name: string; startDate: Date; endDate: Date; country: string | null; city?: string | null; venues?: string[] };
   lines: { property: string; propertyAddress: string | null; room: string; rooms: number; checkIn: Date; checkOut: Date; rateCents: number }[];
   payments: { onSignature: boolean; dueOn: Date | null; percentBasisPoints: number }[];
   cancellations: { kind: string; cutoffOn: Date | null; percentBasisPoints: number | null; feeBasisPoints: number | null; rooms: number | null; roomType: string | null; remarks: string | null }[];
@@ -81,6 +82,34 @@ const ordinal = (day: number) => `${day}${day % 10 === 1 && day !== 11 ? "st" : 
 /** "the 15th of June 2027" — the agreement's way with dates. */
 export const longDate = (date: Date) => `the ${ordinal(date.getUTCDate())} of ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 /** "21 October 2026". */
+const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** "Thursday, the 24th of June 2027" — Schedule 1's way. */
+const dayAndDate = (date: Date) => `${weekdays[date.getUTCDay()]}, ${longDate(date)}`;
+
+/**
+ * Schedule 1, as the blank agreement of 2026-12-01 puts it: "The (title) in (city), (year) currently
+ * scheduled to take place from (day), the (date) of (month) (year) until …". A city written as "Many"
+ * or "Various" gives the country instead; the year is left out when the name already has it.
+ */
+function eventDates(event: AgreementData["event"]) {
+  const city = event.city?.trim() && !/^(many|various|multiple|several|tbc|tbd|n\/?a)$/i.test(event.city.trim()) ? event.city.trim() : null;
+  const place = [city, event.country?.trim()].filter(Boolean).join(", ");
+  const year = String(event.startDate.getUTCFullYear());
+  const name = /^the\s/i.test(event.name) ? event.name : `The ${event.name}`;
+  return `${name}${place ? ` in ${place}` : ""}${event.name.includes(year) ? "" : `, ${year}`}, currently scheduled to take place from ${dayAndDate(event.startDate)} until ${dayAndDate(event.endDate)}.`;
+}
+
+/** What a substitute is measured from (clauses 10.4 and 17.1): the event's venues, from its map. */
+function eventVenue(event: AgreementData["event"]) {
+  const venues = (event.venues ?? []).map((one) => one.trim()).filter(Boolean);
+  if (!venues.length) return missing("the event's venue — mark it as a Venue on the event's map");
+  if (venues.length === 1) return `the Event venue, ${venues[0]}`;
+  return `the Event venues, ${venues.slice(0, -1).join(", ")} and ${venues.at(-1)}`;
+}
+
+/** A signatory written as "n/a", "none" or "-" in the contracting details is nobody. */
+const isSomebody = (name: string) => Boolean(name.trim()) && !/^(n\/?a|none|nil|-+|–|tbc|tbd)$/i.test(name.trim());
+
 export const plainDate = (date: Date) => `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 
 /** The payment schedule, numbered under the clause it sits in. */
@@ -125,7 +154,18 @@ function scheduleTwo(data: AgreementData) {
     ["Arrival Date and Departure Date: See Schedule 2.1 attached hereto; and", []],
     [`Rate Per Room Per Night: See Schedule 2.1 attached hereto${data.inclusions.length ? ", which includes the following:" : "."}`, data.inclusions],
     ["Payment Terms:", paymentLines(data, "x").map((line) => line.replace(/^x\.\d+ /, ""))],
-    ["Cancellation Policy:", data.cancellations.length ? data.cancellations.map(cancellationText) : ["As set out in clause 8 of this Agreement."]],
+    [
+      "Cancellation Policy:",
+      data.cancellations.length
+        ? [
+            ...data.cancellations.map(cancellationText),
+            // The blank agreement's closing line (2026-12-01), after the dated cut-offs.
+            ...(data.cancellations.some((cut) => cut.cutoffOn)
+              ? ["After this date, no cancellation is permitted, but in case the Client wants to cancel rooms and We Lodge is able to resell the rooms at the same rates as contemplated in this agreement a handling fee of 15% applies."]
+              : []),
+          ]
+        : ["As set out in clause 8 of this Agreement."],
+    ],
     ...(data.conditions.length ? ([["Special Conditions:", data.conditions]] as [string, string[]][]) : []),
     ["Validity of this offer:", [`This offer is valid until ${plainDate(data.validUntil)}. The rooms are held for the Client until then.`]],
   ];
@@ -146,7 +186,7 @@ function scheduleTwoOne(data: AgreementData) {
 }
 
 function represented(data: AgreementData) {
-  const people = data.client.signatories.filter((person) => person.name.trim());
+  const people = data.client.signatories.filter((person) => isSomebody(person.name));
   if (!people.length) return `herein represented by ${missing("who signs for the client — their contracting details")}, duly authorised thereto by the Client.`;
   const named = people.map((person) => (person.designation ? `${person.name}, ${person.designation}` : person.name));
   return `herein represented by ${named.join(", and ")}, ${people.length > 1 ? "both " : ""}being duly authorised thereto by the Client.`;
@@ -154,7 +194,7 @@ function represented(data: AgreementData) {
 
 function signatures(data: AgreementData) {
   const client = data.client.name ?? missing("the client's company name");
-  const people = data.client.signatories.filter((person) => person.name.trim());
+  const people = data.client.signatories.filter((person) => isSomebody(person.name));
   if (!people.length) return [`@sign For and on behalf of ${client} by ${missing("the signatory")} | duly authorised hereto.`];
   return people.map((person) => `@sign For and on behalf of ${client} by ${person.name} | ${person.designation ? `${person.designation}, ` : ""}duly authorised hereto.`);
 }
@@ -176,7 +216,8 @@ export function fillAgreement(template: string, data: AgreementData) {
     "{{client.represented}}": represented(data),
     "{{currency}}": data.currency,
     "{{currency.definition}}": currencies[data.currency] ?? missing(`what ${data.currency} is`),
-    "{{event.dates}}": `${data.event.name}, currently scheduled to take place from ${longDate(data.event.startDate)} until ${longDate(data.event.endDate)}.`,
+    "{{event.dates}}": eventDates(data.event),
+    "{{event.venue}}": eventVenue(data.event),
   };
   return template
     .split("\n")

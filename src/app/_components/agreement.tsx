@@ -665,7 +665,8 @@ const clientFields: [string, string][] = [
   ["{{currency.definition}}", "What that currency is, for the definitions"],
   ["{{bank}}", "The account to pay into, for the offer's currency"],
   ["{{payments:4.2}}", "The payment schedule, numbered under 4.2"],
-  ["{{event.dates}}", "The event and its dates"],
+  ["{{event.dates}}", "Schedule 1: the event, where, and its dates, day by name"],
+  ["{{event.venue}}", "The event's venues, from its map — what a substitute hotel is measured from (10.4, 17.1)"],
   ["{{schedule2}}", "The cost analysis: the hotels, inclusions, payment terms, cancellation, conditions, validity"],
   ["{{schedule2.1}}", "The table of rooms, dates and rates"],
 ];
