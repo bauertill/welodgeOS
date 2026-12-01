@@ -57,6 +57,26 @@ export const providerRouter = createTRPCRouter({
     }),
   ),
 
+  /** An event's providers (the owner, 2026-12-01: "add providers as a tab in the event"): those with a property on it, with those properties and its contacts. */
+  forEvent: protectedProcedure.input(z.object({ eventId: z.string() })).query(({ ctx, input }) =>
+    ctx.db.provider.findMany({
+      where: { properties: { some: { scoutingEntries: { some: { eventId: input.eventId } } } } },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        website: true,
+        contacts: { orderBy: { name: "asc" }, select: { id: true, name: true, role: true, email: true, phone: true } },
+        _count: { select: { siteVisits: true } },
+        properties: {
+          where: { scoutingEntries: { some: { eventId: input.eventId } } },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, city: true, scoutingEntries: { where: { eventId: input.eventId }, select: { status: true } } },
+        },
+      },
+    }),
+  ),
+
   byId: protectedProcedure.input(z.object({ id: z.string() })).query(({ ctx, input }) =>
     ctx.db.provider.findUnique({
       where: { id: input.id },
