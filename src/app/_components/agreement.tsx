@@ -73,10 +73,13 @@ export function AgreementDocument({ text }: { text: string }) {
 function drawBlock(block: AgreementBlock, index: number, wide: boolean) {
         switch (block.kind) {
           case "title":
+            // Our logo above the title, on the first page (the owner, 2026-12-01).
             return (
-              <h1 key={index} className="mb-6 text-center text-2xl font-semibold tracking-wide">
-                {block.text}
-              </h1>
+              <div key={index}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/agreement-logo.png" alt="We Lodge" width={193} height={48} className="mx-auto mb-8 block h-12 w-auto" />
+                <h1 className="mb-6 text-center text-2xl font-semibold tracking-wide">{block.text}</h1>
+              </div>
             );
           case "clause":
             return (
