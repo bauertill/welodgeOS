@@ -448,6 +448,35 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
 }
 
 /**
+ * Block the offer's rooms now (the owner, 2026-12-01: "a button somewhere that allows us to block it at
+ * the offer level if we like"): its requested rooms become a block for the client until the offer
+ * holds — otherwise that happens when the agreement is marked sent.
+ */
+function BlockNow({ offer, onDone }: { offer: Offer; onDone: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const block = api.offer.blockNow.useMutation({ onSuccess: () => (setAsking(false), onDone()) });
+  if (!offer.roomsRequested) return null;
+  if (!asking)
+    return (
+      <button type="button" onClick={() => setAsking(true)} className="text-brand-700 font-medium hover:underline" title="Hold the rooms for this client now, before the agreement is sent">
+        Block the rooms now
+      </button>
+    );
+  return (
+    <span className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-[#f3eefc] px-3 py-2">
+      <span className="text-ink-900">Block this offer&rsquo;s rooms for the client until {formatDate(offer.validUntil)}? Nobody else can be offered them.</span>
+      <Button type="button" onClick={() => block.mutate({ id: offer.id })} disabled={block.isPending}>
+        {block.isPending ? "Blocking…" : "Block them"}
+      </Button>
+      <button type="button" onClick={() => setAsking(false)} className="text-ink-500 hover:underline">
+        Cancel
+      </button>
+      {block.error && <FormError message={friendlyError(block.error)} />}
+    </span>
+  );
+}
+
+/**
  * The offer's link for the client (doc §4.11, 2026-11-27): copy it into an
  * email, open it to save it as a PDF, or switch it off.
  */
@@ -670,6 +699,7 @@ function OfferItem({ offer }: { offer: Offer }) {
               <button type="button" onClick={() => setExtending(dayKey(offer.validUntil))} className="text-brand-700 font-medium hover:underline">
                 Extend the hold
               </button>
+              <BlockNow offer={offer} onDone={done} />
               <button type="button" onClick={() => setWithdrawing(true)} className="text-[#c03654] hover:underline">
                 Withdraw
               </button>
@@ -705,6 +735,7 @@ function OfferItem({ offer }: { offer: Offer }) {
               <button type="button" onClick={() => setExtending(dayKey(offer.validUntil))} className="text-brand-700 font-medium hover:underline">
                 Extend the hold
               </button>
+              <BlockNow offer={offer} onDone={done} />
               <button type="button" onClick={() => setWithdrawing(true)} className="text-[#c03654] hover:underline">
                 Withdraw
               </button>

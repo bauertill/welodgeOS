@@ -3468,7 +3468,11 @@ follow-up and the signing come next and are not built yet (§12).
   meanwhile, other free rooms of the same type are blocked instead; if there are not enough,
   **nothing is marked or blocked** and it says which room type and why — edit the offer, then
   mark it sent. *Not sent after all* leaves the rooms blocked (withdraw the offer to let them
-  go). Signed, or vouched for by trust guarantee, before the agreement was marked sent: the
+  go). **Block the rooms now** (the owner, 2026-12-01: "a button somewhere that allows us to block it
+  at the offer level if we like") sits beside *Extend the hold* on an open offer whose rooms are
+  still only requested: after a yes, it blocks them for the client until the offer holds, the
+  same way *Mark as sent* would — the agreement need not have gone. It is not shown once they are
+  blocked. Signed, or vouched for by trust guarantee, before the agreement was marked sent: the
   requested rooms are sold all the same. An offer made before 2026-11-20 had its rooms blocked
   already, and keeps them so.
 - **Offers** on the request lists each one: rooms, total, who made it and when, its lines and

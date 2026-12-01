@@ -192,6 +192,52 @@ async function heldAs(tx: Prisma.TransactionClient, salesRequestId: string, cate
   return requested ? ("REQUESTED" as const) : null;
 }
 
+/**
+ * An offer's requested rooms blocked until it holds (doc §4.11): when its agreement is marked sent,
+ * or straight away from the offer (the owner, 2026-12-01: "a button… that allows us to block it at
+ * the offer level if we like"). A room type someone else took meanwhile is blocked from the free
+ * rooms of that type instead; if there are not enough, nothing changes.
+ */
+async function blockOfferRooms(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  before: { salesRequestId: string; currency: string; validUntil: Date; lines: { categoryId: string; rooms: number; checkIn: Date; checkOut: Date; rateCents: number; category: { name: string; property: { name: string } } }[] },
+  then: string,
+) {
+  let blocked = false;
+  for (const categoryId of new Set(before.lines.map((line) => line.categoryId))) {
+    if ((await heldAs(tx, before.salesRequestId, categoryId)) !== "REQUESTED") continue;
+    const line = before.lines.find((one) => one.categoryId === categoryId)!;
+    try {
+      await changeRoomsTx(tx, actorId, { id: before.salesRequestId, categoryId, state: "REQUESTED", action: "BLOCK", blockExpiry: dayKey(before.validUntil) });
+    } catch {
+      // Some of the requested rooms were blocked or sold to someone else meanwhile: block any free ones of the type instead.
+      try {
+        await changeRoomsTx(tx, actorId, { id: before.salesRequestId, categoryId, state: "REQUESTED", action: "WITHDRAW_REQUEST" });
+        const lines = before.lines.filter((one) => one.categoryId === categoryId);
+        await takeRooms(
+          tx,
+          actorId,
+          before.salesRequestId,
+          lines.map((one) => ({ categoryId, rooms: one.rooms, checkIn: dayKey(one.checkIn), checkOut: dayKey(one.checkOut), rateCents: one.rateCents })),
+          before.currency,
+          dayKey(before.validUntil),
+          true,
+        );
+      } catch (error) {
+        const why = (error instanceof Error ? error.message : "").replace(/^Nothing was changed\.\s*/, "").replace(/\.$/, "");
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `Nothing was changed — the ${line.category.name} rooms at ${line.category.property.name} could not be blocked: ${why || "they are no longer free"}. Edit the offer, then ${then}.`,
+        });
+      }
+    }
+    blocked = true;
+  }
+  if (blocked) await tx.salesRequest.update({ where: { id: before.salesRequestId }, data: { blockedUntil: before.validUntil } });
+  return blocked;
+}
+
 /** The offer's rooms let go, however they are held: blocks released, requests withdrawn. */
 async function letGo(tx: Prisma.TransactionClient, actorId: string, salesRequestId: string, categoryIds: Iterable<string>) {
   for (const categoryId of new Set(categoryIds)) {
@@ -452,7 +498,18 @@ export const offerRouter = createTRPCRouter({
   forRequest: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
     const offers = await ctx.db.offer.findMany({ where: { salesRequestId: input.salesRequestId }, orderBy: { createdAt: "desc" }, include });
     const now = today();
-    return offers.map((offer) => ({ ...offer, totalCents: offerTotal(offer.lines, offer.extras), runOut: offer.status === "OPEN" && offer.validUntil < now }));
+    // Whether an open offer still has rooms only requested — they can be blocked from the offer (2026-12-01).
+    const requested = new Set(
+      (await ctx.db.roomNightRequest.findMany({ where: { salesRequestId: input.salesRequestId }, select: { roomNight: { select: { slot: { select: { categoryId: true } } } } }, distinct: ["roomNightId"] })).map(
+        (one) => one.roomNight.slot.categoryId,
+      ),
+    );
+    return offers.map((offer) => ({
+      ...offer,
+      totalCents: offerTotal(offer.lines, offer.extras),
+      runOut: offer.status === "OPEN" && offer.validUntil < now,
+      roomsRequested: offer.status === "OPEN" && offer.lines.some((line) => requested.has(line.categoryId)),
+    }));
   }),
 
   /**
@@ -759,6 +816,25 @@ export const offerRouter = createTRPCRouter({
    * which, and nothing is marked. Unmarking leaves the rooms blocked; withdraw
    * the offer to let them go.
    */
+  /** Block an open offer's requested rooms now, before the agreement goes (the owner, 2026-12-01). */
+  blockNow: protectedProcedure.input(z.object({ id: z.string() })).mutation(({ ctx, input }) =>
+    ctx.db.$transaction(
+      async (tx) => {
+        const actorId = ctx.session.user.id;
+        const before = await tx.offer.findUniqueOrThrow({
+          where: { id: input.id },
+          include: { lines: { orderBy: { position: "asc" }, include: { category: { select: { name: true, property: { select: { name: true } } } } } } },
+        });
+        if (before.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "Only an open offer's rooms can be blocked." });
+        const blocked = await blockOfferRooms(tx, actorId, before, "block them");
+        if (!blocked) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing to block — this offer's rooms are already blocked." });
+        await logAudit(tx, { actorId, entity: "SalesRequest", entityId: before.salesRequestId, summary: `Offer's rooms blocked until ${formatDate(before.validUntil)}, before the agreement was sent` });
+        return { blocked };
+      },
+      { timeout: 60_000 },
+    ),
+  ),
+
   markSent: protectedProcedure.input(z.object({ id: z.string(), sentOn: day.nullable() })).mutation(({ ctx, input }) =>
     ctx.db.$transaction(
       async (tx) => {
@@ -767,39 +843,7 @@ export const offerRouter = createTRPCRouter({
           where: { id: input.id },
           include: { lines: { orderBy: { position: "asc" }, include: { category: { select: { name: true, property: { select: { name: true } } } } } } },
         });
-        let blocked = false;
-        if (input.sentOn && before.status === "OPEN" && !before.agreementSentOn) {
-          for (const categoryId of new Set(before.lines.map((line) => line.categoryId))) {
-            if ((await heldAs(tx, before.salesRequestId, categoryId)) !== "REQUESTED") continue;
-            const line = before.lines.find((one) => one.categoryId === categoryId)!;
-            try {
-              await changeRoomsTx(tx, actorId, { id: before.salesRequestId, categoryId, state: "REQUESTED", action: "BLOCK", blockExpiry: dayKey(before.validUntil) });
-            } catch {
-              // Some of the requested rooms were blocked or sold to someone else meanwhile: block any free ones of the type instead.
-              try {
-                await changeRoomsTx(tx, actorId, { id: before.salesRequestId, categoryId, state: "REQUESTED", action: "WITHDRAW_REQUEST" });
-                const lines = before.lines.filter((one) => one.categoryId === categoryId);
-                await takeRooms(
-                  tx,
-                  actorId,
-                  before.salesRequestId,
-                  lines.map((one) => ({ categoryId, rooms: one.rooms, checkIn: dayKey(one.checkIn), checkOut: dayKey(one.checkOut), rateCents: one.rateCents })),
-                  before.currency,
-                  dayKey(before.validUntil),
-                  true,
-                );
-              } catch (error) {
-                const why = (error instanceof Error ? error.message : "").replace(/^Nothing was changed\.\s*/, "").replace(/\.$/, "");
-                throw new TRPCError({
-                  code: "BAD_REQUEST",
-                  message: `Nothing was changed — the ${line.category.name} rooms at ${line.category.property.name} could not be blocked: ${why || "they are no longer free"}. Edit the offer, then mark it sent.`,
-                });
-              }
-            }
-            blocked = true;
-          }
-          if (blocked) await tx.salesRequest.update({ where: { id: before.salesRequestId }, data: { blockedUntil: before.validUntil } });
-        }
+        const blocked = input.sentOn && before.status === "OPEN" && !before.agreementSentOn ? await blockOfferRooms(tx, actorId, before, "mark it sent") : false;
         const offer = await tx.offer.update({ where: { id: input.id }, data: { agreementSentOn: input.sentOn ? parseDay(input.sentOn) : null } });
         await logAudit(tx, {
           actorId,
