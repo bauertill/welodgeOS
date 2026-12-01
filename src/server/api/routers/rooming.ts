@@ -10,7 +10,7 @@ import { formatDate } from "~/lib/format";
 import { todayAt } from "~/lib/guest-room";
 import { plainEmail, sendEmail } from "~/server/email";
 import { deliverImmediate } from "~/server/notify";
-import { applyImport, markSent, masterList, previewImport, removeStay, roomingList, roomingOverview, saveStay, submissionsFor, submitList } from "~/server/rooming";
+import { applyImport, markSent, masterList, previewImport, removeStay, roomingList, roomingOverview, saveStay, submissionsFor, submitList, submittedNotSent } from "~/server/rooming";
 import { masterWorkbook } from "~/server/rooming-excel";
 
 /** The rooming list (doc §6.9): the team on the sales request, the client by their link. */
@@ -65,6 +65,11 @@ export const roomingRouter = createTRPCRouter({
     const event = await ctx.db.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { timeZone: true } });
     return roomingOverview(ctx.db, input.eventId, todayAt(event.timeZone));
   }),
+
+  /** Rooming lists submitted since each property was last sent its master list (the owner 2026-12-01) — flagged on the event and the property. */
+  submittedNotSent: protectedProcedure
+    .input(z.object({ eventId: z.string(), propertyId: z.string().optional() }))
+    .query(({ ctx, input }) => submittedNotSent(ctx.db, input.eventId, input.propertyId)),
 
   forRequest: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
     const { request, properties } = await roomingList(ctx.db, input.salesRequestId, { forClient: false });

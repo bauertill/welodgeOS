@@ -1045,3 +1045,40 @@ export async function roomingOverview(db: Db, eventId: string, today: string) {
   clients.sort((a, b) => rank(a) - rank(b) || byDate(a, b) || a.client.localeCompare(b.client));
   return { today, properties, clients };
 }
+
+// --- "A rooming list has been submitted", on the event and the property (the owner 2026-12-01) ---
+
+/**
+ * Every client's rooming list submitted since the property's master list was last sent to it,
+ * per property: what the event's page and the property's flag until the next version goes to
+ * the hotel. A submission counts for each property it has stays at.
+ */
+export async function submittedNotSent(db: Db, eventId: string, propertyId?: string) {
+  const [submissions, versions] = await Promise.all([
+    db.roomingSubmission.findMany({
+      where: { eventId },
+      orderBy: { submittedAt: "desc" },
+      select: { number: true, submittedAt: true, stays: true, salesRequestId: true, submittedById: true, client: { select: { id: true, name: true } } },
+    }),
+    db.roomingVersion.findMany({ where: { eventId, ...(propertyId ? { propertyId } : {}) }, orderBy: { number: "desc" }, select: { propertyId: true, sentAt: true } }),
+  ]);
+  const lastSent = new Map<string, Date>();
+  for (const version of versions) if (!lastSent.has(version.propertyId)) lastSent.set(version.propertyId, version.sentAt);
+  const byProperty = new Map<string, { propertyId: string; property: string; submissions: { clientId: string; client: string; number: number; at: Date; salesRequestId: string | null; byClient: boolean }[] }>();
+  for (const submission of submissions) {
+    const stays = (Array.isArray(submission.stays) ? submission.stays : []) as { propertyId?: string; property?: string }[];
+    const at = new Map<string, string>();
+    for (const stay of stays) if (stay.propertyId) at.set(stay.propertyId, stay.property ?? "");
+    for (const [id, name] of at) {
+      if (propertyId && id !== propertyId) continue;
+      const sent = lastSent.get(id);
+      if (sent && sent >= submission.submittedAt) continue;
+      if (!byProperty.has(id)) byProperty.set(id, { propertyId: id, property: name, submissions: [] });
+      const entry = byProperty.get(id)!;
+      // A client's latest submission only.
+      if (entry.submissions.some((one) => one.clientId === submission.client.id)) continue;
+      entry.submissions.push({ clientId: submission.client.id, client: submission.client.name, number: submission.number, at: submission.submittedAt, salesRequestId: submission.salesRequestId, byClient: !submission.submittedById });
+    }
+  }
+  return [...byProperty.values()].sort((a, b) => b.submissions[0]!.at.getTime() - a.submissions[0]!.at.getTime());
+}

@@ -4718,7 +4718,12 @@ our own room reference; every room booked with nights nobody is named for yet as
 the hotel sees all the rooms we have there. Every row changed since the last version is **yellow**
 with a *Change since V1* column, and a second sheet, **Changes since V1**, lists each change — new,
 changed (was → now) and **cancelled** (in red), with the client — so the hotel sees at once what to
-update.
+update. A stay asking for **extra nights** (an extension request, above) is **strong yellow and bold**,
+whatever else changed, with an **Extension** column saying *Extension requested: 1 extra night
+(09 Jul 2028 – 10 Jul 2028) — to be confirmed*, and a line at the top counting them (the owner,
+2026-12-01: "highlight the rows in yellow that asked for an extension, with a note"). It reads the
+extensions as they stand when the file is made, also for an earlier version downloaded again; the
+column is left out when no stay asks for any.
 
 **✉ Send V2 to the property** (the owner, 2026-11-24: "a send to hotel button where we can insert an
 email address and a message") opens a popup: *To* (one address or several, with the property's
@@ -4747,6 +4752,15 @@ account manager on the event (§3.9), else the request's owner — in the bell *
 Limits submitted their rooming list — version 3*, with the event and per property *Hotel Carmel:
 1 new, 2 changed*), linking to the request's *Rooming list* tab. A version is the client's whole
 list at the event, every property in it.
+
+**Flagged on the event and the property until the hotel has it** (the owner, 2026-12-01: "when a
+rooming list is submitted can we please make a notification on the event and then the property").
+A list submitted (or saved as a version by the team) since a property's master list was last sent
+to it is shown in yellow in three places: across the top of the **event's page** — *Rooming lists
+submitted — not sent to the hotels yet*, each property with the clients, their version and when,
+and *Send the hotel its list →*; on that **property's row** in the event's list — *📋 Rooming list
+submitted — Das Erste (ARD)*; and above the **master list on the property's page**. It goes when the
+property is sent its next version (sent from OS or marked as sent) — nobody has to dismiss it.
 
 **The rooming lists at a glance, on Operations** (the owner, 2026-11-30: "would make sense to have
 the rooming lists on operations as well, at least an oversight — what's been sent, what hasn't,
@@ -5695,7 +5709,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.4 Stock sheet | **Built** | Client filter offers only the clients on the sheet (2026-11-18). A date-grid of blocks — one per client and status, labelled with check-in, check-out and rooms, CO on the check-out day, a summary on hover — edited by selecting a rectangle of nights, which scrolls the sheet when dragged past an edge. Dates and rooms stay pinned while scrolling — the hotel and room type lines too, with their rooms available and Select all (2026-11-11); the sheet opens wide enough for every night with anything on it and grows two weeks at a time when scrolled sideways to an edge (2026-11-11); the date window is remembered per event, per browser. Rooms available — a room counts when at least half its nights in view are ours and unsold, blocks counted as free — in total and per hotel and room type. Look out for counts issues (one per client, state and hotel), not room-nights, and clicking one shows only those. Rooms can be extended into new nights from a selection, as one all-or-nothing step, for contracted room types |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
-| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first |
+| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it |
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |
 | §4.8 / §7.1 Room moves; contracts matched to the stock sheet | **Built** (2026-11-27) | Move a booking to another free room at the same property, with everything on its nights and its guests; a hotel's contract page shows its nights bought and not bought, picks the rooms the contract names, offers moves when rooms don't match, and buys them under the contract in one step |

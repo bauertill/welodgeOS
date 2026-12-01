@@ -109,8 +109,10 @@ export const operationsSections: GuideSection[] = [
     tips: [
       "**Enter each hotel's rooming-list deadline** on the property's contract details for the event. Without it, a list only becomes pressing from its arrival date.",
       "The rooming lists themselves — typing guests, the client's link, sending to the hotel — are worked on the sales request and the property's page, as before.",
+      "**A client has submitted their list?** The event's page says so in yellow at the top, and the property's row shows *📋 Rooming list submitted*. It stays until the hotel is sent its next version.",
+      "**Extension requests are yellow**: on the list, and in the hotel's Excel, bold with an *Extension* note — the extra nights still to be confirmed.",
     ],
-    keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version",
+    keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version extension extra nights yellow notification",
   },
   {
     id: "pre-inspections",
