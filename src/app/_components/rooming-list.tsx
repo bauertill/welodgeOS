@@ -760,8 +760,9 @@ function SheetRow({
   const cell = "px-1 py-1 align-top";
   const input = `w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[13px] outline-none hover:border-ink-200 focus:border-brand-400 focus:bg-white ${removed ? "line-through text-ink-400" : "text-ink-900"}`;
   const small = "w-full rounded border border-transparent bg-transparent px-2 py-0.5 text-[11px] text-ink-700 outline-none hover:border-ink-200 focus:border-brand-400 focus:bg-white";
-  const tone = removed ? "bg-[#fdecec]" : stay?.sinceSent ? "bg-[#fff4e0]" : !stay ? "bg-white" : "";
   const extra = stay && !removed && stay.extraNights > 0;
+  // An extension waiting on nights we do not hold yet is highlighted in yellow so it cannot be missed (the owner 2026-12-01).
+  const tone = removed ? "bg-[#fdecec]" : extra ? "bg-[#fff7c2]" : stay?.sinceSent ? "bg-[#fff4e0]" : !stay ? "bg-white" : "";
   const message =
     problem ??
     (extra
@@ -855,7 +856,12 @@ function SheetRow({
         <tr className={`${tone} ${last ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId}>
           <td className="bg-white" />
           <td colSpan={columns + 5} className="px-3 pb-2 text-xs">
-            {message && <p className={problem ? "text-[#c03654]" : "font-medium text-[#2a4f9c]"}>{message}</p>}
+            {message &&
+              (problem ? (
+                <p className="text-[#c03654]">{message}</p>
+              ) : (
+                <p className="inline-block rounded-md border border-[#e6c200] bg-[#ffe45c] px-2 py-1 font-semibold text-[#5c4500]">⚠ {message}</p>
+              ))}
             {flag && !problem && <p className="font-medium text-[#b45309]">{flag}</p>}
           </td>
         </tr>

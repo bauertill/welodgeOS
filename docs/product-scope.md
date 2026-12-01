@@ -552,7 +552,12 @@ row of the List. It always asks first; the task's comments go with it, and it ca
 undone. Anyone can delete any task, as anyone can edit one; its files are deleted with it.
 
 **My work** is at the top of *My profile*: the open tasks you complete, and the open tasks
-you asked of others, each with a link to the board.
+you asked of others, each with a link to the board. **My work is worked on where it is**
+(the owner, 2026-12-01): its tasks are grouped *In progress*, *To do*, then *Backlog*; each
+row's status is changed from the row itself (*Done* takes it off the list), and a row is
+dragged by its ⋮⋮ handle into order within its group. That order is the same as the status's
+column on the task board — one order, not one per person — so moving a task up in My work
+moves it up on the board too, with everyone else's tasks keeping their places.
 
 **Tagging someone in the details** (the owner, 2026-11-18): the task's *Details* take
 @mentions as comments do — typing @ offers the team — and whoever is tagged is told (in the
@@ -1187,7 +1192,10 @@ ones starred), with **Our
 properties** and **Google public transport** (every metro, rail and bus line with its
 stations — off to start), and *Show all* / *Hide all* — there in full screen too (the map's
 own full-screen button, top right, takes the panel with it); the choice is remembered per event in
-the browser. **Places show as small round icons in their layer's colour** (2026-10-13; names on
+the browser. **Each layer opens to its points** (the owner, 2026-12-01, as on Google My Maps):
+the ▸ before it lists every point in it by name — our properties under Contracted, Hotels and
+Apartments, with any layer shown under those — with a box to find one in a long list; a click on
+a name takes the map there and opens its panel, ticking its layer on if it was off. **Places show as small round icons in their layer's colour** (2026-10-13; names on
 the map overwhelmed it) — the name appears on pointing at one, its details on clicking. The
 icon is the place's **sport**, read from its name or notes, the first sport mentioned (a squash
 centre a racket 🎾, Dodger Stadium ⚾, the Coliseum's ceremonies 🎆); with none, its kind
@@ -1277,6 +1285,10 @@ per room category, over the window we hold it for — and the travel times above
 we have not contracted says so ("not contracted yet — nothing held") rather than reporting
 zero, because "we have none left" and "we have not secured any" are different answers. For
 a place of interest the panel is just the place: what kind it is, and a station's lines.
+**Every pin's panel gives its address** under its name (the owner, 2026-12-01): its own address
+where one is recorded, else the street address at its point on the map, looked up and marked
+"from the map" — places imported from Google My Maps often come without one. A click on the
+address opens that spot in Google Maps.
 
 **Departure time, honestly.** Google needs a time zone to know when "10:00 on a weekday"
 is, and we hold none for a property — only its coordinates. Rather than buy that from
@@ -4659,7 +4671,8 @@ the room, so it shows wherever that room does: on the client's link and on the p
 
 **Extension requests** (the plan's step 2; the owner, 2026-11-23). A stay may start before or
 end after its room's booking — next to or overlapping it, in a room no other client holds on
-those nights. It is kept, and those **extra nights** are flagged on its row: to the client *"You
+those nights. It is kept, and those **extra nights** are flagged on its row — the whole stay
+highlighted in yellow, its note a yellow ⚠ label, so it stands out (the owner, 2026-12-01): to the client *"You
 asked for 3 extra nights (07 Jul – 10 Jul 2028) — we are getting them for you and will
 confirm"*, to the team *"Extension requested…"*; the list's top counts the extra nights asked
 for. One **Extra nights** task per request and property goes to whoever has those rooms with the

@@ -50,6 +50,8 @@ export function TrailKeeper() {
   const url = `${pathname}${search.size ? `?${search.toString()}` : ""}`;
 
   useEffect(() => {
+    // Signing in is a doorway, not a page to go back to.
+    if (pathname.startsWith("/signin")) return;
     const trail = read();
     if (trail.length >= 2 && trail.at(-2)!.url === url) trail.pop(); // went back
     else if (trail.at(-1)?.url !== url) trail.push({ url, label: "" });

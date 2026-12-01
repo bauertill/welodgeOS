@@ -41,6 +41,7 @@ export type MapPin = {
   type?: PropertyType;
   subtitle: string;
   href: string;
+  address?: string | null;
 };
 
 declare global {
@@ -306,6 +307,29 @@ function RoomsAvailable({ rows }: { rows: MapAvailability[] }) {
   );
 }
 
+/**
+ * Where a pin is, in words (the owner, 2026-12-01: "when we click on an item on the map it should
+ * show us the address"): its own address when it has one, else the street address at its point on
+ * the map, looked up — a place drawn from Google My Maps often comes with none.
+ */
+function Address({ known, latitude, longitude }: { known?: string | null; latitude: number; longitude: number }) {
+  const lookup = api.scouting.addressAt.useQuery({ latitude, longitude }, { enabled: !known?.trim(), staleTime: Infinity, retry: false });
+  const address = known?.trim() || lookup.data?.address;
+  if (!address) return lookup.isLoading ? <p className="text-ink-500 mt-1 text-xs font-light">Finding the address…</p> : null;
+  return (
+    <a
+      href={`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`}
+      target="_blank"
+      rel="noreferrer"
+      className="text-ink-700 hover:text-brand-700 mt-1 block text-[13px] font-light hover:underline"
+      title="Open in Google Maps"
+    >
+      {address}
+      {!known?.trim() && <span className="text-ink-500 text-[11px]"> · from the map</span>}
+    </a>
+  );
+}
+
 /** The panel beside the map: what this pin actually is, and what it is worth. */
 function SidePanel({
   pin,
@@ -338,6 +362,9 @@ function SidePanel({
                   .join(" · ")
               : place && (place.stars ? `${place.stars}★ hotel · on the map only` : placeCategoryLabels[place.category])}
           </p>
+          {(pin ?? place) && (
+            <Address key={(pin ?? place)!.id} known={pin?.address ?? place?.address} latitude={(pin ?? place)!.latitude} longitude={(pin ?? place)!.longitude} />
+          )}
         </div>
         <button
           type="button"
@@ -400,7 +427,6 @@ function SidePanel({
       {place && (
         <div className="mt-4">
           {eventId && layers.length > 0 ? <MoveToLayer key={`layer-${place.id}`} place={place} layers={layers} /> : place.layerName && <p className="text-ink-500 -mt-3 mb-2 text-xs font-light">On the {place.layerName} layer</p>}
-          {place.address && <p className="text-ink-700 mb-2 text-[13px] font-light">{place.address}</p>}
           {place.notes && <p className="text-ink-700 mb-3 text-[13px] font-light whitespace-pre-line">{place.notes}</p>}
           {eventId && <PlaceToBoard key={`board-${place.id}`} place={place} onDone={onClose} />}
           {eventId && <RemovePoint key={`remove-${place.id}`} place={place} onDone={onClose} />}
@@ -752,6 +778,27 @@ export function ScoutingMap({
     pinClickedAt.current = Date.now();
     setOpenId(id);
   };
+  /**
+   * Goes to one of ours and opens it — from the search box, or a point picked in its layer's list
+   * (the owner, 2026-12-01, as on Google My Maps). Shown even if its layer is ticked off.
+   */
+  const goTo = (kind: "pin" | "place", key: string) => {
+    const hit = kind === "pin" ? pins.find((pin) => pin.id === key) : places.find((place) => place.id === key);
+    if (!hit) return null;
+    if (kind === "pin") {
+      const pin = hit as MapPin;
+      const layer = pin.status === "CONTRACTED" ? "contracted" : pin.type && isApartmentLike(pin.type) ? "apartments" : "hotels";
+      if (!shown.isShown(layer)) shown.toggle(layer);
+    } else {
+      const place = hit as MapPlace;
+      const layer = place.layerId ? (layers.find((one) => one.id === place.layerId)?.groupedWith ?? place.layerId) : null;
+      if (layer && !shown.isShown(layer)) shown.toggle(layer);
+    }
+    setLookedUp(null);
+    setFocusPoint({ lat: hit.latitude, lng: hit.longitude });
+    openPin(key);
+    return hit;
+  };
 
   /**
    * Google rejects a key by calling this global rather than by failing the
@@ -841,22 +888,8 @@ export function ScoutingMap({
             }}
             onOurs={(id) => {
               const [kind, key] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
-              const hit = kind === "pin" ? pins.find((pin) => pin.id === key) : places.find((place) => place.id === key);
-              if (!hit) return;
-              // Shown even if its layer is ticked off, and opened.
-              if (kind === "pin") {
-                const pin = hit as MapPin;
-                const layer = pin.status === "CONTRACTED" ? "contracted" : pin.type && isApartmentLike(pin.type) ? "apartments" : "hotels";
-                if (!shown.isShown(layer)) shown.toggle(layer);
-              } else {
-                const layerId = (hit as MapPlace).layerId;
-                if (layerId && !shown.isShown(layerId)) shown.toggle(layerId);
-              }
-              setLookupText(hit.name);
-              setLookedUp(null);
-              setFocusPoint({ lat: hit.latitude, lng: hit.longitude });
-              pinClickedAt.current = Date.now();
-              setOpenId(key);
+              const hit = goTo(kind as "pin" | "place", key);
+              if (hit) setLookupText(hit.name);
             }}
             value={lookupText}
             onChange={(value) => {
@@ -898,6 +931,8 @@ export function ScoutingMap({
             setDraftPoint={setDraftPoint}
             picking={picking}
             setPicking={setPicking}
+            pinsIn={{ contracted: contractedPins, hotels: hotelPins, apartments: apartmentPins }}
+            onGoTo={goTo}
           />
         )}
         <APIProvider apiKey={apiKey}>
