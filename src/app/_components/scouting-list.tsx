@@ -260,6 +260,7 @@ export function ScoutingList({
             .filter(Boolean)
             .join(" · "),
           href: `/properties/${entry.property.id}`,
+          address: entry.property.address,
         })),
     [rows],
   );
