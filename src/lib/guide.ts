@@ -209,6 +209,7 @@ export const guideSections: GuideSection[] = [
       "Read the box at the top: **green** means the contracting details are in; **yellow** means the company or signatory is missing.",
       "**Parking or a meeting room?** Click **+ Add parking or another charge** under the rooms: what, for whom (*Rooms 1, 2 and 9*), how many, the dates, the rate each, per night or per day. One line per group with the same dates. It counts in the total, the payments and the agreement.",
       "**No cancellation?** Tick **No cancellation allowed** above the cut-offs. The offer and the agreement then say so.",
+      "Making the offer only **requests** the rooms; they are **blocked** when the agreement is marked sent. To hold them sooner, click **Block the rooms now** on the offer.",
       "**The offer holds until** starts seven days from today. Change it if you agreed otherwise.",
       "Check the payments, cancellation cut-offs, what the rate includes and special conditions. They start as the last offer on the same event.",
       "Make the offer.",
