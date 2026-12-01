@@ -1,6 +1,8 @@
 /**
  * The framework agreement (doc §4.11, 2026-10-14), from We Lodge's own
- * agreement — the BBC draft for SOL28 — with what changes from one client to
+ * agreement — the BBC draft for SOL28, brought up to the blank agreement of
+ * 2026-12-01 (the owner: "a new blank agreement… to see if the system can get
+ * all that and fill it") — with what changes from one client to
  * the next as {{fields}}. The team can change the wording on the agreement
  * template page; this is what it starts as, and what *Back to the original*
  * restores.
@@ -21,7 +23,7 @@
  *   {{welodge.represented}} {{welodge.signature}} — who signs for us, by the event's country
  *   {{client.name}} {{client.address}} {{client.represented}} {{client.signatures}}
  *   {{currency}} {{currency.definition}} {{bank}} {{payments:4.2}}
- *   {{event.dates}} {{schedule2}} {{schedule2.1}}
+ *   {{event.dates}} {{event.venue}} {{schedule2}} {{schedule2.1}}
  */
 export const DEFAULT_AGREEMENT_TEMPLATE = `= AGREEMENT
 
@@ -95,13 +97,13 @@ and
 4.3.1 if the total amount due by the Client to We Lodge in terms of all applicable Cost Analysis decreases, then all amounts "overpaid" previously by the Client in terms of clause 4.2 above are to be deducted from the next payment due by the Client to We Lodge; and/or
 4.3.2 if the total amount due by the Client to We Lodge in terms of all applicable Cost Analysis increases, then all such amounts above are to be paid by the Client to We Lodge immediately upon acceptance of the Cost Analysis giving rise to such increased cost.
 4.4 Prior to acceptance of any Cost Analysis by the Client, all rates contained in the Cost Analysis are subject to alteration on written notice by We Lodge.
-4.5 All rates are quoted in {{currency}} unless expressly agreed upon that payment will be made in another currency. The Client shall be obliged to ensure payment to We Lodge of the required amount in {{currency}} into the bank account set forth in clause 7 hereunder. In the event that a currency other than {{currency}} is agreed upon then the equivalent exchange rate shall be determined on the payment date specified in clause 4.2. We Lodge will determine the exchange rate by using the following website: www.oanda.com/currency-converter and provide the Client with an invoice which will reflect the exchange rate that was applied.
+4.5 All invoices are quoted in {{currency}} unless expressly agreed upon that payment will be made in another currency. The Client shall be obliged to ensure payment to We Lodge of the required amount in {{currency}} into the bank account set forth in clause 7 hereunder. In the event that a currency other than {{currency}} is agreed upon then the equivalent exchange rate shall be determined on the payment date specified in clause 4.2. We Lodge will determine the exchange rate by using the following website: www.oanda.com/currency-converter and provide the Client with an invoice which will reflect the exchange rate that was applied.
 4.6 We Lodge shall issue an invoice in respect of each payment due by the Client, as set out in the applicable Cost Analysis, in 4.2 above and/or determined in accordance with 4.5 above.
 4.7 All rates and other amounts detailed in the Cost Analysis are to be paid free of any bank charges, transfer and related costs and the like and We Lodge reserves the right to require payment of any of the aforesaid costs and any additional amounts which may arise as a result of exchange rate fluctuations, which amounts shall be payable by the Client immediately upon demand.
 4.8 The Parties acknowledge that during an Event the Client may require to make and/or alter a Booking. The Client is nonetheless still required to confirm any request or confirmation of a Booking in writing per email.
 
 # 5. VALUE ADDED TAX
-The Client and We Lodge agree that the position relating to Value Added Tax may vary in respect of each Booking, Event and/or each Territory. As a result of the aforesaid the Client and We Lodge agree that all amounts referred to in this Agreement and in any Cost Analysis are exclusive of any Value Added Tax (and any increase thereof) which may become payable.
+The Client and We Lodge agree that the position relating to Value Added Tax may vary in respect of each Booking, Event and/or each Territory. As a result of the aforesaid the Client and We Lodge agree that all amounts referred to in this Agreement and in any Cost Analysis are inclusive of any Value Added Tax and exclusive of any increase thereof which may become payable.
 
 # 6. FAILURE TO MAKE PAYMENT
 6.1 Should the Client fail to make payment as and when same is due to We Lodge the Client is automatically in default without the need for a reminder. If such failure is not rectified by Client within ten (10) days upon receipt of written reminder from We Lodge, We Lodge reserves the right, without further notice, to cancel any Booking (in part or in whole) to which the failure to make payment applies. In the event of cancellation by We Lodge due to default of payment by the Client in accordance with this provision, any refund to the Client is expressly excluded.
@@ -111,12 +113,11 @@ The Client and We Lodge agree that the position relating to Value Added Tax may 
 # 7. PAYMENT DETAILS
 7.1 Unless otherwise stipulated by We Lodge in writing, all payments due to We Lodge pursuant to this Agreement shall be free of any withholding taxes (cost to be borne by the Client), bank and similar charges and are to be paid into the following account by way of telegraphic transfer, of immediately available funds:
 {{bank}}
-7.2 A copy of each transfer is to be e-mailed for the attention of the accounts department at volki@welodge.net
 
 # 8. CANCELLATION POLICY
 8.1 Unless otherwise agreed between the parties in writing or stated in the Cost Analysis, in the event of the cancellation by the Client of any Booking (other than as a result of a force majeure event) the following cancellation policy shall be applicable:
-8.1.1 In the event of a permitted termination up to 90 days before the Arrival Date We Lodge shall be entitled to deduct a cancelation fee of 15% of the full value of the booking as well as all payments and expenses that We Lodge has already made to Hotels or Facilities or otherwise in connection with the Booking from the sums paid by the Client to We Lodge in relation to the affected Booking. The remaining amount shall be refunded to the Client within 45 days.
-8.1.2 From the day after the 90th day referred to in 8.1.1 above, no cancellation will be allowed and payments already made by the client to We Lodge are non-refundable.
+8.1.1 In the event of a permitted termination up to 90 days before the Arrival Date We Lodge shall be entitled to deduct a cancelation fee of 15% of the full value of the booking as well as all payments and expenses that We Lodge has already made to Hotels or Facilities and that cannot be refunded by these Hotels and Facilities or otherwise in connection with the Booking from the sums paid by the Client to We Lodge in relation to the affected Booking. The remaining amount shall be refunded to the Client within 45 days.
+8.1.2 From the day after the 90th day referred to in 8.1.1 above, no cancellation will be allowed and payments already made by the client to We Lodge are non-refundable, save that We Lodge shall use reasonable efforts to mitigate the Client's loss by re-selling or re-allocating the cancelled rooms or Facilities to third parties, and any amounts recovered thereby shall be refunded to the Client after deduction of the 15% cancellation fee referred to in 8.1.1 and any costs incurred in connection with such re-allocation.
 8.2 Other provisions regarding cancellation agreed between the parties in writing or as stated in the Cost Analysis shall take precedence over the above termination provisions.
 8.3 The Client further acknowledges that access to any Hotel does not create any tenancy and upon expiry of the Booking Guests thereof will be required to vacate such Hotel immediately.
 
@@ -135,9 +136,9 @@ The Client and We Lodge agree that the position relating to Value Added Tax may 
 10.2.3 Explosions, fires, destruction of machines, of factories and of any kind of installations;
 10.2.4 Boycotts, strikes and lock-outs of all kinds, go-slows, occupation of factories and premises, and work stoppages;
 10.2.5 Acts of governmental or regulatory or similar authority.
-10.3 Relief from liability for non-performances by reason of the provisions of this clause shall commence on the date upon which the party seeking relief gives notice of the impediment relied upon and shall terminate upon the date upon which such impediment ceases to exist; provided that if such impediment continues for a period of more than 10 (Ten) days either party shall be entitled to terminate this Agreement by 5 (Five) days written notice to the other party.
-10.4 In the event that We Lodge is prevented (in part or in full) from providing the Facilities agreed in any Cost Analysis to the Client as a result of an impediment referred to in clause 10.1, then We Lodge is allowed to provide the Client with similar accommodation.
-10.5 Should the event that forms the subject of this contract be cancelled then We Lodge will be entitled to a fee equivalent to 15% of the full value of the booking. We Lodge shall be entitled to deduct the 15% from payments made by the client and the client agrees to be refunded the balance of payments made if and when the service provider refunds We Lodge.
+10.3 Relief from liability for non-performances by reason of the provisions of this clause shall commence on the date upon which the party seeking relief gives notice of the impediment relied upon and shall terminate upon the date upon which such impediment ceases to exist; provided that if such impediment continues for a period of more than 10 (Ten) days either party shall be entitled to terminate this Agreement by 5 (Five) days written notice to the other party. The Client shall further be entitled to terminate this Agreement by 5 (Five) days written notice to We Lodge if the Event is postponed to a later date, relocated to a different city or venue, held under exclusion of the public (i.e. without spectators), or otherwise affected by any other unforeseen force majeure occurrence rendering the use of the Bookings for the Event impossible.
+10.4 In the event that We Lodge is prevented (in part or in full) from providing the Facilities agreed in any Cost Analysis to the Client as a result of an impediment referred to in clause 10.1, then We Lodge is allowed to provide the Client with equivalent accommodation in the same neighbourhood or at a similar distance to {{event.venue}}.
+10.5 Should this contract be terminated by the client pursuant to clause 10.3 then We Lodge will be entitled to a fee equivalent to 15% of the full value of the booking. We Lodge shall be entitled to deduct the 15% from payments made by the client and the client agrees to be refunded the balance of payments made if and when the service provider refunds We Lodge.
 
 # 11. OTHER SERVICES
 11.1 Where any other services have been arranged and/or booked by We Lodge at the request of the Client and where such or part thereof have not been paid and are not contained in the Cost Analysis, We Lodge reserves the right to require that payment thereof be made directly to the supplier of the Facilities. In the event that We Lodge requires the payment for such additional services to be paid to We Lodge the relevant provisions of clauses 4 and 6 above shall apply.
@@ -149,19 +150,18 @@ The Client and We Lodge agree that the position relating to Value Added Tax may 
 
 # 13. SUPPLY OF SERVICES
 13.1 The Client acknowledges that any and all Bookings made by We Lodge and the supply of any Facilities booked by We Lodge are provided by independent service providers.
-13.2 We Lodge will use its best efforts to ensure that any Hotel and Hotel Facilities and other matters relating to any Bookings are in accordance with the details furnished by We Lodge to the Client. We Lodge undertakes to conduct such reasonable periodic inspections of the Hotel and Hotel Facilities so as to endeavour to ensure that they meet with the necessary and required specifications as set forth in this Agreement and the relevant Cost Analysis.
-13.3 We Lodge shall use its best efforts to:
+13.2 We Lodge shall ensure that any Hotel and Hotel Facilities and other matters relating to any Bookings are in accordance with the details furnished by We Lodge to the Client. We Lodge undertakes to conduct such reasonable periodic inspections of the Hotel and Hotel Facilities so as to endeavour to ensure that they meet with the necessary and required specifications as set forth in this Agreement and the relevant Cost Analysis.
+13.3 We Lodge shall:
 13.3.1 verify the availability of and secure the provision of any of the Facilities and matters arising out of and in respect of any Booking; and
 13.3.2 ensure that the Facilities meet with the approval of the Client and correspond with the standards set out in the Cost Analysis; and
-13.3.3 inspect the Hotels and Hotel Facilities and the like periodically so as to ensure, insofar as is possible, that the aforesaid meet with the standards required by the Client as set forth in this Agreement and the Cost Analysis.
+13.3.3 inspect the Hotels and Hotel Facilities and the like periodically so as to ensure, that the aforesaid meet with the standards required by the Client as set forth in this Agreement and the Cost Analysis.
 
 # 14. NON-CIRCUMVENTION
 14.1 The Client agrees that it shall not be entitled to contact any Hotel or the provider of any accommodation for the purposes of circumventing the provisions of this Agreement by making alternative arrangements with the relevant Hotel or provider after conclusion of this agreement.
-14.2 In addition to that which has been set forth hereinabove, the Client agrees and undertakes that should the provider of any of the Facilities contact the Client directly in an attempt to facilitate any business which conflicts with and/or expands and/or alters and/or substitutes a Booking, the Client shall immediately advise We Lodge of such an approach.
 
 # 15. LIABILITY
-15.1 Under no circumstances shall the total aggregate liability of either party (however arising) under or in relation to any Booking, including (but not limited to) liability for breach of contract, misrepresentation (whether delictual or statutory), delict (including but not limited to negligence), breach of statutory duty, or otherwise, exceed the sum payable by the Client to We Lodge as set out in the relevant Cost Analysis.
-15.2 Under no circumstances shall We Lodge be liable to the Client for any of the following types of loss or damage arising under or in relation to this Agreement (whether arising for breach of contract, misrepresentation (whether delictual / in tort or statutory), delict / tort (including but not limited to negligence), breach of statutory duty, or otherwise):
+15.1 Under no circumstances shall the total aggregate liability of either party (however arising) under or in relation to any Booking, including (but not limited to) liability for breach of contract, misrepresentation (whether delictual or statutory), delict (including but not limited to negligence), breach of statutory duty, or otherwise, exceed the sum payable by the Client to We Lodge as set out in the relevant Cost Analysis, provided that this limitation shall not apply in case of gross negligence, wilful misconduct, or death or personal injury.
+15.2 Under no circumstances shall We Lodge be liable to the Client for any of the following types of loss or damage arising under or in relation to this Agreement (whether arising for breach of contract, misrepresentation (whether delictual / in tort or statutory), delict / tort (including but not limited to negligence), breach of statutory duty, or otherwise), save where such loss or damage arises from gross negligence or wilful misconduct on the part of We Lodge:
 15.2.1 any loss of profits, business, contracts, anticipated savings, goodwill, or revenue, any wasted expenditure, or any loss or corruption of data (regardless of whether any of these types of loss or damage are direct, indirect or consequential); or
 15.2.2 any indirect or consequential loss or damage whatsoever.
 
@@ -170,9 +170,9 @@ The Client and We Lodge agree that the position relating to Value Added Tax may 
 16.2 In the event of any increase in the number of Guests, the Client acknowledges that any rates set forth in the Cost Analysis may alter. On notification by the Client that additional Guests are required for a Booking, We Lodge shall provide a revised Cost Analysis for the Client's approval as soon as reasonably practical.
 
 # 17. CHANGE OF ARRANGEMENTS, ROUTE AND THE LIKE
-17.1 We Lodge reserves the right, when necessary and in circumstances that arise as a result of any cause outside the control of We Lodge, to alter any Booking and substitute the same with alternative arrangements of comparable quality.
+17.1 We Lodge reserves the right, when reasonably necessary and in circumstances that arise as a result of any cause outside the control of We Lodge, to alter any Booking and substitute the same with alternative arrangements of reasonably comparable quality and similar distance to {{event.venue}}.
 17.2 We Lodge shall immediately upon becoming aware of the need to alter any Bookings, advise the Client, in writing, of such changes together with details of the changes in question and the proposed substitute Bookings.
-17.3 Unless the Client advises We Lodge, in writing, within 7 (Seven) days from date of receipt of the proposed alterations, that it does not accept the alterations, We Lodge shall be entitled to make such alterations as are contemplated in 17.1 above.
+17.3 Unless the Client advises We Lodge, in writing, within 10 (Ten) working days from date of receipt of the proposed alterations, that it does not accept the alterations, We Lodge shall be entitled to make such alterations as are contemplated in 17.1 above.
 
 # 18. INSURANCE AND MEDICAL EXPENSES
 18.1 It is the responsibility of the Clients to ensure that they and their Guests have sufficient insurance and medical cover for the Guests to cater for any unforeseen eventuality.

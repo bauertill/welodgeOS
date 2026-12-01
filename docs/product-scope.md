@@ -3625,7 +3625,9 @@ been vouched for.
 #### The agreement (2026-10-14)
 
 Each offer's agreement is drawn up from **the framework agreement** — We Lodge's own, from
-the BBC agreement for SOL28 — filled in for the client. *Draw up the agreement →* on an open
+the BBC agreement for SOL28, brought up to **the blank agreement of 2026-12-01** (the owner: "a new
+blank agreement… to see if the system can get all that and fill it from what's inputted in the
+event") — filled in for the client. *Draw up the agreement →* on an open
 offer opens it as a document, as it will print.
 
 - **What is filled in, and from where.** The client's company name and registered address,
@@ -3637,6 +3639,28 @@ offer opens it as a document, as it will print.
   until …. The rooms are held for the Client until then."** (Schedule 2, the owner's wording,
   2026-10-14); and a table of every line — hotel, unit type, units, arrival, departure,
   nights, rate, total — with the total (Schedule 2.1). Everything else is fixed wording.
+- **The blank agreement's wording (2026-12-01)** replaced the earlier text where they differ: invoices
+  (not rates) quoted in the currency (4.5); amounts **inclusive of VAT** and exclusive of any increase
+  (5); the cancellation fee on termination up to 90 days counts only payments the hotels **cannot
+  refund** (8.1.1), and after that We Lodge tries to **re-sell** the rooms and refunds what it recovers
+  less the 15% fee and its costs (8.1.2); the client may end the agreement on 5 days' notice if the
+  Event is postponed, moved, held without spectators or otherwise made impossible for the Bookings
+  (10.3) — with the 15% fee then (10.5); a substitute hotel is **equivalent, in the same neighbourhood
+  or at a similar distance to the Event venues** (10.4, 17.1); *We Lodge shall* rather than *use its
+  best efforts* (13); the liability cap and exclusions do not cover gross negligence, wilful
+  misconduct, death or injury (15); the client has **10 working days** to refuse a change (17.3).
+  The blank's own leftovers from the House of Switzerland agreement ("the operation of the House of
+  Switzerland", "Camera Obscura, Santa Monica") became the Event and its venues. Dropped with it: the
+  line asking for a copy of each transfer to be emailed (7.2), and the client's duty to report a
+  hotel approaching them directly (14.2).
+- **Filled from the event** (2026-12-01): Schedule 1 reads *"The FIFA Women's World Cup in Brazil,
+  2027, currently scheduled to take place from Thursday, the 24th of June 2027 until Sunday, the 25th
+  of July 2027."* — the city, or the country when the city is *Many*/*Various*; the year left out when
+  the name has it. **The Event venues** in 10.4 and 17.1 are the places marked *Venue* on the event's
+  map (*the Event venues, Maracanã and Pier Mauá*), else *[missing: …]*. After dated cancellation
+  cut-offs, Schedule 2 adds the blank's *"After this date, no cancellation is permitted, but … a
+  handling fee of 15% applies."* A second signatory written *n/a*, *none* or *-* in the contracting
+  details is nobody, not a person called "n/a".
 - **Neutral wording for the client's signatories** (the owner, 2026-10-14): "herein
   represented by Jenny Hackett, Unit Manager, and Rachel Wright, Head of Production, both
   being duly authorised thereto by the Client" — no *his* or *her*, since the contracting
@@ -5200,7 +5224,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |
 | §4.11 Selling from the request | **Built** | Add rooms (request, block, sell) by category, count and dates, with the rooms picked for the rep; each row blocked, sold, extended, released, withdrawn or cancelled from the request — all through the inventory's rules, ledger and undo. Nights carry their request; the stock sheet asks which request, and loose holds can be tied to one. Moving the stage is offered, never automatic |
 | §4.11 The offer | **Built** (2026-10-14) | Made from the client's rate card answer in a popup — lines, rates, holding date (7 days), payment and cancellation terms (the last offer on the event's to start), inclusions and conditions; requests its rooms, all or nothing — blocked until it runs out once its agreement is marked sent (2026-11-20); request to Negotiation; flagged when it runs out, extended or withdrawn by a person |
-| §4.11 The agreement | **Built** (2026-10-14) | The framework agreement filled from the contracting details, the offer and the event — payment schedule in words, Schedules 1, 2 and 2.1, validity line; neutral wording for signatories; gaps highlighted and listed; wording changed per client or for every client; print/save as PDF; marked as sent. USD account only |
+| §4.11 The agreement | **Built** (2026-10-14) | The framework agreement filled from the contracting details, the offer and the event — payment schedule in words, Schedules 1, 2 and 2.1, validity line; neutral wording for signatories; gaps highlighted and listed; wording changed per client or for every client; print/save as PDF; marked as sent. USD account only. 2026-12-01: wording brought up to the new blank agreement; Schedule 1 and the Event venues (10.4, 17.1) filled from the event; "n/a" signatories ignored |
 | §4.11 Rate card for any client | **Built** (2026-10-26) | From the event's properties board, Contracted properties ticked to start; not tied to a request; each answer (with the company) finds or adds the client and starts its own sales request at Proposal sent with lines, contact and a Contract task; no one sees another's answer; a resend from the same browser stays on its request |
 | §4.11 Addenda, Mark as…, the offer before there is one | **Built** (2026-10-30) | A request can be an addendum to one of the client's contracts for the same event — started with + Addendum from the client's new *Contracts* card or a request's *Contract* card, chosen on the new-request form, or set afterwards on the request; banner, *Addendum* tags, addenda listed under each contract; signed, it is its own contract named *Addendum to …*. *Close as…* became *Mark as…*, adding *Contract sent*, *Waiting for approval* and *Pending* beside the stage, cleared on closing. *Make an offer →* shown on any open request with no offer or rate card answer. Registering a request stays busy until its page opens. Not yet: addendum wording (§9.13) |
 | §4.11 Get rate task | **Built** (2026-10-18) | *Get rate* on a sourcing row with no rate for the request; a task for whoever handled the hotel, else the accommodation managers, with the dates, rooms and budget; email, call, register the quote; closes on its own when the quote is in |
