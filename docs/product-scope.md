@@ -1249,6 +1249,10 @@ per room category, over the window we hold it for — and the travel times above
 we have not contracted says so ("not contracted yet — nothing held") rather than reporting
 zero, because "we have none left" and "we have not secured any" are different answers. For
 a place of interest the panel is just the place: what kind it is, and a station's lines.
+**Every pin's panel gives its address** under its name (the owner, 2026-12-01): its own address
+where one is recorded, else the street address at its point on the map, looked up and marked
+"from the map" — places imported from Google My Maps often come without one. A click on the
+address opens that spot in Google Maps.
 
 **Departure time, honestly.** Google needs a time zone to know when "10:00 on a weekday"
 is, and we hold none for a property — only its coordinates. Rather than buy that from
