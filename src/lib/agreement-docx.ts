@@ -14,10 +14,11 @@ import {
   TableRow,
   TextRun,
   WidthType,
+  VerticalAlignSection,
   type ISectionOptions,
 } from "docx";
 
-import { readAgreement, type AgreementBlock } from "~/lib/agreement";
+import { readAgreement, splitCover, type AgreementBlock } from "~/lib/agreement";
 import { AGREEMENT_LOGO_PNG, AGREEMENT_LOGO_SIZE } from "~/lib/agreement-logo";
 
 /** Our logo, centred above the title on the first page (the owner, 2026-12-01). */
@@ -98,7 +99,9 @@ function sign(who: string, how: string) {
   });
 }
 
-function block(item: AgreementBlock, wide: boolean, first: boolean): (Paragraph | Table)[] {
+function block(item: AgreementBlock, wide: boolean, first: boolean, centred = false): (Paragraph | Table)[] {
+  // On the cover, the parties are centred under the title.
+  if (centred && item.kind === "paragraph") return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: runs(item.text) })];
   switch (item.kind) {
     case "title":
       return [logo(), new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 32 })] })];
@@ -128,7 +131,7 @@ function block(item: AgreementBlock, wide: boolean, first: boolean): (Paragraph 
       return [sign(item.who, item.how)];
     case "contents":
       return [
-        new Paragraph({ spacing: { before: 240, after: 120 }, children: [new TextRun({ text: "CONTENTS", bold: true, font: FONT, size: 22 })] }),
+        new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "CONTENTS", bold: true, font: FONT, size: 22 })] }),
         ...item.clauses.map((clause) => new Paragraph({ spacing: { after: 40 }, children: [new TextRun({ text: clause, font: FONT, size: 18 })] })),
         new Paragraph({ children: [new PageBreak()] }),
       ];
@@ -152,8 +155,19 @@ function parts(blocks: AgreementBlock[]) {
 /** The filled agreement's text as a .docx file. */
 export async function agreementDocx(text: string, title: string) {
   const sections: ISectionOptions[] = [];
+  const { cover, rest } = splitCover(readAgreement(text));
+  // The cover: a page of its own, its logo, title and parties centred on it, top to bottom.
+  if (cover.length) {
+    sections.push({
+      properties: {
+        verticalAlign: VerticalAlignSection.CENTER,
+        page: { size: { orientation: PageOrientation.PORTRAIT }, margin: { top: TWIP, bottom: TWIP, left: TWIP, right: TWIP } },
+      },
+      children: cover.flatMap((item) => block(item, false, false, true)),
+    });
+  }
   let current: { wide: boolean; children: (Paragraph | Table)[] } | null = null;
-  for (const part of parts(readAgreement(text))) {
+  for (const part of parts(rest)) {
     // Portrait parts run on in one section; a wide schedule gets a landscape section of its own, and so does what follows it.
     const opens = !current || part.wide || current.wide;
     if (opens) {

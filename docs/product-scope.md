@@ -3692,6 +3692,12 @@ offer opens it as a document, as it will print.
   agreement… in the word doc as well"): the We Lodge logo from the blank agreement, centred above
   the title — on the page, in its PDF and in the Word file; on every agreement we draw up, our
   agreements with hotels and addenda included.
+- **A cover page** (the owner, 2026-12-01: "centre align this text… centre it on the page. Then move
+  contents onto the second page and the definitions will start on the third page"): the logo, the
+  title and the parties — everything before the contents — are centred, in the middle of the first
+  page; the contents have the second page to themselves, and clause 1 starts on the third. The same
+  in the PDF and the Word file; on screen the cover is centred above a line. An agreement whose
+  wording has no contents has no cover page.
 - **The blank agreement's wording (2026-12-01)** replaced the earlier text where they differ: invoices
   (not rates) quoted in the currency (4.5); amounts **inclusive of VAT** and exclusive of any increase
   (5); the cancellation fee on termination up to 90 days counts only payments the hotels **cannot
@@ -5321,6 +5327,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Hotels' terms on the rate card | **Built** (2026-11-27) | See the hotels' terms — a read-only popup over the rate card with each property's supplier contract and quotation payment and cancellation terms |
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |
+| §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |
