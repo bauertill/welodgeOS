@@ -8,7 +8,7 @@
  */
 
 /** The event's tabs by their address: "" is Properties. */
-export const eventTabSlugs = ["", "inventory", "deadlines", "position", "providers", "contractors", "details"] as const;
+export const eventTabSlugs = ["", "providers", "inventory", "deadlines", "position", "contractors", "details"] as const;
 export type EventTabSlug = (typeof eventTabSlugs)[number];
 export const eventTabLabels: Record<EventTabSlug, string> = {
   "": "Properties",

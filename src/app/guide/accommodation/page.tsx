@@ -113,7 +113,7 @@ export default async function AccommodationGuidePage() {
       <Section id="updates" number={6} title="Providers, updates and insights" icon="M7 8h10M7 12h6m-9 8 3-3h11a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v15Z">
         <div className="grid gap-3 md:grid-cols-2">
           <Card title="Providers">
-            The chains, management companies and landlords behind properties. Each event&apos;s Providers tab lists the ones on it, and Every provider there lists them all; a provider&apos;s page has its properties, contacts and every
+            The chains, management companies and landlords behind properties. Each event&apos;s Providers tab lists the ones on it. A provider&apos;s page has meeting notes and updates first, for general feedback from a meeting, with its contacts, properties and every
             visit to them. On a property, the Provider section shows its provider: Edit there to choose one or add a new one. Or ask Claude.
           </Card>
           <Card title="Updates">

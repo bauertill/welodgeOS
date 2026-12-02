@@ -18,11 +18,11 @@ import { api } from "~/trpc/react";
  */
 const tabs = [
   { slug: "", label: "Properties", hint: "What could we contract" },
+  // The landlords, chains and groups of its properties (the owner, 2026-12-01) — second, after Properties (2026-12-02).
+  { slug: "providers", label: "Providers", hint: "The landlords, chains and groups of its properties" },
   { slug: "inventory", label: "Inventory", hint: "What we hold and what we promised" },
   { slug: "deadlines", label: "Deadlines", hint: "What runs out soon" },
   { slug: "position", label: "Position", hint: "Where we are exposed" },
-  // The landlords, chains and groups of its properties (the owner, 2026-12-01).
-  { slug: "providers", label: "Providers", hint: "The landlords, chains and groups of its properties" },
   // Furniture, cleaning and other companies working on it (the owner, 2026-11-19).
   { slug: "contractors", label: "Contractors", hint: "The furniture, cleaning and other companies working on it" },
   // Last since 2026-10-13: set up once, rarely read.

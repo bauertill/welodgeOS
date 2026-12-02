@@ -13,7 +13,7 @@ type Provider = NonNullable<RouterOutputs["provider"]["byId"]>;
 type ContactDraft = { name: string; role: string; email: string; phone: string };
 
 /** A provider's own details: contacts and contracting details its properties can fall back on. */
-export function ProviderForm({ provider, backTo }: { provider: Provider; backTo?: string }) {
+export function ProviderForm({ provider, backTo, onDone }: { provider: Provider; backTo?: string; /** In a popup: closes it once saved; its properties are on the page instead. */ onDone?: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(provider.name);
   const [website, setWebsite] = useState(provider.website ?? "");
@@ -35,9 +35,10 @@ export function ProviderForm({ provider, backTo }: { provider: Provider; backTo?
     onSuccess: () => {
       setSaved(true);
       router.refresh();
+      onDone?.();
     },
   });
-  const remove = api.provider.remove.useMutation({ onSuccess: () => router.push(backTo ?? "/events") });
+  const remove = api.provider.remove.useMutation({ onSuccess: () => router.push(backTo ?? "/providers") });
 
   const setContact = (index: number, patch: Partial<ContactDraft>) => {
     setSaved(false);
@@ -46,7 +47,7 @@ export function ProviderForm({ provider, backTo }: { provider: Provider; backTo?
 
   return (
     <form
-      className="max-w-3xl space-y-5"
+      className={onDone ? "space-y-5" : "max-w-3xl space-y-5"}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate({
@@ -141,7 +142,7 @@ export function ProviderForm({ provider, backTo }: { provider: Provider; backTo?
         </div>
       </Fieldset>
 
-      <Fieldset title="Its properties" description="Choose the provider on a property's form to add it here.">
+      {!onDone && <Fieldset title="Its properties" description="Choose the provider on a property's form to add it here.">
         {provider.properties.length === 0 ? (
           <p className="text-ink-500 text-sm font-light">None yet.</p>
         ) : (
@@ -163,7 +164,7 @@ export function ProviderForm({ provider, backTo }: { provider: Provider; backTo?
             ))}
           </ul>
         )}
-      </Fieldset>
+      </Fieldset>}
 
       <FormError message={friendlyError(save.error) ?? friendlyError(remove.error)} />
       <div className="flex items-center gap-3">

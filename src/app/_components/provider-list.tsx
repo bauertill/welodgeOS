@@ -9,21 +9,28 @@ import { EmptyState, ScoutingStatusBadge, Table, Td, Th } from "~/app/_component
 import { api } from "~/trpc/react";
 
 /**
- * Every provider — landlord, chain or group (doc §3.9) — with its properties,
- * the events they are on and what we hold on it; searched by its name or a
- * property's; a new one added here or from a property.
+ * The providers — landlords, chains and groups (doc §3.9) — as one table: on an event's
+ * Providers tab, those with a property on the event and just those properties (the owner,
+ * 2026-12-02: "it should automatically come to this screen… providers are associated with an
+ * event"); without an event, every provider. Searched by its name or a property's; a new one
+ * added here or from a property.
  */
-export function ProviderList() {
+export function ProviderList({ eventId }: { eventId?: string }) {
   const router = useRouter();
   const providers = api.provider.overview.useQuery();
   const [q, setQ] = useState("");
   const [name, setName] = useState("");
-  const create = api.provider.create.useMutation({ onSuccess: (provider) => router.push(`/providers/${provider.id}`) });
+  const back = eventId ? `?back=${encodeURIComponent(`/events/${eventId}/providers`)}` : "";
+  const create = api.provider.create.useMutation({ onSuccess: (provider) => router.push(`/providers/${provider.id}${back}`) });
 
   const term = q.trim().toLowerCase();
-  const shown = (providers.data ?? []).filter(
-    (provider) => !term || provider.name.toLowerCase().includes(term) || provider.properties.some((property) => property.name.toLowerCase().includes(term)),
-  );
+  const rows = (providers.data ?? [])
+    .map((provider) => ({
+      ...provider,
+      properties: eventId ? provider.properties.filter((property) => property.scoutingEntries.some((entry) => entry.event.id === eventId)) : provider.properties,
+    }))
+    .filter((provider) => !eventId || provider.properties.length > 0)
+    .filter((provider) => !term || provider.name.toLowerCase().includes(term) || provider.properties.some((property) => property.name.toLowerCase().includes(term)));
 
   return (
     <div className="space-y-4">
@@ -45,140 +52,107 @@ export function ProviderList() {
       <FormError message={create.error ? friendlyError(create.error) : null} />
       {!providers.data ? (
         <p className="text-ink-500 text-sm font-light">Loading…</p>
-      ) : shown.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState
-          title={term ? "No provider matches" : "No providers yet"}
-          description={term ? "Try another name." : "Add one above, or choose a provider on a property's Details panel."}
+          title={term ? "No provider matches" : eventId ? "No providers on this event yet" : "No providers yet"}
+          description={term ? "Try another name." : "Add one above, or choose a property's provider in the Provider section of its page."}
         />
       ) : (
-        <Table>
-          <thead>
-            <tr>
-              <Th>Provider</Th>
-              <Th>Properties</Th>
-              <Th>Events</Th>
-              <Th className="text-right">Contacts</Th>
-              <Th className="text-right">Site visits</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((provider) => {
-              const events = [...new Map(provider.properties.flatMap((property) => property.scoutingEntries.map((entry) => [entry.event.id, entry.event.name] as const))).values()];
-              return (
-                <tr key={provider.id} className="border-ink-200/60 hover:bg-ink-50/50 border-b last:border-0">
-                  <Td>
-                    <Link href={`/providers/${provider.id}`} className="text-ink-900 hover:text-brand-700 font-medium">
-                      {provider.name}
-                    </Link>
-                  </Td>
-                  <Td>
-                    {provider.properties.length === 0 ? (
-                      <span className="text-ink-500">—</span>
-                    ) : (
-                      <span className="text-[13px] font-light">
-                        {provider.properties.slice(0, 3).map((property, index) => (
-                          <span key={property.id}>
-                            {index > 0 && ", "}
-                            <Link href={`/properties/${property.id}`} className="hover:text-brand-700">
-                              {property.name}
-                            </Link>
-                          </span>
-                        ))}
-                        {provider.properties.length > 3 && <span className="text-ink-500"> and {provider.properties.length - 3} more</span>}
-                      </span>
+        <>
+          {eventId && (
+            <p className="text-ink-500 text-xs font-light">
+              {rows.length} {rows.length === 1 ? "provider" : "providers"} with properties on this event. A provider added here shows on the event once one of its
+              properties is on it.
+            </p>
+          )}
+          <Table>
+            <thead>
+              <tr>
+                <Th>Provider</Th>
+                <Th>{eventId ? "Properties on this event" : "Properties"}</Th>
+                {!eventId && <Th>Events</Th>}
+                <Th className="text-right">Contacts</Th>
+                <Th className="text-right">Site visits</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((provider) => {
+                const events = [...new Map(provider.properties.flatMap((property) => property.scoutingEntries.map((entry) => [entry.event.id, entry.event.name] as const))).values()];
+                return (
+                  <tr key={provider.id} className="border-ink-200/60 hover:bg-ink-50/50 border-b last:border-0">
+                    <Td>
+                      <Link href={`/providers/${provider.id}${back}`} className="text-ink-900 hover:text-brand-700 font-medium">
+                        {provider.name}
+                      </Link>
+                    </Td>
+                    <Td>
+                      {provider.properties.length === 0 ? (
+                        <span className="text-ink-500">—</span>
+                      ) : (
+                        <span className="text-[13px] font-light">
+                          {provider.properties.slice(0, 3).map((property, index) => (
+                            <span key={property.id}>
+                              {index > 0 && ", "}
+                              <Link href={`/properties/${property.id}${back}`} className="hover:text-brand-700">
+                                {property.name}
+                              </Link>
+                            </span>
+                          ))}
+                          {provider.properties.length > 3 && <span className="text-ink-500"> and {provider.properties.length - 3} more</span>}
+                        </span>
+                      )}
+                    </Td>
+                    {!eventId && (
+                      <Td>
+                        <span className="text-ink-700 text-[13px] font-light">{events.join(", ") || "—"}</span>
+                      </Td>
                     )}
-                  </Td>
-                  <Td>
-                    <span className="text-ink-700 text-[13px] font-light">{events.join(", ") || "—"}</span>
-                  </Td>
-                  <Td>
-                    <span className="block text-right">{provider._count.contacts || "—"}</span>
-                  </Td>
-                  <Td>
-                    <span className="block text-right">{provider._count.siteVisits || "—"}</span>
-                  </Td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
+                    <Td>
+                      <span className="block text-right">{provider._count.contacts || "—"}</span>
+                    </Td>
+                    <Td>
+                      <span className="block text-right">{provider._count.siteVisits || "—"}</span>
+                    </Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        </>
       )}
     </div>
   );
 }
 
-/**
- * An event's providers (the owner, 2026-12-01: "add providers as a tab in the event"): each
- * landlord, chain or group with a property on the event — those properties with their status,
- * and its contacts — opening its page, whose back link returns here.
- */
-export function EventProviders({ eventId }: { eventId: string }) {
-  const providers = api.provider.forEvent.useQuery({ eventId });
-  const back = `?back=${encodeURIComponent(`/events/${eventId}`)}`;
-  if (!providers.data) return <p className="text-ink-500 text-sm font-light">Loading…</p>;
-  if (providers.data.length === 0) {
-    return (
-      <EmptyState
-        title="No providers on this event yet"
-        description="A property's provider is chosen in the Provider section of its page. Every provider is under Providers in the menu."
-      />
-    );
-  }
+/** A provider's properties, each with the events it is on and its status there — beside the provider's contacts on its page. */
+export function ProviderProperties({
+  properties,
+  backTo,
+}: {
+  properties: { id: string; name: string; city: string | null; scoutingEntries: { status: Parameters<typeof ScoutingStatusBadge>[0]["status"]; event: { id: string; name: string } }[] }[];
+  backTo?: string;
+}) {
+  if (properties.length === 0) return <p className="text-ink-500 text-sm font-light">None yet — choose this provider in the Provider section of a property&apos;s page.</p>;
+  const back = backTo ? `?back=${encodeURIComponent(backTo)}` : "";
   return (
-    <div className="space-y-3">
-      <p className="text-ink-500 text-xs font-light">
-        {providers.data.length} {providers.data.length === 1 ? "provider" : "providers"} with properties on this event.{" "}
-        <Link href="/providers" className="text-brand-700 hover:underline">
-          Every provider →
-        </Link>
-      </p>
-      <ul className="grid gap-4 md:grid-cols-2">
-        {providers.data.map((provider) => (
-          <li key={provider.id} className="border-ink-200/60 rounded-xl border bg-white p-5">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <Link href={`/providers/${provider.id}${back}`} className="text-ink-900 hover:text-brand-700 text-[15px] font-medium">
-                {provider.name} →
-              </Link>
-              {provider._count.siteVisits > 0 && (
-                <span className="text-ink-500 text-xs font-light">
-                  {provider._count.siteVisits} site {provider._count.siteVisits === 1 ? "visit" : "visits"}
+    <ul className="divide-ink-200/60 -my-2 divide-y">
+      {properties.map((property) => (
+        <li key={property.id} className="py-2.5">
+          <Link href={`/properties/${property.id}${back}`} className="text-ink-900 hover:text-brand-700 text-[13px] font-medium">
+            {property.name}
+          </Link>
+          {property.city && <span className="text-ink-500 text-xs font-light"> · {property.city}</span>}
+          {property.scoutingEntries.length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {property.scoutingEntries.map((entry) => (
+                <span key={entry.event.id} className="text-ink-500 flex items-center gap-1.5 text-[11px] font-light">
+                  {entry.event.name} <ScoutingStatusBadge status={entry.status} />
                 </span>
-              )}
-            </div>
-            <p className="text-ink-500 mb-1 text-xs">Properties on this event</p>
-            <ul className="mb-3 space-y-1">
-              {provider.properties.map((property) => (
-                <li key={property.id} className="flex items-center justify-between gap-2 text-[13px] font-light">
-                  <Link href={`/properties/${property.id}${back}`} className="hover:text-brand-700 min-w-0 truncate">
-                    {property.name}
-                    {property.city && <span className="text-ink-500"> · {property.city}</span>}
-                  </Link>
-                  {property.scoutingEntries[0] && <ScoutingStatusBadge status={property.scoutingEntries[0].status} />}
-                </li>
               ))}
-            </ul>
-            <p className="text-ink-500 mb-1 text-xs">Contacts</p>
-            {provider.contacts.length === 0 ? (
-              <p className="text-ink-500 text-xs font-light">None recorded — add them on its page.</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {provider.contacts.map((contact) => (
-                  <li key={contact.id} className="text-[13px] font-light">
-                    <span className="text-ink-900 font-medium">{contact.name}</span>
-                    {contact.role && <span className="text-ink-500"> · {contact.role}</span>}
-                    {contact.email && (
-                      <a href={`mailto:${contact.email}`} className="text-brand-700 block text-xs">
-                        {contact.email}
-                      </a>
-                    )}
-                    {contact.phone && <span className="text-ink-500 block text-xs">{contact.phone}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
