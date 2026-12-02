@@ -696,6 +696,7 @@ via Claude"**, so a change made through Claude is told from one made by hand.
 | Contracts (by event, property, client, contractor or request), and one in full | Record a hotel's quotation; register a contract with its payments and cancellation deadlines; fill in or correct a contract, add a payment or a deadline |
 | Providers (chains, landlords); site visit reports on a property or provider, and one in full | Add a provider, set a property's provider; post a site visit report (§3.12) on the properties visited, or correct one |
 | An event's contractors (§3.11), and one in full | Add a contractor to an event's Contractors tab — with contacts, contracting details and the properties it serves (a name already on the event is refused); fill it in or correct it (contacts are only added, never removed); record a property it serves; record its quote (a total, or line by line — vehicles, services); keep a link on it; post an update or create a task about it |
+| A client's rooming list at an event, with its issues and changes since the last version (§6.9) | Check a client's rooming list file against it, then update it and save it as the next version |
 
 **From a PDF** (the owner, 2026-11-20: "I will upload a PDF and it should read it and add the
 data onto OS" — for the whole team). In Claude, with the WeLodge OS connector on, the person
@@ -719,6 +720,24 @@ rooms* picks them, through the same rules, ledger and undo), and **make or chang
 payments, cancellation, inclusions, conditions, how long it holds), exactly as the offer popup
 does: its rooms requested, blocked once the agreement is marked sent. Before either it shows the
 person what it will do and waits for their yes, and never invents a rate, a date or a term.
+
+**Rooming lists** (the owner, 2026-12-02: "can the MCP please upload and update rooming lists,
+also identify issues and changes if it's a new version"). The person drops a client's rooming
+list into Claude — their Excel, a CSV, a PDF, an email — and names the client. Claude reads it
+stay by stay and **checks it against the client's list in OS** without changing anything
+(*check_rooming_list*, the same check as *Read the client's Excel*, §6.9): what it would add,
+what it would change and how (dates, room, sharing, arrival), what is already right, what cannot
+be placed and why (not booked, outside the booking, no room left, too many for the room, no
+name), who is on the list but not in the file, and problems in the file itself (the same person
+twice on overlapping dates). It shows the person this and waits for their yes, then **updates
+the list** (*update_rooming_list*) — each stay by the same rules as typing it in; guests missing
+from the file are taken out only when the person says the file is the whole list — and **saves
+it as the client's next version** (V2, V3…), so the account managers are told as on any saved
+version, and says **what changed since the last version**. *get_rooming_list* shows a client's
+list at any time with its issues: nights nobody is named for, extension requests, too many
+guests for a room, the same guest in two rooms at once, missing passport or other details the
+list asks for, and which version each property was last sent. Sending the list to the hotel
+stays on the site.
 
 **It cannot** delete anything, buy or sell rooms, take or extend options, mark an agreement sent or
 signed, or mark a request Contracted on registering its contract — those stay on the site, by
@@ -4680,7 +4699,7 @@ differs (dates, room, sharing, arrival); **already right**; **not placed**, in r
 sheet's row and why — *no "Suite" booked (booked: ROH)*, *outside the booking (these rooms are
 booked 10 Jul – 30 Jul 2028)*, *no room left: all 5 matching rooms are taken*, *3 guests but these
 rooms sleep 2*, no name, check-out before check-in; and **on the list but not in the file**, with
-a tick to take them out when the file is the whole list. A room number we do not know yet is a
+a tick to take them out when the file is the whole list — the rooms they leave are then free for the file's own stays (2026-12-02). A room number we do not know yet is a
 warning, and the stay is placed by its type. *Apply to the rooming list* makes the changes —
 each on its own, the same rules as typing them in — and says what was added, changed and taken
 out; the request's history records the file. What was not placed stays to be fixed in the file
