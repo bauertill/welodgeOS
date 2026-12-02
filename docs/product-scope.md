@@ -1603,7 +1603,7 @@ provider, we should have a space where the information relating to that provider
 we should be able to add a provider there and then see all our providers and their
 information"; before, a provider was reached only through an event). **Providers belong to
 events** (the owner, 2026-12-02: "providers are associated with an event"): each event's
-**Providers** tab, between Position and Contractors, opens straight on the table of the
+**Providers** tab, second after Properties (moved 2026-12-02), opens straight on the table of the
 providers with a property on that event — those properties, how many contacts and site visits
 each has — searched by its name or a property's, with **+ Add provider** (a new provider shows on
 the event once one of its properties is on it). It is not in the left-hand menu (taken out
