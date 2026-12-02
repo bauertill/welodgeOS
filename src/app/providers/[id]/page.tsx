@@ -2,7 +2,6 @@ import { notFound, redirect } from "next/navigation";
 
 import { ClientEmails } from "~/app/_components/client-emails";
 import { ProviderAside } from "~/app/_components/provider-page";
-import { SiteVisitList } from "~/app/_components/site-visits";
 import { Card, PageHeader } from "~/app/_components/ui";
 import { UpdateThread } from "~/app/_components/update-thread";
 import { auth } from "~/server/auth";
@@ -14,7 +13,7 @@ export const metadata = { title: "Provider" };
  * A provider's page (doc §3.9; laid out again 2026-12-02, the owner: "meeting notes, updates,
  * these should be at the top, maybe the contact card on the right and the properties below
  * it"): on the left, meeting notes and updates first — what the provider tells us about all its
- * properties — then site visits and emails; on the right, its contacts, its properties and its
+ * properties — then emails (site visits are on each property, 2026-12-02); on the right, its contacts, its properties and its
  * details.
  */
 export default async function ProviderPage({
@@ -55,10 +54,6 @@ export default async function ProviderPage({
               For what {provider.name} tells us that is not about one property — a meeting, a call, general feedback. They show on each of its properties too.
             </p>
             <UpdateThread providerId={provider.id} />
-          </Card>
-          <Card>
-            <h2 className="text-ink-900 mb-3 text-[15px] font-medium">Site visits</h2>
-            <SiteVisitList providerId={provider.id} />
           </Card>
           {/* Every email the team has with its people and its properties', from connected Gmail (§3.9, 2026-12-01). */}
           <Card>
