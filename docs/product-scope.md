@@ -1601,20 +1601,29 @@ for the exception, not the rule.
 **Providers have a section of their own** (the owner, 2026-12-01: "when a property has a
 provider, we should have a space where the information relating to that provider can be found…
 we should be able to add a provider there and then see all our providers and their
-information"; before, a provider was reached only through an event). **Every provider** —
-not in the left-hand menu (taken out 2026-12-02, the owner: "remove providers here"), but
-opened from *Every provider →* on an event's Providers tab — lists every provider with its properties, the events they are on, and how many
-contacts and site visits it has, searched by its name or a property's, and **+ Add provider**.
-A provider's page — its contacts, contracting details, properties, site visits and updates —
-is renamed, edited or deleted there; its back link returns to the event it was opened from, or
-to Providers. On a property's page, **Provider** is the first section of the Details panel after
-the notes, always open: the provider's name (to its page), website, notes, contacts and its
-other properties — or *None yet*; **Edit** there chooses the provider or adds a new one. On the
-Properties tab, **Every provider** filters an event's list down to one chain's hotels, and a
-provider is still opened from its name on a property's row or in the side panel. Each event has a **Providers** tab too (the owner, 2026-12-01: "add providers as a tab in
-the event. It's related to an event"), between Position and Contractors: each provider with a
-property on the event, those properties with their status, and its contacts; its page's back
-link returns to the event.
+information"; before, a provider was reached only through an event). **Providers belong to
+events** (the owner, 2026-12-02: "providers are associated with an event"): each event's
+**Providers** tab, between Position and Contractors, opens straight on the table of the
+providers with a property on that event — those properties, how many contacts and site visits
+each has — searched by its name or a property's, with **+ Add provider** (a new provider shows on
+the event once one of its properties is on it). It is not in the left-hand menu (taken out
+2026-12-02). Every provider, across events, is at /providers — where a provider with no
+property on any event goes back to.
+
+**A provider's page** (laid out again 2026-12-02, the owner: "meeting notes, updates, these
+should be at the top, maybe the contact card on the right and the properties below it"): on
+the left, **Meeting notes and updates** first — what the provider tells us that is not about
+one property: a meeting (*+ Meeting feedback*), a call, general feedback — then its site visits
+and its emails. On the right, its **Contacts**, then its **Properties**, each with the events it is
+on and its status there, then its **Details**: website, notes and the contracting details that
+are filled. *Edit* on Contacts or Details opens the provider's form in a popup — name, website,
+notes, contracting details, contacts — where it is also deleted. Its back link returns to the
+event it was opened from, or the Providers tab of its properties' event. On a property's page,
+**Provider** is the first section of the Details panel after the notes, always open: the
+provider's name (to its page), website, notes, contacts and its other properties — or *None
+yet*; **Edit** there chooses the provider or adds a new one. On the Properties tab, **Every
+provider** filters an event's list down to one chain's hotels, and a provider is still opened
+from its name on a property's row or in the side panel.
 
 **2. Agreed for this event — per event, never overwriting another event's.** These live
 on the property's entry in the event's list (§3.5), beside its status:
@@ -5345,6 +5354,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Hotels' terms on the rate card | **Built** (2026-11-27) | See the hotels' terms — a read-only popup over the rate card with each property's supplier contract and quotation payment and cancellation terms |
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |
+| §3.9 Provider page layout, event Providers table | **Built** (2026-12-02) | The event's Providers tab is the providers table for that event, with search and *+ Add provider*; a provider's page has meeting notes and updates first, then site visits and emails, with contacts, properties (events and statuses) and details on the right, edited in a popup |
 | §3.9 / §4.10 Property and provider emails, event Providers tab | **Built** (2026-12-01) | Emails with property and provider contacts brought in from connected Gmail; an *Emails* tab on each property (one contact to choose) and *Emails* on each provider's page; Claude reads them; a *Providers* tab on each event |
 | §3.9 Property and provider pages, 2026-12-01 | **Built** | The page of every provider with *+ Add provider* (out of the menu 2026-12-02); a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |

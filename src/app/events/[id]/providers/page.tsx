@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { EventTabs } from "~/app/_components/event-tabs";
-import { EventProviders } from "~/app/_components/provider-list";
+import { ProviderList } from "~/app/_components/provider-list";
 import { PageHeader } from "~/app/_components/ui";
 import { formatRange } from "~/lib/format";
 import { auth } from "~/server/auth";
@@ -20,7 +20,7 @@ export default async function EventProvidersPage({ params }: { params: Promise<{
     <>
       <PageHeader back={{ href: "/events", label: "All events" }} title={event.name} subtitle={`Providers · ${formatRange(event.startDate, event.endDate)}`} />
       <EventTabs eventId={event.id} />
-      <EventProviders eventId={event.id} />
+      <ProviderList eventId={event.id} />
     </>
   );
 }

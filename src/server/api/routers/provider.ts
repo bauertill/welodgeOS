@@ -51,7 +51,7 @@ export const providerRouter = createTRPCRouter({
         _count: { select: { contacts: true, updates: true, siteVisits: true } },
         properties: {
           orderBy: { name: "asc" },
-          select: { id: true, name: true, city: true, scoutingEntries: { select: { event: { select: { id: true, name: true } } } } },
+          select: { id: true, name: true, city: true, scoutingEntries: { select: { status: true, event: { select: { id: true, name: true } } } } },
         },
       },
     }),
@@ -82,7 +82,10 @@ export const providerRouter = createTRPCRouter({
       where: { id: input.id },
       include: {
         contacts: { orderBy: { name: "asc" } },
-        properties: { orderBy: { name: "asc" }, select: { id: true, name: true, city: true, type: true } },
+        properties: {
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, city: true, type: true, scoutingEntries: { select: { status: true, event: { select: { id: true, name: true } } } } },
+        },
       },
     }),
   ),
