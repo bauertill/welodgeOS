@@ -11,8 +11,8 @@ import { api } from "~/trpc/react";
 
 // Properties has no standalone section — a property belongs to the event(s)
 // it is scouted for, so it is browsed and managed from inside an event's own
-// tab, not as a global list (doc §3.5). Providers have their own page since
-// 2026-12-01 (doc §3.9): a landlord or chain is dealt with across events.
+// tab, not as a global list (doc §3.5). Providers likewise: each event's
+// Providers tab, which links to the page of every provider (doc §3.9).
 export const navItems = [
   { href: "/", label: "Dashboard" },
   { href: "/events", label: "Events" },
@@ -20,8 +20,6 @@ export const navItems = [
   { href: "/tasks", label: "Tasks" },
   // What the whole team should see (doc §2.6, the team 2026-11-17).
   { href: "/updates", label: "Updates" },
-  // Landlords, chains and groups, with their contacts and properties (doc §3.9, the owner 2026-12-01).
-  { href: "/providers", label: "Providers" },
 ] as const;
 
 /**
