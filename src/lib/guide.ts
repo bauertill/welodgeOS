@@ -89,6 +89,7 @@ export const guideSections: GuideSection[] = [
       "**Sales → Clients** searches as you type. *Companies* finds a client by name, email, website or anyone who works there; *People* lists every contact.",
       "A client's page holds its details, **contacts**, sales requests, **contracts**, Updates and Emails.",
       "**Give every contact an email address.** That is how their Gmail emails find the client.",
+      "**+ Add client** takes the company and, under it, its **contacts** — *+ Another contact* for more. Fill them in there and then; nothing to come back for.",
       "A company we have never dealt with can be added straight from the new-request form: **+ A client we have not dealt with yet**.",
     ],
     shots: [

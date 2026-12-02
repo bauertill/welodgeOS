@@ -2563,6 +2563,14 @@ client's page, and the history says which was added, changed or removed and what
 A person belongs to one client: someone who moves company is removed from one and added to
 the other.
 
+**Contacts are added with the client** (Megan and the owner, 2026-12-02: "when I add a company as a
+client, there's no option to immediately add a contact"). *+ Add client* on Sales › Clients has a
+*Contacts* section under the company — name, title, email, mobile and phone, and *+ Another
+contact* for more — all optional and saved with the company in one go, each with the company's
+account manager. A row with details but no name is refused, saying so. Type, priority and comments
+are set on the client's page afterwards. (The new-client popup on a sales request already takes the
+person asking.)
+
 **Where it lives.** **Sales** in the menu opens a panel, as *Events* does, with two pages:
 **Requests** — the sales requests (§4.11), with how many are open — and **Clients**, the
 clients and the people there. When follow-ups are due or overdue, the panel says how many
@@ -5787,7 +5795,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 Nearby dining and convenience store | **Built, not yet seen working** | Built to Google's Places service and tested only without a key (the laptop has none); needs Places switched on for the live key. Travel times to the event's places of interest also shown in the side panel |
 | §3.9 Monday import | **Not built** | Decided later, as agreed |
 | §5.5 Client map links | **Specified, not built** | Nothing can be shared with a client today |
-| §4.10 Clients and contacts | **Built** | Category, account manager, general phone, email and website; contacts with title, email, mobile, phone, type, priority, account manager and comments, added, edited and removed on the client's page; every change in the client's history |
+| §4.10 Clients and contacts | **Built** | Category, account manager, general phone, email and website; contacts with title, email, mobile, phone, type, priority, account manager and comments, added, edited and removed on the client's page, and added with the client on *+ Add client* (2026-12-02); every change in the client's history |
 | §4.10 Search by company or person | **Built** | Companies view finds a client by its own details or any of its contacts, and names who matched; People view lists every contact with their company. 50 to a page, with page numbers and the total (2026-11-12) |
 | §4.10 Private person as a client | **Built** (2026-11-11) | *A company / A private person* on Add client and on the new-client popup from a sales request (the owner: "add a person's details that's not associated to a company"). The client is named after the person, category *Private person*, and they are its one contact — so requests, emails, contracts and rooms work as for a company. People list says *Private person* in the Client column. A taken name is refused in plain words |
 | §4.10 Emails from Gmail | **Built** (2026-11-10) | Connect Gmail on My profile, and a card on every page until connected (Not now = a day) (read-only, key encrypted); only emails with a client contact brought in — the last month at first, then what is new, a new contact's last month at the next sync; kept once across mailboxes, as text with attachment names; on each request's Emails tab and the client's page (one contact to choose); synced on opening (10 min), Sync now and every morning; Claude can read them. Google set up and the owner's mailbox connected on staging, 2026-11-10; each colleague connects theirs on the live site |

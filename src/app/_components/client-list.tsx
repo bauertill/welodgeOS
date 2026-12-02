@@ -463,6 +463,13 @@ function AddCompany({ toggle, onDone }: { toggle: React.ReactNode; onDone: () =>
   const [accountManagerId, setAccountManagerId] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The people we talk to there, added with the company (the owner, 2026-12-02).
+  const emptyContact = { name: "", title: "", email: "", mobile: "", phone: "" };
+  const [contacts, setContacts] = useState([emptyContact]);
+  const setContact = (index: number, key: keyof typeof emptyContact) => (e: { target: { value: string } }) =>
+    setContacts((current) => current.map((one, i) => (i === index ? { ...one, [key]: e.target.value } : one)));
+  const named = contacts.filter((one) => one.name.trim());
+  const nameless = contacts.some((one) => !one.name.trim() && (one.email.trim() || one.title.trim() || one.mobile.trim() || one.phone.trim()));
 
   const create = api.clients.create.useMutation({
     onSuccess: () => {
@@ -511,12 +518,52 @@ function AddCompany({ toggle, onDone }: { toggle: React.ReactNode; onDone: () =>
           <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
+      <div className="border-ink-200/60 mt-5 border-t pt-4">
+        <h3 className="text-ink-900 text-[15px] font-medium">Contacts</h3>
+        <p className="text-ink-500 mb-3 text-xs font-light">Optional — the people we talk to there. More can be added on their page later.</p>
+        <div className="space-y-3">
+          {contacts.map((contact, index) => (
+            <div key={index} className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_1fr_auto]">
+              <Field label="Name">
+                <Input value={contact.name} onChange={setContact(index, "name")} placeholder="Michelle Marchingo" />
+              </Field>
+              <Field label="Title">
+                <Input value={contact.title} onChange={setContact(index, "title")} placeholder="Production Manager" />
+              </Field>
+              <Field label="Email">
+                <Input type="email" value={contact.email} onChange={setContact(index, "email")} placeholder="name@company.com" />
+              </Field>
+              <Field label="Mobile">
+                <Input value={contact.mobile} onChange={setContact(index, "mobile")} placeholder="+61 417 760 667" />
+              </Field>
+              <Field label="Phone">
+                <Input value={contact.phone} onChange={setContact(index, "phone")} />
+              </Field>
+              {contacts.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setContacts((current) => current.filter((_, i) => i !== index))}
+                  className="text-ink-400 hover:text-ink-700 mb-2 px-1 text-sm"
+                  aria-label="Remove this contact"
+                >
+                  ×
+                </button>
+              ) : (
+                <span />
+              )}
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={() => setContacts((current) => [...current, emptyContact])} className="text-brand-700 hover:text-brand-800 mt-3 text-[13px] font-medium">
+          + Another contact
+        </button>
+      </div>
       <div className="mt-4 space-y-2">
-        <FormError message={error} />
+        <FormError message={error ?? (nameless ? "Give each contact a name, or clear their row." : null)} />
         <div className="flex gap-2">
           <Button
             type="button"
-            disabled={!name.trim() || create.isPending}
+            disabled={!name.trim() || nameless || create.isPending}
             onClick={() =>
               create.mutate({
                 name,
@@ -524,6 +571,7 @@ function AddCompany({ toggle, onDone }: { toggle: React.ReactNode; onDone: () =>
                 notes: notes || undefined,
                 category: category || null,
                 accountManagerId: accountManagerId || null,
+                contacts: named.map((one) => ({ ...one, accountManagerId: accountManagerId || null })),
               })
             }
           >
