@@ -69,7 +69,7 @@ export const plainMentions = (body: string) => body.replace(MENTION_PATTERN, "@$
  * their contracting details, a rate card answered, a hotel's own form.
  * Everything else stays in the bell.
  */
-export const CLIENT_ACTION_KINDS: NotificationKind[] = ["SALES_NEEDS_SENT", "SALES_CONTRACTING_SENT", "RATE_CARD_ANSWERED", "ROOMING_SUBMITTED", "PROPERTY_CONTRACTING_SENT"];
+export const CLIENT_ACTION_KINDS: NotificationKind[] = ["SALES_NEEDS_SENT", "SALES_CONTRACTING_SENT", "RATE_CARD_ANSWERED", "ROOMING_SUBMITTED", "PROPERTY_CONTRACTING_SENT", "GUEST_ISSUE"];
 export const EMAILED_KINDS: NotificationKind[] = ["TASK_MENTION", "UPDATE_MENTION", "PAYMENT_DUE", "CANCELLATION_DUE", ...CLIENT_ACTION_KINDS];
 
 /**

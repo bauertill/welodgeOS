@@ -20,6 +20,7 @@ import {
 import { positionOf } from "~/lib/position";
 import type { BlockNight } from "~/lib/stock-blocks";
 import { guestName } from "~/lib/rooming";
+import { readinessOf } from "~/lib/inspections";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { ensureBlockTasks } from "~/server/block-task";
 import { settleExtensions } from "~/server/rooming";
@@ -1160,12 +1161,37 @@ export const inventoryRouter = createTRPCRouter({
       const stays = shownSlots.length
         ? await ctx.db.roomingStay.findMany({
             where: { slotId: { in: shownSlots }, removedAt: null, checkIn: { lt: input.checkOut }, checkOut: { gt: input.checkIn } },
-            select: { slotId: true, checkIn: true, checkOut: true, guests: true, arrival: true },
+            select: { slotId: true, checkIn: true, checkOut: true, guests: true, arrival: true, guestLinkSentAt: true, checkedInAt: true, checkedOutAt: true, keyHandedOver: true, passports: true },
             orderBy: { checkIn: "asc" },
           })
         : [];
+      // Where each room stands for its guests (the owner 2026-11-30: "when we hover over a name, can we
+      // please see the room status"): its inspection and defects at the event (doc §6.10).
+      const stayedSlots = [...new Set(stays.map((stay) => stay.slotId))];
+      const [inspections, defects] = stayedSlots.length
+        ? await Promise.all([
+            ctx.db.inspection.findMany({ where: { eventId: input.eventId, slotId: { in: stayedSlots } }, orderBy: { createdAt: "desc" }, select: { slotId: true, status: true, kind: true, scheduledOn: true, finishedAt: true } }),
+            ctx.db.defect.findMany({ where: { eventId: input.eventId, slotId: { in: stayedSlots } }, select: { slotId: true, severity: true, status: true } }),
+          ])
+        : [[], []];
+      const roomStatus = (slotId: string) => {
+        const latest = inspections.find((one) => one.slotId === slotId) ?? null;
+        const own = defects.filter((one) => one.slotId === slotId);
+        return {
+          readiness: readinessOf(latest, own),
+          inspection: latest && { status: latest.status, kind: latest.kind, on: latest.finishedAt ?? latest.scheduledOn },
+          openDefects: own.filter((one) => one.status !== "CHECKED" && one.severity !== "DOCUMENT").length,
+        };
+      };
       const guests = stays
         .map((stay) => ({
+          ...roomStatus(stay.slotId),
+          linkSent: stay.guestLinkSentAt,
+          checkedInAt: stay.checkedInAt,
+          checkedOutAt: stay.checkedOutAt,
+          keyHandedOver: stay.keyHandedOver,
+          passports: Array.isArray(stay.passports) ? stay.passports.length : 0,
+          guestCount: Array.isArray(stay.guests) ? stay.guests.length : 0,
           slotId: stay.slotId,
           checkIn: dayKey(stay.checkIn),
           checkOut: dayKey(stay.checkOut),

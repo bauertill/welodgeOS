@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { AddToList } from "~/app/_components/add-to-list";
 import { EventTabs } from "~/app/_components/event-tabs";
+import { RoomingSubmittedNotice } from "~/app/_components/rooming-list";
 import {
   ScoutingList,
   ScoutingStatusKey,
@@ -59,6 +60,8 @@ export default async function EventPropertiesPage({
       />
 
       <EventTabs eventId={event.id} />
+
+      <RoomingSubmittedNotice eventId={event.id} />
 
       <ScoutingList eventId={event.id} places={places} layers={event.mapLayers} />
 

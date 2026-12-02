@@ -477,6 +477,7 @@ export function MasterRoomingList({ propertyId, eventId: chosen }: { propertyId:
   const next = (master.version ?? 0) + 1;
   return (
     <div className="space-y-4">
+      <RoomingSubmittedNotice eventId={current} propertyId={propertyId} />
       <div className="border-ink-200/60 rounded-xl border bg-white px-4 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -760,8 +761,9 @@ function SheetRow({
   const cell = "px-1 py-1 align-top";
   const input = `w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-[13px] outline-none hover:border-ink-200 focus:border-brand-400 focus:bg-white ${removed ? "line-through text-ink-400" : "text-ink-900"}`;
   const small = "w-full rounded border border-transparent bg-transparent px-2 py-0.5 text-[11px] text-ink-700 outline-none hover:border-ink-200 focus:border-brand-400 focus:bg-white";
-  const tone = removed ? "bg-[#fdecec]" : stay?.sinceSent ? "bg-[#fff4e0]" : !stay ? "bg-white" : "";
   const extra = stay && !removed && stay.extraNights > 0;
+  // An extension waiting on nights we do not hold yet is highlighted in yellow so it cannot be missed (the owner 2026-12-01).
+  const tone = removed ? "bg-[#fdecec]" : extra ? "bg-[#fff7c2]" : stay?.sinceSent ? "bg-[#fff4e0]" : !stay ? "bg-white" : "";
   const message =
     problem ??
     (extra
@@ -855,7 +857,12 @@ function SheetRow({
         <tr className={`${tone} ${last ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId}>
           <td className="bg-white" />
           <td colSpan={columns + 5} className="px-3 pb-2 text-xs">
-            {message && <p className={problem ? "text-[#c03654]" : "font-medium text-[#2a4f9c]"}>{message}</p>}
+            {message &&
+              (problem ? (
+                <p className="text-[#c03654]">{message}</p>
+              ) : (
+                <p className="inline-block rounded-md border border-[#e6c200] bg-[#ffe45c] px-2 py-1 font-semibold text-[#5c4500]">⚠ {message}</p>
+              ))}
             {flag && !problem && <p className="font-medium text-[#b45309]">{flag}</p>}
           </td>
         </tr>
@@ -1334,9 +1341,9 @@ function AskFor({ salesRequestId, fields }: { salesRequestId: string; fields: st
   return (
     <div className="border-ink-200/60 mt-3 border-t pt-3">
       <p className="text-ink-900 text-[13px] font-medium">Also ask for, per guest</p>
-      <p className="text-ink-500 text-xs font-light">Name and arrival are always asked. Some properties and countries need more — Japan, for one, asks for foreign guests&rsquo; passport details.</p>
+      <p className="text-ink-500 text-xs font-light">Name, arrival and each guest&rsquo;s own email are always asked — the email is where their check-in information goes. Some properties and countries need more — Japan, for one, asks for foreign guests&rsquo; passport details.</p>
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-        {roomingExtraFields.map((field) => (
+        {roomingExtraFields.filter((field) => field.key !== "email").map((field) => (
           <label key={field.key} className="text-ink-700 flex items-center gap-1.5 text-[13px]">
             <input
               type="checkbox"
@@ -1345,7 +1352,7 @@ function AskFor({ salesRequestId, fields }: { salesRequestId: string; fields: st
               onChange={(e) =>
                 set.mutate({
                   salesRequestId,
-                  fields: roomingExtraFields.map((one) => one.key).filter((key) => (key === field.key ? e.target.checked : fields.includes(key))),
+                  fields: roomingExtraFields.map((one) => one.key).filter((key) => key === "email" || (key === field.key ? e.target.checked : fields.includes(key))),
                 })
               }
               className="accent-brand-500"
@@ -1604,5 +1611,56 @@ function SendToProperty({
         </div>
       </form>
     </Popup>
+  );
+}
+
+const submittedAt = (at: Date | string) =>
+  new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * "When a rooming list is submitted, make a notification on the event and then the property" (the
+ * owner 2026-12-01). Every client's list submitted since a property's master list was last sent to
+ * it; it stays until the next version is sent to the property. On the event's page, all of them;
+ * on a property's page (`propertyId`), its own.
+ */
+export function RoomingSubmittedNotice({ eventId, propertyId }: { eventId: string; propertyId?: string }) {
+  const notices = api.rooming.submittedNotSent.useQuery({ eventId, propertyId });
+  if (!notices.data?.length) return null;
+  return (
+    <div className="mb-5 rounded-xl border border-[#e6c200] bg-[#fff7c2] px-4 py-3" role="status">
+      <p className="text-[14px] font-semibold text-[#5c4500]">
+        📋 {propertyId ? "Rooming list submitted — not sent to the property yet" : "Rooming lists submitted — not sent to the hotels yet"}
+      </p>
+      <ul className="mt-1.5 space-y-1 text-[13px] text-[#5c4500]">
+        {notices.data.map((notice) => (
+          <li key={notice.propertyId}>
+            {!propertyId && (
+              <a href={`/properties/${notice.propertyId}?event=${eventId}#rooming`} className="font-semibold underline-offset-2 hover:underline">
+                {notice.property}
+              </a>
+            )}
+            {!propertyId && ": "}
+            {notice.submissions.map((one, i) => (
+              <span key={one.clientId}>
+                {i > 0 && " · "}
+                {one.salesRequestId ? (
+                  <a href={`/sales/${one.salesRequestId}#rooming`} className="font-medium underline-offset-2 hover:underline">
+                    {one.client}
+                  </a>
+                ) : (
+                  <span className="font-medium">{one.client}</span>
+                )}{" "}
+                V{one.number}, {one.byClient ? "submitted" : "saved by the team"} {submittedAt(one.at)}
+              </span>
+            ))}
+            {!propertyId && (
+              <a href={`/properties/${notice.propertyId}?event=${eventId}#rooming`} className="ml-2 font-medium text-[#7a5c00] hover:underline">
+                Send the hotel its list →
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

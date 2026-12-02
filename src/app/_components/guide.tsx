@@ -3,12 +3,63 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { firstDay, guideSections, journey, stuck, type GuideSection, type GuideShot } from "~/lib/guide";
+import { firstDay, guideSections, journey, stuck, type GuideQuestion, type GuideSection, type GuideShot } from "~/lib/guide";
+import { operationsJourney, operationsSections, operationsStuck } from "~/lib/guide-operations";
 
 /**
- * The sales team's guide (doc §2.11): searchable, so someone stuck finds the
- * answer without asking. The words are in src/lib/guide.ts.
+ * The guides (doc §2.11): searchable, so someone stuck finds the answer without asking, with a
+ * contents to jump to any section — on a phone too. The words are in src/lib/guide.ts (sales) and
+ * src/lib/guide-operations.ts (operations).
  */
+
+type Step = { stage: string; you: string; section: string };
+type Book = {
+  team: string;
+  title: string;
+  intro: string;
+  placeholder: string;
+  sections: GuideSection[];
+  stuck: GuideQuestion[];
+  journey: { title: string; note?: string; steps: readonly Step[] };
+  firstDay: boolean;
+  quick: [string, string][];
+};
+
+const books: Record<"sales" | "operations", Book> = {
+  sales: {
+    team: "Sales team",
+    title: "The sales guide",
+    intro: "From the first enquiry to the signed agreement — every step, with pictures. Stuck? Search for what you are trying to do.",
+    placeholder: "Search the guide — e.g. offer ran out, addendum, Gmail",
+    sections: guideSections,
+    stuck,
+    journey: { title: "The journey of a request", note: "Any open request can be closed as Lost/Declined, and reopened.", steps: journey },
+    firstDay: true,
+    quick: [
+      ["I'm stuck", "stuck"],
+      ["Your first day", "first-day"],
+      ["The journey", "journey"],
+      ["Words we use", "words"],
+    ],
+  },
+  operations: {
+    team: "Operations team",
+    title: "The operations guide",
+    intro: "From the rooming lists to the check-out report — inspections, defects, the guests' pages, check-in and check-out. Jump to a section, or search for what you are trying to do.",
+    placeholder: "Search the guide — e.g. speed test, not ready, QR card, key",
+    sections: operationsSections,
+    stuck: operationsStuck,
+    journey: { title: "The life of a stay", note: "Each step links to its section.", steps: operationsJourney },
+    firstDay: false,
+    quick: [
+      ["I'm stuck", "stuck"],
+      ["The life of a stay", "journey"],
+      ["Words we use", "words"],
+      ["Doing an inspection", "inspecting"],
+      ["Check-in", "check-in"],
+    ],
+  },
+};
 
 const words = (query: string) => query.toLowerCase().split(/\s+/).filter((word) => word.length > 1);
 
@@ -52,7 +103,8 @@ const sectionText = (section: GuideSection) =>
 
 const matches = (text: string, terms: string[]) => terms.every((term) => text.toLowerCase().includes(term));
 
-export function Guide() {
+export function Guide({ book: which = "sales" }: { book?: keyof typeof books }) {
+  const book = books[which];
   const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState<GuideShot | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -73,15 +125,15 @@ export function Guide() {
 
   const results = useMemo(() => {
     if (!terms.length) return null;
-    const questions = stuck.filter((item) => matches(`${item.question} ${item.answer}`, terms));
-    const sections = guideSections
+    const questions = book.stuck.filter((item) => matches(`${item.question} ${item.answer}`, terms));
+    const sections = book.sections
       .filter((section) => matches(sectionText(section), terms))
       .map((section) => ({
         section,
         lines: [...(section.steps ?? []), ...(section.points ?? []), ...(section.tips ?? [])].filter((line) => terms.some((term) => line.toLowerCase().includes(term))).slice(0, 3),
       }));
     return { questions, sections };
-  }, [terms]);
+  }, [terms, book]);
 
   const go = (id: string) => {
     setQuery("");
@@ -98,10 +150,10 @@ export function Guide() {
         <Link href="/guide" className="relative text-[13px] font-light text-white/80 hover:text-white hover:underline">
           ← All guides
         </Link>
-        <p className="mt-4 text-[12px] font-medium tracking-[0.18em] text-white/70 uppercase">WeLodge OS · Sales team</p>
-        <h1 className="mt-2 text-3xl font-semibold md:text-4xl">The sales guide</h1>
+        <p className="mt-4 text-[12px] font-medium tracking-[0.18em] text-white/70 uppercase">WeLodge OS · {book.team}</p>
+        <h1 className="mt-2 text-3xl font-semibold md:text-4xl">{book.title}</h1>
         <p className="mt-2 max-w-2xl text-[15px] font-light text-white/85">
-          From the first enquiry to the signed agreement — every step, with pictures. Stuck? Search for what you are trying to do.
+          {book.intro}
         </p>
         <div className="relative mt-6 max-w-2xl">
           <svg aria-hidden viewBox="0 0 20 20" className="text-ink-500 pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -113,19 +165,14 @@ export function Guide() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search the guide — e.g. offer ran out, addendum, Gmail"
+            placeholder={book.placeholder}
             aria-label="Search the guide"
             className="text-ink-900 placeholder:text-ink-500/70 focus:ring-brand-200 w-full rounded-full border-0 bg-white py-3.5 pr-14 pl-12 text-[15px] shadow-lg outline-none focus:ring-4"
           />
           <kbd className="border-ink-200 text-ink-500 absolute top-1/2 right-4 hidden -translate-y-1/2 rounded border px-1.5 text-[11px] md:block">/</kbd>
         </div>
         <div className="mt-4 flex flex-wrap gap-2 text-[13px]">
-          {[
-            ["I'm stuck", "stuck"],
-            ["Your first day", "first-day"],
-            ["The journey", "journey"],
-            ["Words we use", "words"],
-          ].map(([label, id]) => (
+          {book.quick.map(([label, id]) => (
             <button key={id} type="button" onClick={() => go(id!)} className="rounded-full bg-white/15 px-3.5 py-1.5 backdrop-blur transition-colors hover:bg-white/25">
               {label}
             </button>
@@ -137,16 +184,17 @@ export function Guide() {
         <SearchResults results={results} terms={terms} onGo={go} query={query} />
       ) : (
         <div className="mt-8 grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <Contents onGo={go} />
+          <Contents onGo={go} sections={book.sections} />
           <div className="min-w-0 space-y-8">
-            <div className="grid gap-6 md:grid-cols-2">
-              <FirstDay />
-              <Journey onGo={go} />
+            <JumpTo onGo={go} sections={book.sections} />
+            <div className={`grid gap-6 ${book.firstDay ? "md:grid-cols-2" : ""}`}>
+              {book.firstDay && <FirstDay />}
+              <Journey onGo={go} journey={book.journey} />
             </div>
-            {guideSections.map((section) => (
+            {book.sections.map((section) => (
               <Section key={section.id} section={section} onZoom={setZoom} />
             ))}
-            <Stuck onGo={go} />
+            <Stuck onGo={go} stuck={book.stuck} sections={book.sections} />
             <p className="text-ink-500 pb-8 text-center text-[13px] font-light">
               Something missing or wrong in this guide? Tell Brandon — the guide is updated with the system.
             </p>
@@ -165,12 +213,34 @@ export function Guide() {
   );
 }
 
-function Contents({ onGo }: { onGo: (id: string) => void }) {
+/** On a phone or a narrow screen, where the contents column is hidden: a list to jump to any section. */
+function JumpTo({ onGo, sections }: { onGo: (id: string) => void; sections: GuideSection[] }) {
+  return (
+    <label className="border-ink-200/60 flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 lg:hidden">
+      <span className="text-ink-500 shrink-0 text-[12px] font-medium tracking-wider uppercase">Jump to</span>
+      <select
+        value=""
+        onChange={(event) => event.target.value && onGo(event.target.value)}
+        className="text-ink-900 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+      >
+        <option value="">Choose a section…</option>
+        {sections.map((section) => (
+          <option key={section.id} value={section.id}>
+            {section.number}. {section.title}
+          </option>
+        ))}
+        <option value="stuck">I&apos;m stuck</option>
+      </select>
+    </label>
+  );
+}
+
+function Contents({ onGo, sections }: { onGo: (id: string) => void; sections: GuideSection[] }) {
   return (
     <nav aria-label="Contents" className="hidden lg:block">
       <div className="sticky top-6 space-y-0.5">
         <p className="text-ink-500 mb-2 px-3 text-[11px] font-medium tracking-wider uppercase">Contents</p>
-        {guideSections.map((section) => (
+        {sections.map((section) => (
           <a
             key={section.id}
             href={`#${section.id}`}
@@ -240,18 +310,19 @@ function FirstDay() {
   );
 }
 
-function Journey({ onGo }: { onGo: (id: string) => void }) {
+function Journey({ onGo, journey }: { onGo: (id: string) => void; journey: Book["journey"] }) {
+  const steps = journey.steps;
   return (
     <div id="journey" className="border-ink-200/60 scroll-mt-6 rounded-2xl border bg-white p-6">
-      <h2 className="text-ink-900 text-lg font-semibold">The journey of a request</h2>
-      <p className="text-ink-500 mt-1 text-[13px] font-light">Any open request can be closed as Lost/Declined, and reopened.</p>
+      <h2 className="text-ink-900 text-lg font-semibold">{journey.title}</h2>
+      {journey.note && <p className="text-ink-500 mt-1 text-[13px] font-light">{journey.note}</p>}
       <ol className="mt-4 space-y-1.5">
-        {journey.map((step, index) => (
+        {steps.map((step, index) => (
           <li key={step.stage}>
             <button type="button" onClick={() => onGo(step.section)} className="hover:bg-brand-50 group flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors">
               <span
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${
-                  index === journey.length - 1 ? "bg-success text-white" : "bg-brand-100 text-brand-800"
+                  index === steps.length - 1 ? "bg-success text-white" : "bg-brand-100 text-brand-800"
                 }`}
               >
                 {index + 1}
@@ -364,7 +435,7 @@ function Section({ section, onZoom }: { section: GuideSection; onZoom: (shot: Gu
   );
 }
 
-function Stuck({ onGo }: { onGo: (id: string) => void }) {
+function Stuck({ onGo, stuck, sections }: { onGo: (id: string) => void; stuck: GuideQuestion[]; sections: GuideSection[] }) {
   return (
     <section id="stuck" className="border-brand-200 bg-brand-50/60 scroll-mt-6 rounded-2xl border p-6 md:p-8">
       <h2 className="text-ink-900 text-xl font-semibold">I'm stuck</h2>
@@ -379,7 +450,7 @@ function Stuck({ onGo }: { onGo: (id: string) => void }) {
             <div className="text-ink-700 px-4 pb-4 text-[14px] leading-relaxed">
               <Rich text={item.answer} />{" "}
               <button type="button" onClick={() => onGo(item.section)} className="text-brand-700 font-medium hover:underline">
-                More in “{guideSections.find((section) => section.id === item.section)?.title}” →
+                More in “{sections.find((section) => section.id === item.section)?.title}” →
               </button>
             </div>
           </details>
@@ -395,7 +466,7 @@ function SearchResults({
   onGo,
   query,
 }: {
-  results: { questions: typeof stuck; sections: { section: GuideSection; lines: string[] }[] };
+  results: { questions: GuideQuestion[]; sections: { section: GuideSection; lines: string[] }[] };
   terms: string[];
   onGo: (id: string) => void;
   query: string;
