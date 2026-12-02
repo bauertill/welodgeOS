@@ -716,17 +716,19 @@ export async function previewImport(db: Db, salesRequestId: string, sheet: Impor
 
 /** Make the sheet's changes: each stay added or changed on its own, so one refusal does not stop the rest. */
 export async function applyImport(db: PrismaClient, salesRequestId: string, sheet: ImportRow[], removeMissing: boolean, actorId: string | null) {
-  const preview = await previewImport(db, salesRequestId, sheet);
+  const first = await previewImport(db, salesRequestId, sheet);
   const failed: { guests: string; message: string }[] = [];
   let added = 0;
   let changed = 0;
   let removed = 0;
   if (removeMissing) {
-    for (const stay of preview.missing) {
+    for (const stay of first.missing) {
       await db.$transaction((tx) => removeStay(tx, salesRequestId, stay.stayId, actorId));
       removed++;
     }
   }
+  // The rooms those guests leave are free for the file's own (2026-12-02) — so read it again.
+  const preview = removed ? await previewImport(db, salesRequestId, sheet) : first;
   for (const item of preview.matched.filter((one) => one.action !== "same")) {
     try {
       await db.$transaction((tx) =>

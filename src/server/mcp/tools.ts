@@ -45,6 +45,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "You cannot delete anything, or buy or sell rooms — point the person to the site for those. You can request or block rooms for a sales request (room_availability, then block_rooms) and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before either, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
+        "Rooming lists: when the person shares a client's rooming list (Excel, CSV, PDF, an email), find the client's sales request at the event, read the file stay by stay — guests sharing a room together, with their dates, hotel, room type and room number as the file gives them — and run check_rooming_list. Show the person what would be added, changed, not placed (and why), missing from the file, and any problems; only after their yes run update_rooming_list, which saves it as the client's next version and says what changed since the last. Take guests out (takeOutMissing) only when the person says the file is the whole list.",
         "When the person shares a PDF — a hotel's quotation (their proposal to us), a contractor's quote (add_contractor_quote), a signed contract, a property's fact sheet — read it, find the event, property, client or contract it belongs to (search before adding, so nothing is added twice), then show the person in a short list what you will add and ask them to confirm before writing. Never guess a figure or a date the PDF does not give: leave it out and say so. Terms that do not fit a field go, in words, into the notes or terms. Afterwards say what you added, with the link.",
       ].join("\n"),
     },
@@ -1033,6 +1034,225 @@ export function welodgeServer(person: Person, headers: Headers) {
     async ({ contractId, deadline }) => {
       const saved = await addDeadline(contractId, deadline);
       return { deadlineId: (saved as { id: string }).id };
+    },
+  );
+
+  // --- Rooming lists (doc §6.9; the owner 2026-12-02: "can the MCP please upload and update rooming lists,
+  // also identify issues and changes if it's a new version") ------------------------------------------
+
+  const guestShape = z.object({
+    name: z.string().max(200).optional().describe("Full name as written; the last word is taken as the last name. Or give firstName and lastName."),
+    firstName: z.string().max(100).optional(),
+    lastName: z.string().max(100).optional(),
+    gender: z.string().max(40).optional(),
+    nationality: z.string().max(100).optional(),
+    passport: z.string().max(60).optional(),
+    email: z.string().max(200).optional(),
+  });
+  const stayShape = z.object({
+    rows: z.array(z.number().int()).max(50).default([]).describe("The file's row (or line) numbers this stay came from, to point at problems"),
+    guests: z.array(guestShape).max(20).describe("Everyone sharing the room for these dates"),
+    checkIn: day.nullable().default(null).describe("Leave empty if the file gives none — the room's booked dates are used"),
+    checkOut: day.nullable().default(null),
+    property: z.string().max(200).nullable().default(null).describe("The hotel, when the client has rooms at more than one"),
+    roomType: z.string().max(200).nullable().default(null),
+    roomNumber: z.string().max(40).nullable().default(null).describe("The building's own room number, if the file has one"),
+    roomLine: z.string().max(100).nullable().default(null).describe("The file's own room line (Apt #, Room 3): stays on the same line go in the same room"),
+    arrival: z.string().max(300).nullable().optional().describe("Arrival time or flight. Leave out when the file has no such column, so what we have is kept"),
+    notes: z.string().max(2000).nullable().optional().describe("Leave out when the file has no notes column, so what we have is kept"),
+  });
+  type StayArg = z.infer<typeof stayShape>;
+  const site = (() => {
+    const host = headers.get("x-forwarded-host") ?? headers.get("host") ?? "os.welodge.net";
+    return `${headers.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
+  })();
+
+  const toGuest = (guest: z.infer<typeof guestShape>) => {
+    let { firstName = "", lastName = "" } = guest;
+    if (!firstName && !lastName && guest.name) {
+      const words = guest.name.trim().split(/\s+/);
+      lastName = words.length > 1 ? words.pop()! : "";
+      firstName = words.join(" ");
+    }
+    const extra = Object.fromEntries((["gender", "nationality", "passport", "email"] as const).filter((key) => guest[key]?.trim()).map((key) => [key, guest[key]!.trim()]));
+    return { firstName: firstName.trim(), lastName: lastName.trim(), ...extra };
+  };
+  const toSheet = (stays: StayArg[]) =>
+    stays.map((stay, index) => ({
+      rows: stay.rows?.length ? stay.rows : [index + 1],
+      guests: stay.guests.map(toGuest),
+      checkIn: stay.checkIn ?? null,
+      checkOut: stay.checkOut ?? null,
+      property: stay.property ?? null,
+      roomType: stay.roomType ?? null,
+      roomNumber: stay.roomNumber ?? null,
+      roomKey: stay.roomLine ?? null,
+      ...(stay.arrival !== undefined && { arrival: stay.arrival }),
+      ...(stay.notes !== undefined && { notes: stay.notes }),
+    }));
+  const fullName = (guest: { firstName: string; lastName: string }) => [guest.firstName, guest.lastName].filter(Boolean).join(" ");
+  const personKey = (name: string) => name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+  /** Within the file itself: the same person twice on overlapping dates. */
+  const fileIssues = (sheet: ReturnType<typeof toSheet>) => {
+    const out: string[] = [];
+    const seen = new Map<string, { rows: number[]; checkIn: string | null; checkOut: string | null }[]>();
+    for (const stay of sheet) {
+      for (const guest of stay.guests) {
+        const key = personKey(fullName(guest));
+        if (!key) continue;
+        for (const other of seen.get(key) ?? []) {
+          const overlap = !stay.checkIn || !other.checkIn || (stay.checkIn < other.checkOut! && other.checkIn < stay.checkOut!);
+          if (overlap) out.push(`${fullName(guest)} is in the file twice on overlapping dates (rows ${other.rows.join(", ")} and ${stay.rows.join(", ")}).`);
+        }
+        seen.set(key, [...(seen.get(key) ?? []), { rows: stay.rows, checkIn: stay.checkIn, checkOut: stay.checkOut }]);
+      }
+    }
+    return out;
+  };
+
+  /** The client's list now, room by room, with everything that needs a look. */
+  const roomingNow = async (salesRequestId: string) => {
+    const [list, submissions] = await Promise.all([caller.rooming.forRequest({ salesRequestId }), caller.rooming.submissions({ salesRequestId })]);
+    const issues: string[] = [];
+    const people = new Map<string, { where: string; checkIn: string; checkOut: string }[]>();
+    let nights = 0;
+    let named = 0;
+    const properties = list.properties.map((property) => ({
+      property: property.name,
+      propertyId: property.id,
+      times: property.times,
+      hotelHas: property.version ? `V${property.version}, sent ${property.sentAt ? new Date(property.sentAt).toISOString().slice(0, 10) : ""}${property.sentBy ? ` by ${property.sentBy}` : ""}` : "Nothing sent to the property yet",
+      rooms: property.rooms.map((room) => {
+        const where = `${property.name} · Room ${room.slotNumber}${room.unitNumber ? ` (No. ${room.unitNumber})` : ""} · ${room.category}`;
+        nights += room.nights;
+        named += room.named;
+        const live = room.stays.filter((stay) => !stay.removed);
+        if (live.length && room.named < room.nights) issues.push(`${where}: ${room.nights - room.named} of ${room.nights} booked nights have nobody named.`);
+        for (const stay of live) {
+          const who = stay.guests.map(fullName).join(", ") || "nobody named";
+          if (stay.extraNights) issues.push(`${where}: ${who} asks for ${stay.extraNights} extra night${stay.extraNights === 1 ? "" : "s"} beyond the booking (${stay.extra.map((run) => `${run.checkIn} → ${run.checkOut}`).join(", ")}) — an extension request for acquisitions.`);
+          if (stay.guests.length > room.capacity) issues.push(`${where}: ${stay.guests.length} guests but the room sleeps ${room.capacity}.`);
+          for (const field of list.fields) {
+            const missing = stay.guests.filter((guest) => !(guest as Record<string, string | undefined>)[field]?.trim());
+            if (missing.length) issues.push(`${where}: no ${field === "passport" ? "passport no." : field} for ${missing.map(fullName).join(", ")}.`);
+          }
+          for (const guest of stay.guests) {
+            const key = personKey(fullName(guest));
+            if (!key) continue;
+            for (const other of people.get(key) ?? [])
+              if (stay.checkIn < other.checkOut && other.checkIn < stay.checkOut) issues.push(`${fullName(guest)} is in two rooms on overlapping dates: ${other.where} and ${where}.`);
+            people.set(key, [...(people.get(key) ?? []), { where, checkIn: stay.checkIn, checkOut: stay.checkOut }]);
+          }
+        }
+        return {
+          room: `Room ${room.slotNumber}${room.unitNumber ? ` · No. ${room.unitNumber}` : ""}`,
+          slotId: room.slotId,
+          type: room.category,
+          sleeps: room.capacity,
+          booked: room.booked.map((run) => `${run.checkIn} → ${run.checkOut}`),
+          nightsNamed: `${room.named} of ${room.nights}`,
+          stays: room.stays.map((stay) => ({
+            stayId: stay.id,
+            guests: stay.guests,
+            checkIn: stay.checkIn,
+            checkOut: stay.checkOut,
+            arrival: stay.arrival,
+            notes: stay.notes,
+            takenOut: stay.removed || undefined,
+            sinceSentToProperty: stay.sinceSent ? `${stay.sinceSent}${stay.changes.length ? `: ${stay.changes.join("; ")}` : ""}` : undefined,
+            changedBy: stay.changedBy,
+          })),
+        };
+      }),
+    }));
+    return {
+      client: list.client,
+      event: list.event?.name,
+      extraDetailsAsked: list.fields,
+      clientLink: list.token ? `${site}/rooming/${list.token}` : "Not made",
+      nightsNamed: `${named} of ${nights} booked nights named`,
+      lastVersion: submissions.last ? `V${submissions.last.number}, ${new Date(submissions.last.submittedAt).toISOString().slice(0, 10)}` : "No version saved yet",
+      changesSinceLastVersion: submissions.pending,
+      issues,
+      properties,
+    };
+  };
+
+  tool(
+    "get_rooming_list",
+    "A client's rooming list at an event (one list, whichever of their sales requests you open it from): every room they bought, with its booked dates and who stays when; the last version saved, what changed since; what each property was last sent; and the issues to look at — nights nobody is named for, extension requests (nights beyond the booking), too many guests for a room, the same guest in two rooms at once, missing passport or other details the list asks for.",
+    { salesRequestId: z.string().describe("Any of the client's sales requests at the event (get_client lists them)") },
+    read,
+    ({ salesRequestId }) => roomingNow(salesRequestId),
+  );
+
+  tool(
+    "check_rooming_list",
+    "Read a rooming list the person shares (the client's Excel, CSV, PDF or email) against the client's list in OS — nothing is changed. Give one stay per guest or per room-share, as the file has it. Returns what it would do: to add (each new stay and the room it goes in), to change (a guest already on the list, with what differs), already right, not placed (with the file's rows and why: not booked, outside the booking, no room left, too many guests, no name), on the list but not in the file, warnings (extension requests, unknown room numbers), and problems inside the file itself. Show the person this, then update_rooming_list once they confirm.",
+    { salesRequestId: z.string(), stays: z.array(stayShape).min(1).max(2000) },
+    read,
+    async ({ salesRequestId, stays }) => {
+      const sheet = toSheet(stays);
+      const [preview, submissions] = await Promise.all([caller.rooming.previewImport({ salesRequestId, sheet }), caller.rooming.submissions({ salesRequestId })]);
+      const line = (item: (typeof preview.matched)[number]) => ({
+        rows: item.rows,
+        guests: item.guests.map(fullName).join(", "),
+        room: item.room,
+        dates: `${item.checkIn} → ${item.checkOut}`,
+        ...(item.changes.length && { changes: item.changes }),
+        ...(item.warning && { warning: item.warning }),
+      });
+      return {
+        comparedWith: submissions.last ? `The list in OS now (last saved as V${submissions.last.number}; the file would become V${submissions.last.number + 1})` : "The list in OS now (no version saved yet; the file would become V1)",
+        toAdd: preview.matched.filter((item) => item.action === "add").map(line),
+        toChange: preview.matched.filter((item) => item.action === "update").map(line),
+        alreadyRight: preview.matched.filter((item) => item.action === "same").length,
+        notPlaced: preview.problems,
+        onListNotInFile: preview.missing.map((stay) => ({ stayId: stay.stayId, guests: stay.guests, room: stay.room, dates: stay.dates })),
+        problemsInFile: fileIssues(sheet),
+        ...(preview.missing.length && preview.problems.some((problem) => problem.message.startsWith("No room left")) && { note: "Some 'No room left' stays may fit once the guests on the list but not in the file are taken out (takeOutMissing) — update_rooming_list checks again after taking them out." }),
+        unsavedChangesInOS: submissions.pending.length ? submissions.pending : undefined,
+      };
+    },
+  );
+
+  tool(
+    "update_rooming_list",
+    "Apply a rooming list the person shared to the client's list in OS — only after check_rooming_list and the person's confirmation. Each stay is added or changed on its own, by the same rules as typing it in; what cannot be placed is left out and reported. takeOutMissing removes guests on the list but not in the file — only when the file is the whole list and the person agreed. Then saves the list as the client's next version (unless saveAsVersion is false), so the team is told and the change against the last version is recorded. Returns what was done, what changed since the last version, and the issues still open.",
+    {
+      salesRequestId: z.string(),
+      stays: z.array(stayShape).min(1).max(2000),
+      fileName: z.string().max(300).default("").describe("The file's name, for the request's history"),
+      takeOutMissing: z.boolean().default(false),
+      saveAsVersion: z.boolean().default(true),
+    },
+    write,
+    async ({ salesRequestId, stays, fileName, takeOutMissing, saveAsVersion }) => {
+      const done = await caller.rooming.applyImport({ salesRequestId, sheet: toSheet(stays), removeMissing: takeOutMissing, fileName: fileName || "a list shared with Claude" });
+      let version: string | undefined;
+      let changes: unknown;
+      if (saveAsVersion) {
+        const before = await caller.rooming.submissions({ salesRequestId });
+        changes = before.pending;
+        if (before.pending.length || !before.last) {
+          const saved = await caller.rooming.submit({ salesRequestId });
+          version = `Saved as V${saved.number}${before.last ? ` — changes since V${before.last.number} below` : ""}`;
+        } else version = `Nothing changed since V${before.last.number}, so no new version`;
+      }
+      const now = await roomingNow(salesRequestId);
+      return {
+        added: done.added,
+        changed: done.changed,
+        takenOut: done.removed,
+        notPlaced: done.problems,
+        failed: done.failed,
+        version,
+        changesSinceLastVersion: changes,
+        nightsNamed: now.nightsNamed,
+        issues: now.issues,
+        link: `${site}/sales/${salesRequestId}#rooming`,
+      };
     },
   );
 

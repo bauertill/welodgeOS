@@ -310,10 +310,11 @@ export const guideSections: GuideSection[] = [
         ["Post an Update, add a contact, create or move a task", "—"],
         ["Write a site visit report, add a property or a hotel's quotation from a PDF", "—"],
         ["Request or block rooms, and make or change an offer — after your yes", "—"],
+        ["Read a client's rooming list (Excel, PDF, email), show what changed and what is wrong, then update it — after your yes", "Send the list to the hotel"],
       ],
     },
     tips: [
-      "Try: \"Which of my follow-ups are overdue?\" · \"Summarise this week's emails with the BBC\" · \"Post an update on the FDFA request: they want 10 more rooms\".",
+      "Try: \"Which of my follow-ups are overdue?\" · \"Summarise this week's emails with the BBC\" · \"Post an update on the FDFA request: they want 10 more rooms\" · \"Here is FDFA's new rooming list — what changed?\".",
       "Every change Claude makes is in the history under your name, marked **— via Claude**. *My profile → Claude* lists your connections, with *Disconnect*.",
     ],
     keywords: "claude ai assistant connector mcp automation",
