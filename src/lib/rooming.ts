@@ -11,7 +11,7 @@ export const roomingExtraFields = [
   { key: "gender", label: "Gender", placeholder: "F / M" },
   { key: "nationality", label: "Nationality", placeholder: "e.g. Belgian" },
   { key: "passport", label: "Passport no.", placeholder: "" },
-  { key: "email", label: "Email", placeholder: "" },
+  { key: "email", label: "Email", placeholder: "Their own, active email — for check-in" },
 ] as const;
 
 export type RoomingExtraKey = (typeof roomingExtraFields)[number]["key"];
@@ -103,3 +103,27 @@ export function changeCount(changes: ListChange[]) {
   const parts = [count("new") && `${count("new")} new`, count("changed") && `${count("changed")} changed`, count("removed") && `${count("removed")} taken out`].filter(Boolean);
   return parts.length ? parts.join(", ") : "no changes";
 }
+
+// --- The rooming lists at a glance, on Operations (doc §6.9, the owner 2026-11-30) ---------------
+
+export type RoomingUrgency = "overdue" | "urgent" | "soon" | null;
+
+/** Days from `today` to `day`, both YYYY-MM-DD; negative once it has passed. */
+export const daysFrom = (today: string, day: string) => Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / 86_400_000);
+
+/**
+ * How pressing a rooming list still to do is: past the hotel's deadline (or the guests already
+ * arriving) — overdue; the deadline within a week or the first guests within two — urgent; the
+ * deadline within three weeks or the first guests within a month — soon. Done is never pressing.
+ */
+export function roomingUrgency({ done, deadline, firstArrival }: { done: boolean; deadline: string | null; firstArrival: string | null }, today: string): RoomingUrgency {
+  if (done) return null;
+  const toDeadline = deadline ? daysFrom(today, deadline) : null;
+  const toArrival = firstArrival ? daysFrom(today, firstArrival) : null;
+  if ((toDeadline !== null && toDeadline < 0) || (toArrival !== null && toArrival <= 0)) return "overdue";
+  if ((toDeadline !== null && toDeadline <= 7) || (toArrival !== null && toArrival <= 14)) return "urgent";
+  if ((toDeadline !== null && toDeadline <= 21) || (toArrival !== null && toArrival <= 30)) return "soon";
+  return null;
+}
+
+export const urgencyOrder: Record<NonNullable<RoomingUrgency> | "none", number> = { overdue: 0, urgent: 1, soon: 2, none: 3 };

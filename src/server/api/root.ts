@@ -18,6 +18,7 @@ import { placeRouter } from "~/server/api/routers/place";
 import { propertyRouter } from "~/server/api/routers/property";
 import { providerRouter } from "~/server/api/routers/provider";
 import { contractorRouter } from "~/server/api/routers/contractor";
+import { inspectionRouter } from "~/server/api/routers/inspection";
 import { siteVisitRouter } from "~/server/api/routers/site-visit";
 import { reportingRouter } from "~/server/api/routers/reporting";
 import { salesRouter } from "~/server/api/routers/sales";
@@ -25,9 +26,11 @@ import { scoutingRouter } from "~/server/api/routers/scouting";
 import { notificationRouter } from "~/server/api/routers/notification";
 import { offerRouter } from "~/server/api/routers/offer";
 import { staggerRouter } from "~/server/api/routers/stagger";
+import { artifactRouter } from "~/server/api/routers/artifact";
 import { taskRouter } from "~/server/api/routers/task";
 import { filesRouter } from "~/server/api/routers/files";
 import { guestInfoRouter } from "~/server/api/routers/guest-info";
+import { guestRoomRouter } from "~/server/api/routers/guest-room";
 import { roomingRouter } from "~/server/api/routers/rooming";
 import { teamTagRouter } from "~/server/api/routers/team-tag";
 import { travelRouter } from "~/server/api/routers/travel";
@@ -46,8 +49,10 @@ export const appRouter = createTRPCRouter({
   provider: providerRouter,
   contractor: contractorRouter,
   siteVisit: siteVisitRouter,
+  inspection: inspectionRouter,
   teamTag: teamTagRouter,
   stagger: staggerRouter,
+  artifact: artifactRouter,
   scouting: scoutingRouter,
   quotation: quotationRouter,
   amenity: amenityRouter,
@@ -73,6 +78,7 @@ export const appRouter = createTRPCRouter({
   task: taskRouter,
   files: filesRouter,
   guestInfo: guestInfoRouter,
+  guestRoom: guestRoomRouter,
   rooming: roomingRouter,
   notification: notificationRouter,
 });

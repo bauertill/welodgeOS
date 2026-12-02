@@ -696,6 +696,7 @@ via Claude"**, so a change made through Claude is told from one made by hand.
 | Contracts (by event, property, client, contractor or request), and one in full | Record a hotel's quotation; register a contract with its payments and cancellation deadlines; fill in or correct a contract, add a payment or a deadline |
 | Providers (chains, landlords); site visit reports on a property or provider, and one in full | Add a provider, set a property's provider; post a site visit report (§3.12) on the properties visited, or correct one |
 | An event's contractors (§3.11), and one in full | Add a contractor to an event's Contractors tab — with contacts, contracting details and the properties it serves (a name already on the event is refused); fill it in or correct it (contacts are only added, never removed); record a property it serves; record its quote (a total, or line by line — vehicles, services); keep a link on it; post an update or create a task about it |
+| Artifacts (§4.13), and one's page to change it | Save a page as an artifact, or a new page for one; turn its client link on or off |
 | A client's rooming list at an event, with its issues and changes since the last version (§6.9) | Check a client's rooming list file against it, then update it and save it as the next version |
 
 **From a PDF** (the owner, 2026-11-20: "I will upload a PDF and it should read it and add the
@@ -790,6 +791,21 @@ of several) — and *How this works* on the Sales requests page goes straight to
 - **The words are kept with the system** (`src/lib/guide.ts`): a change to how a request is
   worked changes the guide in the same change, as for this document. Who to tell when
   something in it is wrong: the owner.
+- **The operations guide** (the owner, 2026-11-30: "the extensive guide for operations … can we
+  have points we can jump to, or do you suggest one guide per section?"), at `/guide/operations`
+  and on the Guides page. **One guide, not one per view** — the views are one flow, from the
+  rooming lists to the check-out report, and one guide keeps one search and one *I'm stuck* — **with
+  points to jump to**: the contents down the side on a laptop, **Jump to** at the top on a phone (it
+  is read on site), quick links in the banner, and each section at its own address. **Each view of
+  an event's Operations tab has *How this works*** opening its own section. Seventeen sections: the
+  Operations tab, the words we use (where a room stands, how serious a defect is), the calendar,
+  rooming lists at a glance, Pre-Inspections and planning, hotels without inspections, checklists,
+  doing an inspection on a phone, suggesting an item, defects from found to fixed, reports,
+  Apartment Guidelines, check-in, what the guests see (problems and the 24 hours), check-out, the
+  check-out report, and room status on the stock sheet; **the life of a stay** above them (weeks
+  before → the day before → arrival → stay → departure, each linking to its section), and fifteen
+  *I'm stuck* answers. No screenshots yet: they are to be taken of demo data. Its words are in
+  `src/lib/guide-operations.ts` and **change with §6.9–6.12 in the same change**.
 
 ### 2.12 Boards open on a click anywhere on the row (2026-11-27)
 
@@ -808,6 +824,18 @@ already worked this way.
 A scouting list is the long list of properties that *could* be contracted for an event.
 It is research, not inventory: nothing here implies a commercial position.
 
+
+### 2.13 Back goes where you came from (2026-11-30)
+
+The owner: "can this be a standard across the site? If I'm on a page which leads me somewhere
+else, I should be able to click the back button and go back to where I was." Every page's
+**← back link**, top left above its title, now **names the page you came from and returns to it**
+— *← LA28 Olympic Games · Rooming lists*, *← Tasks*, *← Hotel Carmel* — as it was, with its tab and
+where it was scrolled. A page opened from a link, an email or a new tab, with nothing before it,
+shows its usual link to where it belongs instead (a property to its event, a request to Sales
+requests). The pages are remembered per browser tab, only while it is open; a page is named by
+its title, with the view's name beside it where the title alone does not say (an event's tabs).
+The *← Back* buttons on inspections and reports (§6.10) do the same.
 ### 3.1 Property
 
 **The same property twice is refused, as far as it can be told.** While a property is
@@ -4093,6 +4121,47 @@ client prices or costs; "We Lodge" in two words; "Games periods" and "a recent e
 event's protected name; all amounts in USD. The reference's default client label *OBS* is kept,
 as in the waves planner.
 
+### 4.13 Artifacts — pages made with Claude, shared by a link (2026-11-24)
+
+**The team has Claude make a page and shows it to a client from os.welodge.net** (the owner,
+2026-11-24: "sometimes it's a random presentation … or a staggered comparison like we have done
+now with Decron. Most of the times we would want a client-facing version with a link from
+os.welodge.net"). **Sales › Artifacts** keeps them.
+
+**Made by Claude.** In Claude, with the WeLodge OS connector on (§2.10), someone asks for the
+page — *"Make a one-page comparison of the three hotels for Belgium NOC and save it to OS"*.
+Claude builds it as one self-contained HTML page in We Lodge's look (Lato, the brand purple,
+violet, navy and a little lime; "We Lodge" in two words; readable on a phone; prints cleanly)
+and saves it: **save_artifact** makes a new artifact, or with its id replaces the page of one
+(**get_artifact** reads it first). It answers with the link in OS. **share_artifact** turns the
+client link on and gives it — only when the person says so; Claude is told never to put our
+buying rates, margins, costs or other clients on a page for a client or a provider.
+**list_artifacts** finds them. Every change is in the history "— via Claude".
+
+**Made elsewhere.** *+ New artifact* takes an HTML file (in Claude, an artifact downloaded as
+HTML) or pasted HTML, with a title (taken from the page's own when left blank), who it is for,
+the event and a line on what it is. *Replace the page* on an artifact uploads a new one.
+
+**An artifact's page in OS** shows the page itself, with *Edit details*, *Replace the page*,
+*Open full page*, whether it is shared, and *Client link*. **Every replaced page is kept** under
+*Earlier versions (n)*: *View* shows it (marked "not what the client sees") and *Put this
+version back* makes it current again, keeping the one it replaces. The list shows title, what it
+is, who it is for, the event, when and by whom it last changed, and the client link (*Copy
+link*, *Manage*), with search and *Show archived*; *Archive* stops its link, *Restore* brings it
+back.
+
+**The client's link** is `os.welodge.net/p/<token>` — unguessable, made when first turned on,
+read-only, not indexed by search engines, and it always shows the current page. *Stop sharing*
+turns it off, *New link* replaces it (the old one stops at once); off or archived, the link
+says it is no longer shared.
+
+**Walled off.** A page is written by Claude or a colleague, so it is always served in the
+browser's sandbox, with an origin of its own: its own scripts, fonts and libraries work, links
+open and *Print* works, but it cannot read anyone's sign-in, call OS as the viewer, or see any
+other page of OS — on the client's link and inside OS alike. It also means a page cannot keep
+anything in the viewer's browser (its storage is refused), so an interactive page starts fresh
+each time. A page is at most 4 MB (the most one request can carry); pictures go in as links.
+
 ## 5. Reporting and derived views
 
 ### 5.1 Position per property/category/night
@@ -4160,7 +4229,8 @@ counts a room when at least half its nights are ours and unsold (§5.4).
 
 The familiar spreadsheet view is generated, never stored: supplier / room category / room
 down the rows, one column per night. Rows are grouped property → category → slot number,
-collapsed to the property level by default, and columns span whatever check-in/check-out
+collapsed to the property level by default — **opening a hotel opens all its room types at once**
+(the owner, 2026-11-30), each of which can still be folded on its own — and columns span whatever check-in/check-out
 window is currently in view, filtered by property and client. **It opens on the first night
 with anything on it** (the owner, 2026-11-18: FDFA's addendum, sold for July 2028, looked
 missing because the sheet opened in January): on first showing, and whenever the property or
@@ -4479,7 +4549,7 @@ into a room that is ready for them, and out again without disputes.
    (pre-filled for missing items) and photos; cleaning is a defect too. The runner gives its
    severity — **must fix before check-in**, **must fix**, **just document** — or marks it
    *not sure* for the office to decide. Defects land in a **defect inbox** and become cleaning,
-   maintenance or other tasks; once fixed and re-checked, the apartment is **Ready for check-in**.
+   maintenance or other tasks; once fixed and re-checked, the apartment is **Ready for check-in**. *Built (§6.10).*
 4. **Check-in** — check-in tasks made from the rooming list (guest, arrival time, contact, room);
    lights and air-conditioning on before arrival; the guest's email confirmed at the door and
    the apartment's inspection report sent to them, with 24 hours to add anything we missed.
@@ -4731,7 +4801,8 @@ the room, so it shows wherever that room does: on the client's link and on the p
 
 **Extension requests** (the plan's step 2; the owner, 2026-11-23). A stay may start before or
 end after its room's booking — next to or overlapping it, in a room no other client holds on
-those nights. It is kept, and those **extra nights** are flagged on its row: to the client *"You
+those nights. It is kept, and those **extra nights** are flagged on its row — the whole stay
+highlighted in yellow, its note a yellow ⚠ label, so it stands out (the owner, 2026-12-01): to the client *"You
 asked for 3 extra nights (07 Jul – 10 Jul 2028) — we are getting them for you and will
 confirm"*, to the team *"Extension requested…"*; the list's top counts the extra nights asked
 for. One **Extra nights** task per request and property goes to whoever has those rooms with the
@@ -4777,7 +4848,12 @@ our own room reference; every room booked with nights nobody is named for yet as
 the hotel sees all the rooms we have there. Every row changed since the last version is **yellow**
 with a *Change since V1* column, and a second sheet, **Changes since V1**, lists each change — new,
 changed (was → now) and **cancelled** (in red), with the client — so the hotel sees at once what to
-update.
+update. A stay asking for **extra nights** (an extension request, above) is **strong yellow and bold**,
+whatever else changed, with an **Extension** column saying *Extension requested: 1 extra night
+(09 Jul 2028 – 10 Jul 2028) — to be confirmed*, and a line at the top counting them (the owner,
+2026-12-01: "highlight the rows in yellow that asked for an extension, with a note"). It reads the
+extensions as they stand when the file is made, also for an earlier version downloaded again; the
+column is left out when no stay asks for any.
 
 **✉ Send V2 to the property** (the owner, 2026-11-24: "a send to hotel button where we can insert an
 email address and a message") opens a popup: *To* (one address or several, with the property's
@@ -4807,7 +4883,403 @@ Limits submitted their rooming list — version 3*, with the event and per prope
 1 new, 2 changed*), linking to the request's *Rooming list* tab. A version is the client's whole
 list at the event, every property in it.
 
+**Flagged on the event and the property until the hotel has it** (the owner, 2026-12-01: "when a
+rooming list is submitted can we please make a notification on the event and then the property").
+A list submitted (or saved as a version by the team) since a property's master list was last sent
+to it is shown in yellow in three places: across the top of the **event's page** — *Rooming lists
+submitted — not sent to the hotels yet*, each property with the clients, their version and when,
+and *Send the hotel its list →*; on that **property's row** in the event's list — *📋 Rooming list
+submitted — Das Erste (ARD)*; and above the **master list on the property's page**. It goes when the
+property is sent its next version (sent from OS or marked as sent) — nobody has to dismiss it.
+
+**The rooming lists at a glance, on Operations** (the owner, 2026-11-30: "would make sense to have
+the rooming lists on operations as well, at least an oversight — what's been sent, what hasn't,
+what's urgent"). The event's Operations tab has a **Rooming lists** view, second after the
+calendar. It changes nothing; each row opens the list itself, whose *← back* link then returns to this view (2026-11-30, the owner: "have a back button so I can come back to this rooming list page"). At the top, three counts: **to the
+hotels** — not sent yet, with changes not sent, up to date; **from the clients** — no names yet,
+partly named, with changes not submitted, all named; and how many are **pressing**. Then two
+tables, the most pressing first, then by first arrival:
+- **To the hotels** — every property with rooms sold at the event (it opens the property's master
+  list): how many clients and rooms; where it stands — *Waiting for names* (nobody named, nothing
+  sent), *Not sent yet*, *3 changes not sent* (and which: new, changed, taken out since the version
+  the hotel has) or *✓ V2 up to date*; the last version sent, when, and to whom (or who marked it
+  sent); how many of the booked nights are named; **the hotel's rooming-list deadline** (from the
+  property's contract details on the event; *Not set* when nobody entered it); and the first
+  arrival.
+- **From the clients** — every client with rooms sold at the event (it opens their request's
+  *Rooming list* tab): their rooms and properties; *No link made* (no link and nobody named),
+  *Waiting for names* (a link, nobody named yet), *60% named* or *✓ All named*, and *Typed in by us
+  — no link* when we fill it; the last version they submitted and how many changes since are not
+  submitted; the nights named; **needed by** — the earliest deadline of the hotels they are at —
+  and their first arrival.
+
+**How pressing** (our rule, to change if it does not fit): a list still to do — a hotel's not sent
+and up to date with every night named, a client's not all named and submitted — is **overdue** once
+the hotel's deadline has passed or its first guests arrive, **urgent** within a week of the
+deadline or two weeks of the first arrival, **soon** within three weeks of the deadline or a month
+of the first arrival. Days are counted in the event's own time zone. The view opens on *Still to
+do*; *Pressing* shows only overdue and urgent, *All* everything, and a search finds a hotel or a
+client.
 ---
+
+### 6.10 Inspections and defects — apartments
+
+> **Built** (2026-11-26). The owner: "the apartment list should be a standard list that we can
+> add and adjust as we need", with the check-in inspection sheets used at EXPO Osaka 2025
+> (Bay Wheel, Eslead, moco) as the example. Apartments by default; **any other property can be
+> added** (2026-11-29, the owner: "Like Hotel Carmel, we will most certainly do full inspections
+> here").
+
+**The checklist.** An inspection walks a checklist in two parts, area by area, as the Osaka
+sheets did: the **facility check** — what should work (doorbell, main door lock, shower and hot
+water, AC, Wi-Fi, stove, cabinets…), each answered yes or no — and the **inventory** — what
+should be there and how many (4 spoons, 2 pillows, 1 hair dryer…), each counted. **The standard
+checklists** live under *Inspection checklists* (from an event's Operations tab, *Standard
+checklists*): the first, *Standard apartment*, is made from the Osaka sheets and **set for US apartments**
+(2026-11-29, the owner: "Lets remove rice cooker. That was for Japan, these apartments will be in
+Los Angeles") — out went the rice cooker, chopsticks, room slippers, shoehorn, sanitary box and
+drying rack; in came the dishwasher, oven, range hood, garbage disposal, washer and dryer, smoke and
+carbon monoxide alarms, fire extinguisher, water heater, thermostat, windows and blinds, coffee
+maker, toaster, plunger, iron, first aid kit and the like, and *floor, walls and ceiling* in every
+room; any can be
+changed — areas and items added, renamed, removed, reordered, counts set or left empty ("just
+count it") — and more added (a copy of the standard to start); one is **the standard**, used
+for every property without its own copy. **Each property has its own copy** (2026-11-29, the
+owner: "these lists will change from property to property … a different copy for each
+property"): *Property checklist* on the Operations tab, beside the property's name. It is the
+standard one until it is changed there or an inspector's suggestion is approved (below) — then
+it is the property's own, and later changes to the standard one no longer reach it; *Back to the
+standard checklist* undoes it. **Each room type can adjust its own** on top (*<room type>
+checklist*): it starts from the property's checklist, and is changed to what those rooms have.
+A room is inspected with its room type's own checklist, else its property's, else the standard
+one. An inspection keeps the checklist it was planned with — later changes do not move it, but
+for one thing: an approved suggestion is added to the inspections at that property planned and
+not started yet.
+
+**Where it is done** (2026-11-29, the owner: "the Operations tab is not enough"). On the event — an
+Operations page in the main menu, across events, was tried and taken out the same day (the owner:
+"this doesn't fit and will be confusing"); the inspector's inspections and defect tasks are on the
+Tasks board:
+
+- **An event's Operations tab, in eight views** along its top, in this order (2026-11-29, the
+  owner: "calendar first, then rooms, then defects … then the last 2"): **Calendar** (below; the
+  tab opens on it), **Rooming lists** (§6.9, 2026-11-30 — every hotel's and every client's list at a
+  glance), **Pre-Inspections** (named so 2026-11-30; it was *Rooms*),
+  **Defects**, **Check-in** (§6.11), **Reports**, **Apartment Guidelines** (named so 2026-11-29, after the
+  guideline sheets of EXPO Osaka), and last **Check-out** (§6.12). **Rooms** —
+  every room to inspect and where it stands (below), with a line for each thing waiting
+  elsewhere ("2 defects stopping a check-in →"); **Calendar** — a month at a time. Each day shows **whose guests arrive and how many rooms** — one
+line per client ("Eda · 1", the most first), **coloured by where those rooms stand** (2026-11-29,
+the owner: "we don't have to have both"): **green** all ready for check-in, **amber** on the way
+(inspection planned, or defects to fix), **red** when a room arrives with no inspection done or
+planned by then; and, in grey, inspections that day of rooms arriving later. **Pointing at a day**
+shows every room arriving: the room and property, the client and **the guests' names**, where it
+stands, its inspection day and open defects. A line on top counts the red rooms, with *Plan them
+before each arrival*. A day opens who arrives — by property and room, with the client, where each
+stands, when it is inspected — and that day's inspections, with *Plan these* (before each
+arrival) or *Inspect them on this day*; **Defects** — the defect inbox (below) on a page of
+  its own, filtered by *Stop a check-in*, *No task yet* or *Fixed, to check*, by property, and by
+  words ("fridge", "102"); **what the inspectors suggest for the checklists** waits at the top of the Defects view, to approve (no view of its own since 2026-11-29), counted on its tab for those who approve; **Reports** — **a list of the properties, searched by name and sorted** (2026-11-29, the owner:
+  "we will have many properties, we should have it as a list and it should be searchable") by name,
+  how ready, open defects or the next arrival: rooms, inspected, ready (with a bar), open defects and
+  the rooms they stop, how many not planned yet, the next arrival; a click opens its report; **Apartment Guidelines** — each stay's page for its guests (§6.11). A count is red where something stops a check-in, or where a
+  suggestion waits on someone who can approve it.
+
+**The Operations tab** on each event lists **every room we hold there to inspect** — with
+nights bought from the supplier or sold to a client — grouped by property. **Which properties:** **every property where we hold rooms** — hotels, aparthotels and
+apartments alike (2026-11-29, the owner: "lets include all properties with bookings off the bat.
+There can be a button that says no inspections needed"; until then hotels had to be added). *No
+inspections needed* beside a property (2026-11-30, the owner: "it should not disappear, could it rather
+highlight in green that it's ready?") keeps it on the list, **in green, its rooms counted as ready** —
+the hotel checks its own rooms — with *Inspect after all* to undo. **The rooming list is confirmed with
+the hotel instead** (the owner: "we need to call the hotel the day before to make sure the rooming list
+matches if we can't go there, otherwise we need to go to the hotel and double check"): under the
+property, each arrival day with its rooms — *Confirm by <the day before>* — and **📞 Called — it
+matches** or **🏨 Checked there**, recorded with who and when (*undo* takes it back). Marking a property
+this way gives whoever looks after it (its account manager, else the event's project lead) **a task
+for the day before each arrival to come** — *Confirm the rooming list with <hotel> — 30 rooms arriving
+10 Jul* — done when it is confirmed; arrival days added later get theirs with *Make the tasks for new
+arrival days*. A hotel's rooms are inspected exactly as an apartment is
+— the same standard checklist, adjusted per room type — and are named *Room 204* rather than
+*Apt 204*. Each row shows its first check-in (from the rooming list, else the first night held), **its
+guests** — the names on the rooming list for that arrival, and the client (2026-11-29; later stays,
+when the room is used in turns, on a hover) — its inspection, its open defects
+and **where it stands**: *Not inspected*, *Inspection planned*, *Inspection under way*,
+*Defects to fix*, *Fixed — to check*, or **Ready for check-in**. Counts of each along the top
+filter the list. This is worked out on reading, never stored. Each property folds away with the arrow beside
+its name (2026-11-29), leaving one line — how many rooms, how many ready, its open defects —
+and *Fold every property* folds them all; what is folded is remembered on that device.
+
+**Planning.** Tick one room or several, *Plan inspection*, and who goes — then **when**: **before
+each arrival** (the usual way, 2026-11-29: "we would do the inspections based on the arrival
+dates"), a number of days — 7 to start with — before each room's own first arrival, so rooms
+arriving on different days get different days, never before today; or **all on one day**. Each gets an **Inspect <apartment>** task on the
+board for that day, typed *Inspection*, linking to the inspection; planned again, the same
+inspection and task move to the new day and person.
+
+**← Back** (2026-11-29, the owner: "if I click on Open here I'd like to go back to this page
+easily"): an inspection, a room's full report and a property's report each open with a *← Back*
+button, to the page they were opened from — the Rooms list, the calendar, a report, the defects —
+or, opened from a link or a new tab, to the Rooms list (the reports list for a report).
+
+**Room by room** (2026-11-30, the owner: "keep kitchen and kitchen together … It's much more practical
+when we're in a unit to stay in one room before moving on"): the inspection — and the guests' report
+and the room's full report — goes **area by area**, each area once, with **What works** and **What's
+there** as two tabs under its name, each with how many are done ("6/6"); an area with both done says
+*✓ done*. The checklist is still kept as before; only how it is walked changed.
+
+**Walking it — on a phone.** An inspection is started in any of three places, all the same
+(2026-11-29, the owner: "We should be able to start the inspection from the Operations board"):
+**on the Operations tab** — *Start →* on a planned room, or *Start now →* on one not planned
+yet, which plans it for today with whoever presses it, makes their task, and starts it; **on its
+task** — *Start the inspection →* takes the place of *Start it*, and the task's details open on a
+button to the inspection; or **on the inspection itself**, *Start the inspection*. The inspection
+and its task move together: started anywhere, the task is In progress — and a task moved to In
+progress on the board starts its inspection. **When the inspection is finished, its task is
+Done** on its own; a task marked Done by hand does not finish the inspection, whose answers are
+on the inspection. The defects it found carry on with their own tasks (below). Then:
+
+- **Photos** — *Add photos* takes as many as wanted at once, from the camera or the phone's
+  photos, into the site's private file store, saved in tens as they upload; every room from
+  every angle, before the guests arrive.
+- **Facility** — ✓ or ✗ on each item. A ✗ opens a defect, pre-written "<item> — not working".
+- **N/A** (2026-11-29) — on every item, facility or inventory: *not applicable*, not in this
+  apartment. It counts as checked and opens no defect; the item shows struck through.
+- **A note, or a problem, on any item** (2026-11-29, the owner: "the fridge is there, but it
+  needs to be cleaned … Same with Microwave") — under every item, *+ Note* keeps a few words with
+  the answer ("small dent on the left door"), shown on the inspection. *⚠ Report a problem* is for
+  something that is there and works but is not right: **Needs cleaning**, **Damaged**, **Not
+  working properly** or **Something else**. Each opens a defect pre-written "Refrigerator — needs
+  cleaning", with photos and how serious; *Needs cleaning* starts as *Fix before check-in* (it
+  can be changed), and its task is offered as a **Cleaning** task in the defect inbox. The item's
+  own answer — ✓, the count — stays as it was: the fridge is there, and still needs cleaning.
+- **Speed test** (2026-11-29, the owner: "wi-fi also needs a speed test and a field to enter the
+  result with a screenshot") — the Wi-Fi item, besides ✓ or ✗, has *Run the speed test ↗*
+  (speedtest.net, in a new tab, on the apartment's Wi-Fi), **download** and **upload** in Mbps to
+  type in, and **a screenshot of the result**. Any facility item can be given one (*Speed test* on
+  the checklist editor); the standard checklist's Wi-Fi has it, and so does any item named Wi-Fi or
+  internet on a checklist made before the setting existed. It is a record, not a pass mark: no
+  minimum speed is set, and the inspector still ticks ✓ or ✗.
+- **Inventory** — *All there*, or − and + to the count found. Fewer than there should be opens a
+  defect pre-written "**2 missing Knives (Kitchen)**".
+- **Other defects** — cleaning needed, a bad smell, a scratch: anything not on the checklist,
+  with its area.
+- **Suggest an item** (2026-11-29, the owner: dessert forks — "not a common thing, but these
+  apartments have it") — *+ Suggest an item* at the foot of each area, or *in another area* for
+  an area the list does not have: what it is and, for the inventory, how many are there. It is on
+  this inspection at once, counted as found, marked *Suggested · waiting for approval*. Items are
+  only added this way, never removed — a thing not there is N/A.
+
+**Approving suggestions.** Those who **approve suggestions** — Ami and the owner to begin with,
+set under *Inspection checklists*, where only they can change who does — are told by the bell
+when one comes in, and find them on the event's Operations tab, at the top of the **Defects** view, under *Suggested
+for the checklists*. **Approve** (the wording and count can be put right first) adds the item to the
+checklist that room was inspected with: its room type's own, if it has one, else the
+property's own copy, made from the standard one the first time. From then on every inspection at
+that property has it. **Decline** leaves it off the list; it stays on the inspection it was found
+on, marked *Not added to the list*. Anyone else sees who it is waiting for.
+
+Every defect has what is wrong, photos if wanted, and **how serious, chosen by the person on
+site**: **Fix before check-in** (broken shower, bad smell, cleaning needed), **Must fix** (to fix,
+but guests can move in), **Just document** (a scratch, a chip — on record only), or **Not sure**
+— the office decides. A defect added by mistake can be removed while nobody is fixing it. A
+memo, then *Finish the inspection*: the inspector's task is done. Reopened, it can be changed.
+
+**Ready for check-in** — once the inspection is finished and **no defect that stops a check-in
+is left**: one marked *Fix before check-in* or *Not sure* stops it until it is checked as fixed;
+*Must fix* and *Just document* do not. The moment it becomes ready — on finishing, or on the
+last defect checked — the screen celebrates it, for the ground staff (the owner: "get that
+dopamine").
+
+**The defect inbox**, on the Operations tab: every open defect that is not just documented,
+and every fixed one waiting to be checked, the most serious first. There the office **decides
+the *Not sure* ones**, and **makes a task** for each — **Cleaning**, **Maintenance** or **Other**
+— with who fixes it and by when (a fix-before-check-in task is high priority). **When that task
+is marked Done** — anywhere: board, list, or Claude — **the defect is fixed, waiting to be
+checked**; reopened, it is to fix again. *Fixed on the spot* marks one fixed without a task. A
+fixed defect is **checked** on the apartment's inspection or in the inbox: *Checked — fixed*,
+or *Not fixed* — to fix again, with a new task.
+
+**✓ Fixed, from the inbox** (2026-11-29, the owner: "we should be able to mark as fixed from here,
+which should also update the room inspection sheet"): on any open defect, with a task or without —
+**fixed and checked in one**, by whoever presses it. Its task, if it has one, is marked Done; and
+**the room's inspection sheet shows the item as it now is**: a facility item ✓ works, an inventory
+item as many as there should be (the defect keeps the history of what was wrong). The same happens
+to the sheet when a fixed defect is *Checked — fixed*. If it was the last thing stopping the room, the
+inbox says the room is ready for check-in.
+
+**A fixed defect reads as fixed** (2026-11-29, the owner: "it still shows here as it must be fixed"):
+once fixed and checked its badge is a green **✓ Fixed** — in the report, on the inspection, anywhere —
+not how serious it was; *Fixed — to check* while it waits for its check; one *Just document* is
+**On record**, not "to fix". In the report, open ones come first, then those on record, then those
+fixed; **Open defects** counts only what is still to fix.
+
+**How a defect reads** (2026-11-29, the owner: "If the person does not give proper notes you would
+have no idea what 'missing' is"): **the checklist item it was found on goes first**, unless the
+words already name it — "Missing" on the bedside lamp reads **Bedside lamp — Missing**, in the
+inbox, on its task and in the report; a defect added from now on is saved that way. **The inbox is
+in the building's order** — by property, then room (101 before 201, 2 before 10), the most serious
+first in each room — with each defect's first photo beside it, and counts along the top of what
+stops a check-in, what has no task and what is fixed and to check.
+
+**A room's full report** (2026-11-29, the owner: "we should be able to open the reports from here …
+the full report done by whoever"): the whole sheet as the inspector walked it — when, by whom, how
+many items checked; the memo; the room's defects with their badges and photos; then every area,
+each item ✓ works / ✗ not right, or the count found against what there should be, N/A struck
+through, the inspector's notes, the speed test, and the defect found on it (green once fixed); and
+the room's photos. Opened from the room's name or *Room report →* on the property's report, and
+*Full report →* on a finished inspection; *Print or save as PDF* to send.
+
+**A property's inspection report** (2026-11-29, the owner: "the ability to create a report from a
+property") — *Report* beside the property on the Operations tab and in the defect inbox opens it:
+the property, its address and provider, the event and the day; how many rooms, how many ready, how
+many open defects and how many stop a check-in; then **every room in the building's order**, with
+where it stands, when it was inspected and by whom, and its defects — what, how serious, where,
+where they stand, whose task and by when, and their photos — and the inspector's notes, the speed
+test and the memo. **Open defects** (rooms ready with nothing open left out) or **Everything** (the
+whole record, N/A items too); *Every photo* adds each room's photo dump. *Print or save as PDF*
+makes a clean page to send — to the owner of the apartments, to the team on site.
+
+**Not yet:** a printable blank inspection
+sheet, suggestions of who should take which task. (The guest's check-in report with its 24 hours
+is built — §6.11; the check-out inspection — §6.12.)
+
+### 6.11 The guests' room page
+
+> **Built** (2026-11-29). The owner, with the apartment guideline used at EXPO Osaka 2025 (Eslead
+> Namba Kuromon, apartment 504): "our guests need information about their specific rooms … A link
+> maybe where they can find the info? On this link they should also be able to report issues to
+> us." And on the inspection: "when the guest arrives they need to give us their email address and
+> then they can get the full inspection report … if anything doesn't match what the report says,
+> they need to report back to us in 24 hours … Otherwise, after 24 hours, we take our inspection
+> as the final word."
+
+**One page per stay.** Every stay on a rooming list (§6.9) — a room, from check-in to check-out,
+with the guests sharing it — can have its own private page, at a link with no sign-in. Guests
+reach it two ways (the owner's choice, 2026-11-29: both): **by email** — *Email the links* sends
+each guest with an email on the rooming list their room's link; and **by a QR card in the room** —
+*Print QR cards* makes an A5 card per stay, We Lodge's colours like the Osaka guideline, with the
+room, the dates, the guests' names and a QR code to the page. *New link* replaces a link (the old
+one, and its card, stop working).
+
+**The check-in, from 2026-11-29** (the owner: "we should change our check-in philosophy").
+- **Every guest's own, active email.** Each client's rooming list now always asks for each guest's
+  email (no longer a tick-box; the lists made before have it switched on) — it is where their check-in
+  goes. Sent ahead with *Email the links*, the page opens on the arrival morning.
+- **Without it, in the lobby.** Operations, **Check-in** view — made for the phone of whoever does the
+  check-in, and done **per property** (2026-11-29, the owner: "This will be per property rather than
+  per room"): the day (*Today* by the event's time zone, ← →, any date), then **where you are checking
+  guests in** — each property arriving that day with its rooms, guests and how many are in (straight
+  in when there is only one). The property's screen: how many rooms are checked in, with a bar; how
+  many guests, passports received and **guests without an email** ("ask them"); a search for a guest
+  or room; **Send to all not sent yet**; then **one list of its rooms** — each with its guests, each
+  guest's **email** (from the rooming list, or a red box to type the one they give at the desk — kept
+  on the rooming list as soon as it is typed) and whether **their passport photo** has arrived; **Send
+  check-in** for the room (every guest with an email gets the link at once; *✓ Sent*, *Send again*);
+  **Key handed over**, when there is a physical key; and **Check in** (the room turns green).
+- **A photo of the passport, first.** The top of the guests' page asks for **a photo of each guest's
+  passport** — one per guest named on the room, from the camera or the phone's photos; the page then
+  only says *✓ Received* (it can be replaced). The photos are kept privately for the team: on the
+  Check-in view (*Passport · name*) and counted on Apartment Guidelines (*Passports 1/2*).
+- **The check-in report needs no email any more**: its 24 hours start **when the guests first open
+  their page on the arrival day, or when they are checked in on site**, whichever is first.
+
+**When it shows the room.** The room's own details — codes, Wi-Fi, the passport photos, the report,
+the problem button — show **from the morning of the arrival day** (2026-11-29, the owner: "the
+check-in information will only become available that morning of their arrival"; until then, two
+days before) **to the day after check-out**, by the date **where the event is** — its time zone, set
+under Apartment Guidelines (LA28: America/Los_Angeles; none set, the office's). Before, the page says
+the check-in arrives that morning and shows the property's information; after, that the stay has
+ended. So a past guest's link no longer opens the door codes, and a link sent early opens on the day.
+
+**What the page shows**, made for a phone:
+- **Welcome** — the room ("Apt 504"), the property, the dates and the guests.
+- **Getting in** — the address with a map link; the **main entrance code** and **door code or
+  key**, big, each copied with a tap; the **Wi-Fi** network and password; anything else about the
+  room; and the property's *How to check in* (§6.8).
+- **Something not right? Report** — see below; with the guests' reports listed under it, each
+  *Received — we're on it* or *Fixed*.
+- **Your check-in report** — see below.
+- **Emergency** — the event's **emergency numbers** ("Fire, ambulance, police: 911"), the property's
+  emergency contact, and **We Lodge on the ground** (the event's contact for guests, §6.8).
+- **The property** — everything from its guest information (§6.8): check-in and out times,
+  cleaning, laundry, house rules, getting around, and the team's own fields.
+It never shows prices, the supplier's contacts or our notes.
+
+**The room's own details** are kept per event (codes change): on the event's Operations tab,
+**Apartment Guidelines** view, *Codes and Wi-Fi* on each room — main entrance code, door code or key, Wi-Fi
+network and password, anything else. The same view sets, once for the event, **what every page
+shows**: the emergency numbers and who guests call.
+
+**Reporting a problem.** *Report*: where (kitchen, bathroom…), what is wrong, photos from the
+phone, the guest's name, and **It's urgent** (no water or power, locked out, a leak, something
+unsafe — with a reminder to call the emergency number first for a danger). It becomes a **defect
+on that room** (§6.10), marked **From the guests** with who sent it, in the event's defect inbox:
+**Not sure** for the office to judge — or **Fix before check-in** when urgent. **The event's team —
+its project lead and accommodation managers — and the property's account manager are told at once,
+by the bell and by email** (the owner's choice, 2026-11-29), "URGENT —" first when it is. From there
+it is given a cleaning or maintenance task and checked like any defect; the guests see it turn
+*Fixed*.
+
+**The check-in report and its 24 hours.** From the arrival day the report is open — its 24 hours
+starting at the guests' first visit that day or their check-in on site (until 2026-11-29 an email
+opened it). The report is the room's **latest finished inspection**: what was **already noted before they arrived**
+— every defect not yet checked as fixed, with its photos — then **room by room**, what works and
+how many of each thing are there (N/A items left out, the inspector's notes shown), and the photos
+of the room. Until the deadline (shown, "by Mon 13 Jul, 14:00"): **✓ Everything matches**, or
+**Something doesn't match** — the same form as a problem, recorded as a defect marked **Guests: not
+as in the report**, so the difference is on record from the start. **After 24 hours the report is
+final**: the page says the report stands as the room's condition on arrival, and anything new is
+reported as a problem. The Apartment Guidelines view shows where each stay stands: *on arrival*, *waiting
+for their email*, *24 hours running*, *confirmed by guests* or *final*, and what the guests
+reported. This is what protects us with the owners (everything was checked before) and with the
+guests (what was there on arrival is agreed).
+
+**On the stock sheet** (2026-11-30, the owner: "when we hover over a name, can we please see the room
+status … instead of the whole booking, we are closer to arrival so would be better if we could see more
+info on the exact room"): the guests' names on a room start with a dot in the colour of where the room
+stands (green ready, red defects to fix, amber to check, blue planned, grey not inspected), and
+pointing at a room where guests are staying shows **that room**, not the booking: its number, type and
+property; the guests, the client, their dates and arrival; where the room stands, its inspection and
+open defects; the check-in sent, passports received, the key, and whether they are checked in or out.
+Pointing at nights with no guests on them still shows the booking.
+
+### 6.12 Check-out
+
+> **Built** (2026-11-30). The owner: "it also protects us against the guests that if anything breaks or
+> anything changes when they check out and we do the checkout inspection, then we know that it was
+> them."
+
+**The check-out inspection.** When a stay ends, its room is walked again — the same way, on a phone,
+with **the checklist it was last inspected with**, and **compared with that inspection**: the room as the
+guests found it. Beside each item the inspector sees what it was then — *At check-in: ✓ worked*, *4
+there*, *N/A* — and answers as usual: ✓/✗, counts, N/A, a problem with photos, new damage. It is an
+inspection of its own kind (**Check-out**), made for the stay — its inspector gets a *Check-out: <room>*
+task, due the check-out day, done when it is finished — and finishing it marks the guests **checked out**.
+Its defects go to the defect inbox like any other, so the room is fixed before the next guests; for a
+room used in turns, it is also the room as the next guests find it.
+
+**Operations, Check-out view** — per property, on a phone, as check-in is: the day (*Leaving today*, ← →),
+then where you are checking guests out — each property leaving that day with how many rooms are
+inspected; then its rooms: the guests, the client, since when they stayed; **Inspect →** (starts the
+check-out inspection and opens it), *Carry on →*, or once done **N differences →** / *✓ No differences*
+to the report; **Key returned** (where a key was handed over at check-in — the top counts the keys
+still out); and **Checked out**. The calendar shows the rooms leaving each day ("↗ 2 leave").
+
+**What counts as a difference** — worked out from the two inspections, never typed: an item that
+**worked at check-in and does not now**; **fewer of a thing than there were at check-in** (or than there
+should be, where it was not counted); and **any defect added at check-out** that is not on one of those
+items — **new damage** (a wine stain on the sofa). What was already wrong at check-in is not a
+difference.
+
+**The check-out report** (*Check-out report →* on the inspection, or from the Check-out view): the room,
+the client, the guests and their dates; who inspected it as found and as left, and the key; counts of
+differences, those that are the guests' doing, and those still to decide; then **each difference** —
+what it is and where, *at check-in* and *at check-out*, the defect written for it with its photos — with
+the office's call: **The guests' doing — charge**, **Wear and tear**, or **Was there before**, with who
+decided and when; and **what the guests told us** themselves on their room page — at check-in within its
+24 hours, and problems during the stay — to weigh before deciding. *Print or save as PDF* to send to the
+client. Nothing is charged automatically: the call is a record for the office to act on.
 
 ## 7. Financials
 
@@ -5278,6 +5750,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.10 Claude: from a PDF | **Built** (2026-11-20) | 13 more connector tools: search, add a property (room types, contacts) and put it on an event, add a room type; list and record a hotel's quotation; list, read, register and fill in contracts with payments and cancellation deadlines. Claude confirms what it will add before writing; never buys/sells rooms, offers, or deletes |
 | §2.11 Welcome to We Lodge OS | **Built** (2026-11-19) | /guide/welcome, first on the Guides page: what OS is, monday.com view only, the daily habit, how people are told, where things live, five house rules |
 | §2.11 Accommodation team guide | **Built** (2026-12-01) | /guide/accommodation, on the Guides page, for the Los Angeles accommodation team's onboarding: where each part of the work goes (scouting, visits, photos, providers and updates, quotations), the properties board's groups, scouting step by step, site visit reports and their verdicts, the Media tab, quotations, connecting Claude with what to ask it and a prompt to copy, and handing over to the back office, who contract |
+| §2.11 Operations guide | **Built** (2026-11-30) | /guide/operations, on the Guides page: seventeen sections from the Operations tab to room status on the stock sheet, the life of a stay, fifteen I'm stuck answers, search; contents down the side, Jump to on a phone, quick links; How this works on every Operations view opens its section. Not yet: screenshots |
 | §2.11 Site visit reports with Claude | **Built** (2026-11-26) | /guide/site-visits, on the Guides page: where a report shows (property, provider, verdict badge on the board), connecting OS to Claude, a new chat per report and uploading the videos (how to film is left to the visitor, the owner 2026-11-26), six steps (Claude looks up, shows the report, posts only on a yes), a prompt to copy with a Copy button, the four verdicts, what a report holds, changing a report |
 | §2.3 Event team | **Built** | Project lead and accommodation managers per event, in its settings; shown on its page. They receive each new sales request's Sourcing task and its notice |
 | §3.1 Property | **Built** | Name, type, address, city, country, coordinates, stars, website, phone, notes, stated total |
@@ -5326,6 +5799,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 Hotel fills in its own details by link | **Built** | From the property's page or its contact task: Email it to the hotel (from your own mailbox), Copy link, Open, Switch off, Make a new link. The property, room categories (change and add, not remove), amenities, services and contacts — not rates, event terms or contracting details; lands on the property and in its Log; whoever made the link is told; can be sent again |
 | §4.11 Not interested on the sales list | **Built** (2026-11-20) | Each open row on the Sales requests list ends in *Not interested* instead of *Delete*: it closes the request as Lost/Declined with the new reason *Not interested* (also under Mark as…), reopenable from its page. Delete stays only on the request's own page |
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
+| §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive |
 | §4.12.1 Staggered lease scenarios | **Built** (2026-11-24, staging) | A second scenario type beside move-in waves; settings and reservation list kept with the scenario; CSV upload checked line by line, *Use original list*, *Reset everything*; the reference's calculation in one tested module (the seed's figures held by tests); editor with the *Edit numbers* panel and safe autosave; read-only provider's link, dark mode, Letter print; *Decron – OBS staggered lease, 60 units* made by the migration |
 | §4.12 Stagger Planner, revised reference | **Built** (2026-11-20; 2-beds back on staging 2026-11-23) | Studio, 1-bed and 2-bed (scenarios without 2-beds take a 0 share and the default rate); defaults 20/60/20 at $4,000/$4,500/$5,500; the day-by-day chart, its tooltip and the single-block option removed; *Rental periods* first with *Wave N* rows and a legend; new story, three figures, two notes; title *Decron Apartments OBS*; *Save as PDF* (print) with the two-page Letter layout |
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |
@@ -5366,7 +5840,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.4 Stock sheet | **Built** | Client filter offers only the clients on the sheet (2026-11-18). A date-grid of blocks — one per client and status, labelled with check-in, check-out and rooms, CO on the check-out day, a summary on hover — edited by selecting a rectangle of nights, which scrolls the sheet when dragged past an edge. Dates and rooms stay pinned while scrolling — the hotel and room type lines too, with their rooms available and Select all (2026-11-11); the sheet opens wide enough for every night with anything on it and grows two weeks at a time when scrolled sideways to an edge (2026-11-11); the date window is remembered per event, per browser. Rooms available — a room counts when at least half its nights in view are ours and unsold, blocks counted as free — in total and per hotel and room type. Look out for counts issues (one per client, state and hotel), not room-nights, and clicking one shows only those. Rooms can be extended into new nights from a selection, as one all-or-nothing step, for contracted room types |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
-| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS |
+| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it |
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |
 | §4.8 / §7.1 Room moves; contracts matched to the stock sheet | **Built** (2026-11-27) | Move a booking to another free room at the same property, with everything on its nights and its guests; a hotel's contract page shows its nights bought and not bought, picks the rooms the contract names, offers moves when rooms don't match, and buys them under the contract in one step |
@@ -5379,6 +5853,9 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 Property and provider pages, 2026-12-01 | **Built** | The page of every provider with *+ Add provider* (out of the menu 2026-12-02); a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
+| §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
+| §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
+| §6.11 The guests' room page | **Built** (2026-11-29; live 2026-12-02) | A private page per stay, emailed to the guests (each guest's email always asked on the rooming list, or taken in the lobby on the Check-in view) and as a QR card in the room; open from the morning of arrival (the event's time zone) to the day after check-out; a passport photo per guest first; on-site check-in on a phone — emails, send the check-in, key, checked in; the room's codes and Wi-Fi, the property's guest information, emergency numbers and our contact; *Report a problem* (with photos, urgent) as a defect from the guests, the event's team and the property's account manager told at once; the check-in inspection report, its 24 hours from the first visit on the day or the check-in, to confirm or say what does not match, then final |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |
 

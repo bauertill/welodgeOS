@@ -218,6 +218,9 @@ export function ScoutingList({
   // category that is Contracted but not yet materialised has nothing to
   // report yet.
   const availability = api.reporting.availability.useQuery({ eventId });
+  // Rooming lists submitted and not yet sent to the property — flagged on its row (2026-12-01).
+  const submitted = api.rooming.submittedNotSent.useQuery({ eventId });
+  const submittedAt = new Map((submitted.data ?? []).map((notice) => [notice.propertyId, notice.submissions]));
   const availabilityByCategory = new Map(
     (availability.data ?? []).map((row) => [row.categoryId, row]),
   );
@@ -444,6 +447,14 @@ export function ScoutingList({
                           >
                             {entry.quotations.length} {entry.quotations.length === 1 ? "quotation" : "quotations"}
                             {entry.quotations.some((quotation) => quotation.status === "ACCEPTED") && " · one accepted"}
+                          </PendingLink>
+                        )}
+                        {submittedAt.get(property.id) && (
+                          <PendingLink
+                            href={`/properties/${property.id}?event=${eventId}#rooming`}
+                            className="mt-1 inline-block rounded-md border border-[#e6c200] bg-[#ffe45c] px-2 py-0.5 text-xs font-semibold text-[#5c4500] hover:underline"
+                          >
+                            📋 Rooming list submitted — {submittedAt.get(property.id)!.map((one) => one.client).join(", ")}
                           </PendingLink>
                         )}
                         {statusSummary.map((line) => (

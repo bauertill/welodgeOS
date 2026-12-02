@@ -37,6 +37,7 @@ same commit**:
 | Find the code and the document disagree | Stop. Decide which one is right, fix the other, and say so in the commit message |
 | Deliberately depart from the document | Change the document too, with the reason — the document records the decision, not the intention |
 | Answer a question the document leaves open (§9) | Move it out of the open questions and into the body |
+| Change how something is worked on screen — a button, a step, a view | Update the matching guide in the same commit: `src/lib/guide.ts` (sales), `src/lib/guide-operations.ts` (Operations, §6.9–6.12) — the team learns the system from them (§2.11) |
 
 A commit that changes behaviour and touches no documentation is a bug in the
 process, even when the code is correct. Reviewing the diff is how a
