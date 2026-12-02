@@ -322,7 +322,8 @@ export const clientRouter = createTRPCRouter({
 
   create: protectedProcedure
     // With its first contact, when one is known — both saved together.
-    .input(clientInput.extend({ contact: contactInput.optional() }))
+    // The owner, 2026-12-02 (Megan: "no option to immediately add a contact"): several at once too.
+    .input(clientInput.extend({ contact: contactInput.optional(), contacts: z.array(contactInput).max(20).optional() }))
     .mutation(async ({ ctx, input }) => {
       // Names are unique; two private people can share one, so say so plainly.
       const taken = await ctx.db.client.findFirst({ where: { name: { equals: input.name.trim(), mode: "insensitive" } }, select: { name: true } });
@@ -354,10 +355,13 @@ export const clientRouter = createTRPCRouter({
           entityId: client.id,
           summary: "Added",
         });
-        if (!input.contact) return { ...client, contactId: null as string | null };
-        const contact = await tx.clientContact.create({ data: { ...contactData(input.contact), clientId: client.id } });
-        await logAudit(tx, { actorId: ctx.session.user.id, entity: "Client", entityId: client.id, summary: `Contact added: ${contact.name}` });
-        return { ...client, contactId: contact.id as string | null };
+        let contactId: string | null = null;
+        for (const one of [...(input.contact ? [input.contact] : []), ...(input.contacts ?? [])]) {
+          const contact = await tx.clientContact.create({ data: { ...contactData(one), clientId: client.id } });
+          await logAudit(tx, { actorId: ctx.session.user.id, entity: "Client", entityId: client.id, summary: `Contact added: ${contact.name}` });
+          contactId ??= contact.id;
+        }
+        return { ...client, contactId };
       });
     }),
 
