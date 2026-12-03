@@ -42,6 +42,33 @@ export function VerdictBadge({ verdict, note }: { verdict: SiteVisitVerdict | nu
   );
 }
 
+/**
+ * Links in the report's text open (the owner, 2026-12-03: "add the dropbox link here instead of
+ * telling us where to find it") — a Dropbox one says so, any other its site.
+ */
+function withLinks(text: string) {
+  return text.split(/(https?:\/\/[^\s)]+)/g).map((part, i) => {
+    if (!/^https?:\/\//.test(part)) return part;
+    const url = part.replace(/[.,;:]+$/, "");
+    const tail = part.slice(url.length);
+    let label = "link";
+    try {
+      const host = new URL(url).hostname.replace(/^www\./, "");
+      label = host.includes("dropbox.com") ? "Dropbox folder" : host.includes("drive.google.com") ? "Google Drive" : host.includes("youtu") ? "YouTube" : host;
+    } catch {
+      // Not a web address after all — "link" will do.
+    }
+    return (
+      <span key={i}>
+        <a href={url} target="_blank" rel="noreferrer" className="font-medium text-[#5b4fc9] hover:underline">
+          {label} ↗
+        </a>
+        {tail}
+      </span>
+    );
+  });
+}
+
 const who = (report: Report) => [formatDate(report.visitedOn), report.visitors ? `visited by ${report.visitors}` : null, report.guide ? `shown round by ${report.guide}` : null].filter(Boolean).join(" · ");
 
 /** The report in full, in Alex's layout. */
@@ -57,7 +84,7 @@ export function SiteVisitReportView({ report }: { report: Report }) {
           {who(report)}
           {report.author?.name ? ` · written up by ${report.author.name}` : ""}
         </p>
-        {report.summary && <p className="mt-3 text-[14px] leading-relaxed font-light whitespace-pre-line">{report.summary}</p>}
+        {report.summary && <p className="mt-3 text-[14px] leading-relaxed font-light whitespace-pre-line">{withLinks(report.summary)}</p>}
       </header>
 
       {report.units.length > 1 && (
@@ -145,7 +172,7 @@ function UnitCard({ unit, number, single }: { unit: Unit; number: number | null;
       </div>
       <div className="space-y-3 px-3 py-3">
         {unit.conclusion && <p className="text-[14px] leading-snug font-semibold">{unit.conclusion}</p>}
-        {unit.notes && <p className="text-[13px] leading-relaxed font-light whitespace-pre-line">{unit.notes}</p>}
+        {unit.notes && <p className="text-[13px] leading-relaxed font-light whitespace-pre-line">{withLinks(unit.notes)}</p>}
         {single && unit.glance.length > 0 && <Rows head={["", "At a glance"]} rows={unit.glance.map((row) => [row.label, row.value])} />}
         {unit.areas.length > 0 && <Rows head={["Area", "What we saw"]} rows={unit.areas.map((row) => [row.area, row.seen])} />}
         {unit.issues.length > 0 && (
@@ -154,7 +181,7 @@ function UnitCard({ unit, number, single }: { unit: Unit; number: number | null;
             <ul className="list-disc space-y-1 pl-5 text-[13px] font-light">
               {unit.issues.map((issue, i) => (
                 <li key={i}>
-                  <span className="font-semibold">{issue.title}:</span> {issue.text}
+                  <span className="font-semibold">{issue.title}:</span> {withLinks(issue.text)}
                   {issue.videoUrl && (
                     <>
                       {" "}

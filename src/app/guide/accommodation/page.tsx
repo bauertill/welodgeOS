@@ -114,7 +114,7 @@ export default async function AccommodationGuidePage() {
         <div className="grid gap-3 md:grid-cols-2">
           <Card title="Providers">
             The chains, management companies and landlords behind properties. Each event&apos;s Providers tab lists the ones on it. A provider&apos;s page has meeting notes and updates first, for general feedback from a meeting, with its contacts and
-            properties. On a property, the Provider section shows its provider: Edit there to choose one or add a new one. Or ask Claude.
+            properties. Under Details, <b>Email it to the provider</b> sends it a link to fill in its contracting details itself — company, bank details and who signs. On a property, the Provider section shows its provider: Edit there to choose one or add a new one. Or ask Claude.
           </Card>
           <Card title="Updates">
             The running history of a property: calls, meetings, news. Property → Updates, then post. Emails with its contacts show by themselves on its Emails tab, once your Gmail is connected (My profile). Templates: + Meeting feedback, + Call summary, + Site inspection feedback.

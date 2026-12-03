@@ -305,6 +305,11 @@ model Property {
   tradeName          String?
   vatNumber          String?
   registrationNumber String?
+  /// US bank details (the owner, 2026-12-03: "USA banking details, not IBAN and BIC").
+  bankName           String?
+  accountHolder      String?
+  accountNumber      String?
+  routingNumber      String?
   iban               String?
   bic                String?
   signatoryName      String?
@@ -447,12 +452,27 @@ model Provider {
   tradeName          String?
   vatNumber          String?
   registrationNumber String?
+  /// US bank details (the owner, 2026-12-03: "USA banking details, not IBAN and BIC").
+  bankName           String?
+  accountHolder      String?
+  accountNumber      String?
+  routingNumber      String?
   iban               String?
   bic                String?
   signatoryName      String?
   signatoryTitle     String?
   /// Where a contract is sent for signature.
   contractEmail      String?
+
+  /// The provider's own contracting-details form (doc §3.9, the owner 2026-12-03): the unguessable
+  /// part of its link; empty means no link, or switched off.
+  contractingToken        String?   @unique
+  contractingLinkMadeAt   DateTime?
+  /// Who made the link — told when the provider sends its details.
+  contractingLinkMadeBy   User?     @relation("ProviderContractingLinkMadeBy", fields: [contractingLinkMadeById], references: [id], onDelete: SetNull)
+  contractingLinkMadeById String?
+  /// When the provider last sent the form.
+  contractingSubmittedAt  DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -523,6 +543,11 @@ model Contractor {
   tradeName          String?
   vatNumber          String?
   registrationNumber String?
+  /// US bank details (the owner, 2026-12-03: "USA banking details, not IBAN and BIC").
+  bankName           String?
+  accountHolder      String?
+  accountNumber      String?
+  routingNumber      String?
   iban               String?
   bic                String?
   signatoryName      String?
@@ -1279,6 +1304,7 @@ model User {
 
   scoutedProperties        Property[]
   propertyContractingLinks Property[]          @relation("PropertyContractingLinkMadeBy")
+  providerContractingLinks Provider[]          @relation("ProviderContractingLinkMadeBy")
   guestLinksMade           Property[]          @relation("PropertyGuestLinkMadeBy")
   roomingStaysChanged      RoomingStay[]       @relation("RoomingStayChangedBy")
   roomingVersions          RoomingVersion[]    @relation("RoomingVersionSentBy")

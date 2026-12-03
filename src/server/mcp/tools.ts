@@ -556,6 +556,7 @@ export function welodgeServer(person: Person, headers: Headers) {
     [
       "Post a site visit report on the properties visited — one visit, one or several places (units), shown on each property's Site visits tab in We Lodge's report layout, and printable.",
       "For each place: the propertyId (search or create the property first — each apartment is its own property), a heading, a verdict (STRONG, NEEDS_WORK, NOT_READY or NO_GO) and optionally the badge in the visitor's words (verdictNote: 'Stronger option out of the 3'), a one- or two-line conclusion, the at-a-glance facts (Building, Sleeps, Bathrooms, Floors, Kitchen, Laundry, Outdoor, Entry, Condition — same labels across places, so they line up side by side), room by room (area → what was seen), issues and needs (a short bold title, the text, and the video link and time it shows in), and the videos (name and link).",
+      "Where the videos are kept, give the link itself in the summary (the Dropbox folder's link, which shows as 'Dropbox folder ↗') — never a folder path in words like 'in Dropbox under Photos / Operations / …'. If the person gave no link, ask for it.",
       "A new report tags the @LA team by itself (bell and email) — no separate update is needed to tell them. Keep the visitor's facts and words; do not invent what was not seen — say 'Not seen'. Show the person what you will post and wait for them to confirm. Pass id to replace an existing report with a corrected one.",
     ].join(" "),
     {
@@ -583,6 +584,10 @@ export function welodgeServer(person: Person, headers: Headers) {
     tradeName: z.string().max(300).optional(),
     vatNumber: z.string().max(100).optional(),
     registrationNumber: z.string().max(100).optional(),
+    bankName: z.string().max(200).optional(),
+    accountHolder: z.string().max(200).optional(),
+    accountNumber: z.string().max(100).optional(),
+    routingNumber: z.string().max(100).optional(),
     iban: z.string().max(100).optional(),
     bic: z.string().max(100).optional(),
     signatoryName: z.string().max(200).optional(),
@@ -594,7 +599,7 @@ export function welodgeServer(person: Person, headers: Headers) {
     const current = await caller.contractor.byId({ id });
     if (!current) throw new TRPCError({ code: "NOT_FOUND", message: "That contractor no longer exists." });
     const keep = (key: string) => (given[key] !== undefined ? given[key] : (current as Record<string, unknown>)[key]) ?? undefined;
-    const keys = ["service", "website", "email", "phone", "notes", "tradeName", "vatNumber", "registrationNumber", "iban", "bic", "signatoryName", "signatoryTitle", "contractEmail"];
+    const keys = ["service", "website", "email", "phone", "notes", "tradeName", "vatNumber", "registrationNumber", "bankName", "accountHolder", "accountNumber", "routingNumber", "iban", "bic", "signatoryName", "signatoryTitle", "contractEmail"];
     const known = new Set(current.contacts.map((contact) => (contact.email ?? contact.name).toLowerCase()));
     await caller.contractor.update({
       id,

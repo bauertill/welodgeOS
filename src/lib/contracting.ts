@@ -7,6 +7,12 @@ export const contractingFields = [
   { key: "tradeName", label: "Trade name" },
   { key: "vatNumber", label: "VAT number" },
   { key: "registrationNumber", label: "Registration number" },
+  // US banking first (the owner, 2026-12-03: "USA banking details, not IBAN and BIC since that's
+  // European banking"); IBAN and BIC stay for European companies.
+  { key: "bankName", label: "Bank name" },
+  { key: "accountHolder", label: "Account holder name" },
+  { key: "accountNumber", label: "Account number" },
+  { key: "routingNumber", label: "Routing number (ABA)" },
   { key: "iban", label: "IBAN" },
   { key: "bic", label: "BIC" },
   { key: "signatoryName", label: "Name of signatory" },

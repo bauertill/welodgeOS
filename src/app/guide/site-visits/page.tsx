@@ -61,7 +61,7 @@ export default async function SiteVisitGuidePage() {
             Use a new chat for each report. A new chat always has the newest OS tools; an old one may not know it can post site visits.
           </Step>
           <Step n={3} title="Upload your videos">
-            Upload the videos from the visit to Dropbox and copy their share links. Have your notes ready too: typed, voice-to-text or a PDF.
+            Upload the videos from the visit to Dropbox and copy their share links, and the folder's link. Have your notes ready too: typed, voice-to-text or a PDF.
           </Step>
         </div>
       </Section>
@@ -172,6 +172,7 @@ Provider / landlord: [name, if any]
 Places visited: [each unit or property, with its address]
 
 For each place: a verdict, a one-line conclusion, the facts at a glance, room by room, issues with the video and time they show in, and the video links.
+Put the Dropbox folder's link in the summary, not where to find it.
 Keep my words and facts. Write "Not seen" for anything I didn't see. Don't invent anything.
 If a property isn't in OS yet, add it to the event as a Prospect, under the provider.
 Show me the full report before you post it.

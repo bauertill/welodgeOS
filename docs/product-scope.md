@@ -1588,12 +1588,31 @@ already (§3.1); new ones are marked *new*.
 | Provider | Provider — *new* | The chain or group the property belongs to; see below |
 
 **Contracting details** — the legal entity a contract is signed with, entered once per
-property: **trade name, VAT number, registration number, IBAN, BIC, name of signatory,
-designation (job title) of signatory**, and the **email address for contracts** — where a
-contract is sent for signature, which need not be the general email or any contact's. All
-*new*. Because everyone who signs in sees everything (§2.5), **bank details are visible to
+property: **trade name, VAT number, registration number, US bank details (bank name, account
+holder name, account number, routing number), IBAN, BIC, name of signatory, designation (job
+title) of signatory**, and the **email address for contracts** — where a contract is sent for
+signature, which need not be the general email or any contact's. All *new*. The US bank details
+were added on 2026-12-03 (the owner: "USA banking details, not IBAN and BIC since that's European
+banking"), for properties, providers and contractors alike; IBAN and BIC stay for European
+companies. Because everyone who signs in sees everything (§2.5), **bank details are visible to
 every colleague**. That was put to the business and accepted for now; if it changes, it is
 part of deciding on roles (§9, question 5).
+
+**The provider fills in its contracting details, by link** (the owner, 2026-12-03: "on the
+providers, we need to be able to make a link that we can send to the provider with their
+contracting details, same as we have it on the clients side"). Under *Details* on a provider's
+page, **Email it to the provider** makes a private link, if there is none yet, and opens an email
+from your own mailbox — to its email for contracts, else its first contact with an email — with
+the link and a short request; *Copy link*, *See what they see*, *Switch off* and *Just make the
+link* (or *Make a new link*, replacing the old one) work as for the hotel's form below. The
+provider opens it (`/provider-details/…`) without signing in and sees only its name and a form
+filled with what we have: **company details** (trade name, VAT number, registration number),
+**bank details** — US: bank name, account holder name, account number, routing number (ABA); not
+IBAN or BIC, which are European (the owner, 2026-12-03) — and **who signs** (name, designation, email address for contracts).
+*Send to We Lodge* writes them onto the provider — so they apply to each of its properties that
+has none of its own — records what changed in its history, and tells whoever made the link in the
+bell (and by email, as for a client acting from their link). It can correct and send again; the
+page says when it last sent them.
 
 **The hotel fills in its own details, by link** (2026-10-06 for its contracting details;
 since 2026-10-08 its property details instead — everything but rates and contracting
@@ -2021,7 +2040,7 @@ Each contractor's page holds:
 
 - **Its details** — name, what it does (and more about it in words), email, phone, website,
   notes; its **contacts** (name, role, email, phone); and its **contracting details** (the
-  same fields as a hotel's, §3.9: trade name, VAT and registration numbers, IBAN, BIC,
+  same fields as a hotel's, §3.9: trade name, VAT and registration numbers, US bank details, IBAN, BIC,
   signatory, contract email), visible to every colleague.
 - **Properties it serves** — chosen from its event's properties — each with what it does there ("Furnishes the 12 apartments"); each
   property's page has a *Contractors* tab listing them back.
@@ -2076,6 +2095,12 @@ Each place is a property (each apartment its own property) with:
 - **room by room**: each area and what was seen;
 - **issues and needs**: a short bold title, what is wrong, and the video and time it shows in;
 - its **videos** (name and link — Dropbox, Drive…).
+
+**Links, not directions** (the owner, 2026-12-03: "add the dropbox link here instead of telling us
+where to find it"). Where the videos are kept is given as the folder's link, never as a path in
+words; a link in the summary, a place's notes or an issue opens from the report, shown as
+*Dropbox folder ↗* (or *Google Drive ↗*, *YouTube ↗*, else the site's name). Claude is told to do so
+and to ask for the link when it was not given.
 
 **The @LA team is tagged automatically** (the owner, 2026-11-26: "have it auto tag, @LA
 group"): when a report is posted — on the site or by Claude — every member of the **LA** team
@@ -5805,6 +5830,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Enquiry → sales request | **Built** | Enquiry with what they asked for, owner and follow-up reminder; Email the client (own mailbox) with the owner's booking link and/or a needs form the client fills in without signing in; details as fields (lines of units × type × period — a unit is a hotel room or a whole apartment — budget, close to, comments); becomes a sales request once given; Summary for the lawyers to print; a Sourcing task to the event's accommodation managers when it becomes a sales request, the project lead told, with a map of the client's places and the properties we have nearby judged against the request, and places to stay not in the system found on the map (Google Maps once Places API is on for our key, OpenStreetMap until then), each added to our properties and the event in one click, which also makes a Hotel contact task — what to find out from the property, ticked as it is filled in; rate cards made from the ticked properties — selling rates over our event rates with a markup, short descriptions (written by hand; the Claude writing helper is off for now), preview, print/PDF and a client link, never our buying rates; room types renamed or added on the card (added to the property too) properties added to a card later and put in order; rooms offered at "Rate to be confirmed"; the client's link full width with the map beside it, "I like it!" on each room, rates include and payment & cancellation terms, editable general terms at the foot (the standard line by default, templates such as *Rate changes with length of stay* or *Indicative only*, or the team's own words — Ami, 2026-11-26), and "Request a proposal" at the end (switchable to look-only); the client's map shows only the properties plus the layers and places chosen on the card, and the distance beside each property is to the nearest of them; new cards remember each property's description and client rates; Sales › Rate cards lists and makes every card, each sent to a client (kept on their page) or any client (2026-11-17), which the client answers (rooms they are interested in, nights, notes, a change of dates), the team told; delete one that went nowhere (refused with rooms or a contract) |
 | §4.11 Sales requests | **Built** | Registered with the client's initial interest; seven stages, moved by hand; Signed only with the client's contract registered against the request (chosen, or registered on the way); follow-up date and next step; proposal, block and close dates; value; contracting details; every change in the request's history. The list groups open requests by stage and flags due follow-ups; its account manager is changed right in the list (2026-11-09); a click anywhere on a row opens the request (2026-11-18) |
 | §3.9 Hotel fills in its own details by link | **Built** | From the property's page or its contact task: Email it to the hotel (from your own mailbox), Copy link, Open, Switch off, Make a new link. The property, room categories (change and add, not remove), amenities, services and contacts — not rates, event terms or contracting details; lands on the property and in its Log; whoever made the link is told; can be sent again |
+| §3.9 Provider fills in its contracting details by link | **Built** (2026-12-03) | Under Details on the provider's page: Email it to the provider, Copy link, See what they see, Switch off, Just make / Make a new link; the provider's form (company, US bank details, who signs; US bank details also added to every property's, provider's and contractor's contracting details beside IBAN and BIC) with no sign-in; sent details land on the provider, its history and the bell of whoever made the link |
 | §4.11 Not interested on the sales list | **Built** (2026-11-20) | Each open row on the Sales requests list ends in *Not interested* instead of *Delete*: it closes the request as Lost/Declined with the new reason *Not interested* (also under Mark as…), reopenable from its page. Delete stays only on the request's own page |
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
 | §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive |
