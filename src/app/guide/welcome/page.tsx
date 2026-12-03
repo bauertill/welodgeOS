@@ -161,6 +161,11 @@ export default async function WelcomeGuidePage() {
           the page. To reach a whole team, use its team tag: <strong className="font-medium">@LA</strong> tells everyone in it at once. Team tags are made on the
           Team page, under your name at the bottom left.
         </p>
+        <p>
+          <strong className="text-ink-900 font-medium">Working with someone outside We Lodge?</strong> Only @welodge.net addresses can sign in. To let anyone else in,
+          add their email under <strong className="font-medium">People from outside We Lodge</strong> on the Team page; they then sign in with{" "}
+          <strong className="font-medium">Email me a sign-in link</strong>. They see everything you see, so add only people who work with us.
+        </p>
         <ol className="space-y-3">
           {houseRules.map(([title, text], i) => (
             <li key={title} className="flex gap-4 rounded-xl bg-white p-4">
