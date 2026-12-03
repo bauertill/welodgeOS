@@ -202,10 +202,11 @@ logo — goes to **Events**. The page itself still answers at `/dashboard` for w
 
 **Events is the front page** (the owner 2026-12-03: "welcome to We Lodge OS — what event are you
 on"). A welcome — *Hi Brandon, which event are you working on?* — then each event as a card: the
-active ones first and full width, the rest two to a row by date. Each card draws its own little
-map on the brand colours — every property on its board as a dot, every venue as a ring, placed by
-their coordinates, with no map behind them (an event with almost none shows a quiet target and its
-city) — how far off it is (*Starts in 19 months*, *On now*), its place and dates, and its
+active ones first and full width, the rest two to a row by date. Each card shows its own little
+map: the real coastline and roads (Google, styled in We Lodge purple, no labels, not movable — the
+card is a link), with every property on its board as a white dot and every venue as a yellow ring
+(the owner 2026-12-03, after dots alone on plain purple read as "what's this?"; an event with
+almost no places shows a quiet target instead) — how far off it is (*Starts in 19 months*, *On now*), its place and dates, and its
 properties, shortlisted, sales requests and room-nights. The card opens the event; *Edit* and
 *Inventory* sit under it, and *New event* at the foot of the page. The long list of venues under
 each name is gone.
