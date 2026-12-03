@@ -16,15 +16,31 @@ export function ApprovedSignIns() {
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [welcome, setWelcome] = useState(true);
+  /** What happened to the last welcome email, said on screen — sent, or why not. */
+  const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
   const approve = api.user.approveSignIn.useMutation({
-    onSuccess: () => {
+    onSuccess: (added) => {
+      setOutcome(
+        added.welcomeProblem
+          ? { ok: false, text: `${added.email} can sign in, but the welcome email was not sent. ${added.welcomeProblem}` }
+          : added.welcomed
+            ? { ok: true, text: `${added.email} can sign in. Welcome email sent — if it has not arrived in a few minutes, ask them to look in spam.` }
+            : { ok: true, text: `${added.email} can sign in. No welcome email was sent.` },
+      );
       setEmail("");
       setNote("");
       void utils.user.approvedSignIns.invalidate();
     },
   });
   const remove = api.user.removeSignIn.useMutation({ onSuccess: () => void utils.user.approvedSignIns.invalidate() });
-  const resend = api.user.sendWelcome.useMutation({ onSuccess: () => void utils.user.approvedSignIns.invalidate() });
+  const resend = api.user.sendWelcome.useMutation({
+    onSuccess: (_, { id }) => {
+      const who = list.data?.find((one) => one.id === id)?.email ?? "them";
+      setOutcome({ ok: true, text: `Welcome email sent to ${who}. If it has not arrived in a few minutes, ask them to look in spam.` });
+      void utils.user.approvedSignIns.invalidate();
+    },
+    onError: () => setOutcome(null),
+  });
 
   return (
     <Card className="mb-6">
@@ -55,6 +71,9 @@ export function ApprovedSignIns() {
         </label>
       </form>
       <FormError message={friendlyError(approve.error) ?? friendlyError(remove.error) ?? friendlyError(resend.error)} />
+      {outcome && (
+        <p className={`mt-3 rounded-lg px-3 py-2 text-[13px] font-light ${outcome.ok ? "bg-[#e8f6ee] text-[#1f7a4a]" : "bg-[#db4b68]/10 text-[#c03654]"}`}>{outcome.text}</p>
+      )}
       {list.isLoading ? (
         <p className="text-ink-500 mt-4 text-sm font-light">Loading…</p>
       ) : !list.data?.length ? (

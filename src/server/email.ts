@@ -21,7 +21,11 @@ export const LIVE_EMAILS_ON = true; // Switched on 2026-11-17 — mentions only 
  * site to anyone not in TEST_ADDRESSES, the email is written to the server log
  * instead, and counts as sent.
  */
-export async function sendEmail(message: {
+export async function sendEmail(message: EmailMessage) {
+  return (await sendEmailReporting(message)).ok;
+}
+
+type EmailMessage = {
   to: string;
   subject: string;
   text: string;
@@ -33,20 +37,23 @@ export async function sendEmail(message: {
   /** Shown as the sender's name, in place of "We Lodge OS". */
   fromName?: string;
   attachments?: { filename: string; content: Uint8Array }[];
-}) {
+};
+
+/** As sendEmail, but says why an email was not sent — for a screen that must tell the person. */
+export async function sendEmailReporting(message: EmailMessage): Promise<{ ok: boolean; reason?: string }> {
   const live = env.VERCEL_ENV === "production";
   if (live && !LIVE_EMAILS_ON) {
     console.log(`\n[email] Not sent — emails are switched off on the live site: ${message.subject}\n`);
-    return true;
+    return { ok: true };
   }
   if (!live && !TEST_ADDRESSES.includes(message.to.trim().toLowerCase())) {
     console.log(`\n[email] Not sent — off the live site, ${message.to} is not on the test list: ${message.subject}\n`);
-    return true;
+    return { ok: true };
   }
   const cc = (message.cc ?? []).map((one) => one.trim()).filter((one) => one && one.toLowerCase() !== message.to.trim().toLowerCase() && (live || TEST_ADDRESSES.includes(one.toLowerCase())));
   if (!env.RESEND_API_KEY) {
     console.log(`\n[email] To ${message.to}: ${message.subject}\n${message.text}\n`);
-    return true;
+    return { ok: true };
   }
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -65,11 +72,19 @@ export async function sendEmail(message: {
     console.error("[email] Could not reach Resend:", error);
     return null;
   });
-  if (!response?.ok) {
-    if (response) console.error("[email] Resend refused:", await response.text());
-    return false;
+  if (!response) return { ok: false, reason: "The email service could not be reached." };
+  if (!response.ok) {
+    const detail = await response.text();
+    console.error("[email] Resend refused:", detail);
+    let reason = detail;
+    try {
+      reason = (JSON.parse(detail) as { message?: string }).message ?? detail;
+    } catch {
+      // Not JSON — keep the text as it came.
+    }
+    return { ok: false, reason: `The email service refused it: ${reason}` };
   }
-  return true;
+  return { ok: true };
 }
 
 /** "We Lodge OS <notifications@…>" with another name in front. */

@@ -7,7 +7,7 @@ import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
 import { isTeamAddress, normaliseEmail } from "~/server/auth/approved";
 import { welcomeEmail } from "~/server/auth/welcome-email";
-import { appUrl, sendEmail } from "~/server/email";
+import { appUrl, sendEmailReporting } from "~/server/email";
 
 /** A time limit must still be ahead of us, and within a year. */
 const futureDate = z
@@ -59,12 +59,12 @@ async function sendWelcome(db: Prisma.TransactionClient, id: string, senderId: s
   ]);
   const from = sender.name ?? sender.email ?? "We Lodge";
   const message = welcomeEmail({ email: approved.email, base: appUrl(), from });
-  const sent = await sendEmail({ to: approved.email, replyTo: sender.email ?? undefined, ...message });
-  if (sent) {
+  const result = await sendEmailReporting({ to: approved.email, replyTo: sender.email ?? undefined, ...message });
+  if (result.ok) {
     await db.approvedSignIn.update({ where: { id }, data: { welcomeSentAt: new Date() } });
     await logAudit(db, { actorId: senderId, entity: "ApprovedSignIn", entityId: id, summary: `Welcome email sent to ${approved.email}` });
   }
-  return sent;
+  return result;
 }
 
 export const userRouter = createTRPCRouter({
@@ -113,14 +113,14 @@ export const userRouter = createTRPCRouter({
         });
         return added;
       });
-      const welcomed = input.welcome ? await sendWelcome(ctx.db, added.id, ctx.session.user.id) : false;
-      return { ...added, welcomed };
+      const welcome = input.welcome ? await sendWelcome(ctx.db, added.id, ctx.session.user.id) : null;
+      return { ...added, welcomed: welcome?.ok ?? false, welcomeProblem: welcome && !welcome.ok ? (welcome.reason ?? "It could not be sent.") : null };
     }),
 
   /** Send "Welcome to We Lodge OS" (again) to someone on the list. */
   sendWelcome: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const sent = await sendWelcome(ctx.db, input.id, ctx.session.user.id);
-    if (!sent) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The welcome email could not be sent. Try again in a minute." });
+    if (!sent.ok) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `The welcome email was not sent. ${sent.reason ?? ""}`.trim() });
     return { ok: true };
   }),
 
