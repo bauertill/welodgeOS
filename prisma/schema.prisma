@@ -2953,6 +2953,8 @@ model ApprovedSignIn {
   addedBy   User?    @relation("ApprovedSignInAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   addedById String?
   createdAt DateTime @default(now())
+  /// When the "Welcome to We Lodge OS" email last went to them.
+  welcomeSentAt DateTime?
 }
 
 model McpToken {

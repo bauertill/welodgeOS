@@ -128,7 +128,12 @@ team member access.
 **People from outside We Lodge are let in one by one** (the owner 2026-12-03, for Eric, who works
 with the LA team without a We Lodge address). On the Team page, *People from outside We Lodge*
 lists the addresses allowed in; anyone on the team adds one with *Let them sign in*, and a note
-of who they are. That person then signs in with *Email me a sign-in link*. Any other address is
+of who they are. Unless the tick box beside it is cleared, they are emailed **"Welcome to We Lodge
+OS"** at once (the owner 2026-12-03), from the colleague who added them, replies going to that
+colleague: a *Sign in* button that opens the sign-in page with their address already filled in,
+then four steps — sign in with *Email me a sign-in link*, complete your profile (name, job title,
+phone), read the Welcome guide, and, if they like, connect Claude. The list shows when it was sent;
+*Send welcome again* sends it once more. That person then signs in with *Email me a sign-in link*. Any other address is
 refused at the door: no sign-in link is emailed to it, and a Google account outside the list is
 turned back with "That email address cannot sign in". *Take off* removes an address: they cannot
 sign in again, they are signed out at once, and their Claude connection stops working; what they
@@ -5761,7 +5766,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.5 Roles and permissions | **Not built** | Every signed-in user has full access to everything — see §9, open question 5 |
 | §2.5 Sign-in screen only for visitors | **Built** | Signed out, every address — the front page included — goes to the sign-in screen, which says nothing about what the system does |
 | §2.5 Magic-link sign-in by email | **Built** | Switched on; answers only @welodge.net addresses and the approved list |
-| §2.5 People from outside We Lodge, let in one by one | **Built** | Live 2026-12-03. Team page list; any other address is refused before a link is sent; taking someone off signs them out and stops their Claude connection |
+| §2.5 People from outside We Lodge, let in one by one | **Built** | Live 2026-12-03. Team page list; any other address is refused before a link is sent; taking someone off signs them out and stops their Claude connection; "Welcome to We Lodge OS" email when added, and *Send welcome again* |
 | §2.5 Deployed and reachable | **Built** | https://os.welodge.net, on Vercel with a Neon PostgreSQL database. `master` deploys automatically. `welodge-os.vercel.app` redirects there |
 | §2.5 Staging | **Built** | https://staging.welodge.net, from the `staging` branch, on a branch of the live database that is reset to the live data every night at midnight UTC |
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |
