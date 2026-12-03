@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { NewEventPanel } from "~/app/_components/event-form";
-import { EventMapArt } from "~/app/_components/event-map-art";
+import { EventMapLive } from "~/app/_components/event-map-live";
 import { OpenEventLink } from "~/app/_components/open-event-link";
 import { EmptyState } from "~/app/_components/ui";
 import { formatRange } from "~/lib/format";
@@ -66,20 +66,23 @@ export default async function EventsPage() {
               >
                 <OpenEventLink eventId={event.id} className="block">
                   <div className={`brand-gradient relative ${wide ? "h-44 md:h-56" : "h-44"}`}>
-                    <EventMapArt points={event.points} venues={event.venues} wide={wide} />
-                    {place && (
-                      <span className="absolute bottom-3 left-4 text-[12px] font-semibold tracking-[0.18em] text-white/90 uppercase">
-                        {event.city && event.city.toLowerCase() !== "many" ? event.city : (event.country ?? place)}
-                      </span>
-                    )}
+                    <EventMapLive points={event.points} venues={event.venues} wide={wide} />
                     <span className="absolute top-4 left-4 rounded-full bg-white/90 px-3 py-1 text-[11px] font-medium text-[#614FC9]">
                       {when(event.startDate, event.endDate, now)}
                     </span>
-                    {event.venues.length > 0 && (
-                      <span className="absolute right-4 bottom-3 hidden text-[11px] font-light text-white/80 sm:inline">
-                        ◦ venues · • properties
-                      </span>
-                    )}
+                    {/* Top right, clear of the map's own logo and credits along the foot. */}
+                    <div className="absolute top-4 right-4 flex flex-col items-end gap-1 text-right">
+                      {place && (
+                        <span className="text-[12px] font-semibold tracking-[0.18em] text-white uppercase drop-shadow">
+                          {event.city && event.city.toLowerCase() !== "many" ? event.city : (event.country ?? place)}
+                        </span>
+                      )}
+                      {event.venues.length > 0 && (
+                        <span className="hidden text-[11px] font-light text-white/85 drop-shadow sm:inline">
+                          <span className="text-[#FFD166]">○</span> venues · ● properties
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="px-6 pt-5">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
