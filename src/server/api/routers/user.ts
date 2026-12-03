@@ -6,6 +6,7 @@ import { customStatusMaxLength, customStatusOf, presenceOf } from "~/lib/team";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
 import { isTeamAddress, normaliseEmail } from "~/server/auth/approved";
+import { makeSignInLink, SIGN_IN_LINK_HOURS } from "~/server/auth/sign-in-link";
 import { welcomeEmail } from "~/server/auth/welcome-email";
 import { appUrl, sendEmailReporting } from "~/server/email";
 
@@ -116,6 +117,23 @@ export const userRouter = createTRPCRouter({
       const welcome = input.welcome ? await sendWelcome(ctx.db, added.id, ctx.session.user.id) : null;
       return { ...added, welcomed: welcome?.ok ?? false, welcomeProblem: welcome && !welcome.ok ? (welcome.reason ?? "It could not be sent.") : null };
     }),
+
+  /**
+   * A one-time sign-in link to send by hand (text, WhatsApp) when their sign-in emails do not
+   * arrive (the owner 2026-12-03). Only for someone on the list; it works once, for a day.
+   */
+  makeSignInLink: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const approved = await ctx.db.approvedSignIn.findUnique({ where: { id: input.id } });
+    if (!approved) throw new TRPCError({ code: "NOT_FOUND", message: "They are no longer on the list." });
+    const url = await makeSignInLink(approved.email);
+    await logAudit(ctx.db, {
+      actorId: ctx.session.user.id,
+      entity: "ApprovedSignIn",
+      entityId: approved.id,
+      summary: `One-time sign-in link made for ${approved.email}`,
+    });
+    return { url, email: approved.email, hours: SIGN_IN_LINK_HOURS };
+  }),
 
   /** Send "Welcome to We Lodge OS" (again) to someone on the list. */
   sendWelcome: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
