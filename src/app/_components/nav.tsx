@@ -14,7 +14,7 @@ import { api } from "~/trpc/react";
 // tab, not as a global list (doc §3.5). Providers likewise: each event's
 // Providers tab, which links to the page of every provider (doc §3.9).
 export const navItems = [
-  { href: "/", label: "Dashboard" },
+  // Dashboard hidden while it is reworked (the owner 2026-12-03); it still answers at /dashboard.
   { href: "/events", label: "Events" },
   // The team's shared task board (doc §2.8).
   { href: "/tasks", label: "Tasks" },
@@ -74,10 +74,7 @@ export function Nav() {
     <>
       <nav className="flex flex-col gap-1 px-3">
         {navItems.map((item) => {
-          const active =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
+          const active = pathname.startsWith(item.href);
 
           // Events opens a panel rather than navigating: switching event
           // should not cost you the page you are on.
