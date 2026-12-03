@@ -41,6 +41,22 @@ export function ApprovedSignIns() {
     },
     onError: () => setOutcome(null),
   });
+  const link = api.user.makeSignInLink.useMutation({
+    onSuccess: async ({ url, email, hours }) => {
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } catch {
+        // Some browsers refuse the clipboard — the link is shown to copy by hand instead.
+      }
+      setOutcome({
+        ok: true,
+        text: `${copied ? "Copied: a" : "A"} sign-in link for ${email}. Send it by text or WhatsApp, not by email. It works once, for ${hours} hours.${copied ? "" : ` ${url}`}`,
+      });
+    },
+    onError: () => setOutcome(null),
+  });
 
   return (
     <Card className="mb-6">
@@ -70,7 +86,7 @@ export function ApprovedSignIns() {
           Email them a welcome: where to sign in, and what to do first
         </label>
       </form>
-      <FormError message={friendlyError(approve.error) ?? friendlyError(remove.error) ?? friendlyError(resend.error)} />
+      <FormError message={friendlyError(approve.error) ?? friendlyError(remove.error) ?? friendlyError(resend.error) ?? friendlyError(link.error)} />
       {outcome && (
         <p className={`mt-3 rounded-lg px-3 py-2 text-[13px] font-light ${outcome.ok ? "bg-[#e8f6ee] text-[#1f7a4a]" : "bg-[#db4b68]/10 text-[#c03654]"}`}>{outcome.text}</p>
       )}
@@ -90,6 +106,14 @@ export function ApprovedSignIns() {
                 {one.addedBy && ` · added by ${one.addedBy.name ?? one.addedBy.email}`}
                 {one.welcomeSentAt && ` · welcome email sent ${one.welcomeSentAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
               </span>
+              <button
+                type="button"
+                disabled={link.isPending}
+                onClick={() => link.mutate({ id: one.id })}
+                className="text-brand-700 text-xs hover:underline disabled:opacity-50"
+              >
+                {link.isPending && link.variables?.id === one.id ? "Making…" : "Copy sign-in link"}
+              </button>
               <button
                 type="button"
                 disabled={resend.isPending}
