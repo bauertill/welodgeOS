@@ -200,6 +200,16 @@ addresses that may sign in: a `@welodge.net` one, or one on the Team page's list
 it's in the way — we will come back to it"). It is out of the menu, and opening the site — or the
 logo — goes to **Events**. The page itself still answers at `/dashboard` for when it is reworked.
 
+**Events is the front page** (the owner 2026-12-03: "welcome to We Lodge OS — what event are you
+on"). A welcome — *Hi Brandon, which event are you working on?* — then each event as a card: the
+active ones first and full width, the rest two to a row by date. Each card draws its own little
+map on the brand colours — every property on its board as a dot, every venue as a ring, placed by
+their coordinates, with no map behind them (an event with almost none shows a quiet target and its
+city) — how far off it is (*Starts in 19 months*, *On now*), its place and dates, and its
+properties, shortlisted, sales requests and room-nights. The card opens the event; *Edit* and
+*Inventory* sit under it, and *New event* at the foot of the page. The long list of venues under
+each name is gone.
+
 ### 2.6 Updates — a running history per property and client
 
 Called **Updates** on screen (it was *Feedback* from 2026-10-01 to 2026-10-06, at the owner's
