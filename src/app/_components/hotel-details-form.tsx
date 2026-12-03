@@ -20,7 +20,8 @@ type Mode = { token: string; propertyId?: undefined; onSaved?: undefined } | { t
 
 const contractingGroups: { title: string; fields: { key: keyof Contracting; placeholder?: string; wide?: boolean }[] }[] = [
   { title: "Company", fields: [{ key: "tradeName", placeholder: "The company's registered name", wide: true }, { key: "vatNumber" }, { key: "registrationNumber" }] },
-  { title: "Bank details", fields: [{ key: "iban", wide: true }, { key: "bic" }] },
+  { title: "Bank details (US)", fields: [{ key: "bankName" }, { key: "accountHolder" }, { key: "accountNumber" }, { key: "routingNumber" }] },
+  { title: "Bank details (Europe)", fields: [{ key: "iban", wide: true }, { key: "bic" }] },
   { title: "Who signs", fields: [{ key: "signatoryName" }, { key: "signatoryTitle", placeholder: "General Manager" }, { key: "contractEmail", placeholder: "contracts@hotel.com", wide: true }] },
 ];
 const contractingLabel = Object.fromEntries(contractingFields.map((field) => [field.key, field.label])) as Record<keyof Contracting, string>;

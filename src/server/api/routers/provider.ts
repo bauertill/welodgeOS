@@ -1,9 +1,12 @@
+import { randomBytes } from "crypto";
+
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { contractingFields } from "~/lib/contracting";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
+import { deliverImmediate, notify } from "~/server/notify";
 
 /**
  * Providers (doc §3.9): the chain or group a property belongs to, with its own
@@ -144,6 +147,63 @@ export const providerRouter = createTRPCRouter({
         await logAudit(tx, { actorId: ctx.session.user.id, entity: "Provider", entityId: id, summary: "Updated" });
         return updated;
       });
+    }),
+
+  // --- The provider fills in its contracting details by link (doc §3.9, the owner 2026-12-03) ---
+
+  /** A link for the provider to fill in its contracting details; a new one replaces the old. */
+  makeContractingLink: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const made = await ctx.db.provider.update({
+      where: { id: input.id },
+      data: { contractingToken: randomBytes(24).toString("base64url"), contractingLinkMadeAt: new Date(), contractingLinkMadeById: ctx.session.user.id },
+      select: { contractingToken: true },
+    });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Provider", entityId: input.id, summary: "Contracting details link made" });
+    return made;
+  }),
+
+  switchOffContractingLink: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    await ctx.db.provider.update({ where: { id: input.id }, data: { contractingToken: null } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Provider", entityId: input.id, summary: "Contracting details link switched off" });
+  }),
+
+  /** The provider's form, by its link only: its name and its contracting details — nothing else of ours. */
+  contractingForm: publicProcedure.input(z.object({ token: z.string().min(20).max(100) })).query(async ({ ctx, input }) => {
+    const provider = await ctx.db.provider.findUnique({ where: { contractingToken: input.token } });
+    if (!provider) throw new TRPCError({ code: "NOT_FOUND", message: "This link is not in use any more." });
+    return {
+      name: provider.name,
+      submittedAt: provider.contractingSubmittedAt,
+      values: Object.fromEntries(contractingFields.map(({ key }) => [key, provider[key] ?? ""])) as Record<(typeof contractingFields)[number]["key"], string>,
+    };
+  }),
+
+  /** The provider sends its details: they land on the provider, the history says what changed, and whoever made the link is told. */
+  submitContracting: publicProcedure
+    .input(z.object({ token: z.string().min(20).max(100), values: contracting }))
+    .mutation(async ({ ctx, input }) => {
+      const email = input.values.contractEmail?.trim();
+      if (email && !z.string().email().safeParse(email).success) throw new TRPCError({ code: "BAD_REQUEST", message: "The email address for contracts does not look right." });
+      await ctx.db.$transaction(async (tx) => {
+        const before = await tx.provider.findUnique({ where: { contractingToken: input.token } });
+        if (!before) throw new TRPCError({ code: "NOT_FOUND", message: "This link is not in use any more." });
+        const data = Object.fromEntries(contractingFields.map(({ key }) => [key, blank(input.values[key])])) as Record<(typeof contractingFields)[number]["key"], string | null>;
+        await tx.provider.update({ where: { id: before.id }, data: { ...data, contractingSubmittedAt: new Date() } });
+        const changes = contractingFields
+          .filter(({ key }) => (before[key] ?? null) !== data[key])
+          .map(({ key, label }) => `${label}: ${before[key] ?? "—"} → ${data[key] ?? "—"}`)
+          .join("; ");
+        await logAudit(tx, { actorId: null, entity: "Provider", entityId: before.id, summary: "Contracting details sent by the provider, through its link", changes: changes || "No changes" });
+        await notify(tx, {
+          to: [before.contractingLinkMadeById],
+          actorId: null,
+          kind: "PROPERTY_CONTRACTING_SENT",
+          title: `${before.name} sent its contracting details`,
+          link: `/providers/${before.id}`,
+        });
+      });
+      await deliverImmediate(ctx.db);
+      return { ok: true };
     }),
 
   /** Delete a provider. Its properties stay, with no provider. */

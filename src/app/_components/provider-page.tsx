@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Popup } from "~/app/_components/popup";
+import { ProviderContractingLink } from "~/app/_components/provider-contracting";
 import { ProviderForm } from "~/app/_components/provider-form";
 import { ProviderProperties } from "~/app/_components/provider-list";
 import { WebsiteLink } from "~/app/_components/website-link";
@@ -90,6 +91,7 @@ export function ProviderAside({ provider, backTo }: { provider: Provider; backTo
             <p className="text-ink-500">No website, notes or contracting details yet. Contracting details here are used by its properties that have none of their own.</p>
           )}
         </dl>
+        <ProviderContractingLink provider={provider} />
       </SideCard>
 
       {editing && (
