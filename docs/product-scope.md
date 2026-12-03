@@ -196,6 +196,10 @@ to the database's structure — is tried on real data before the team depends on
 Sign-in by an emailed link is switched on (an email sender is configured). It answers only
 addresses that may sign in: a `@welodge.net` one, or one on the Team page's list.
 
+**The dashboard is hidden for now** (the owner 2026-12-03: "it's something we need to work on and
+it's in the way — we will come back to it"). It is out of the menu, and opening the site — or the
+logo — goes to **Events**. The page itself still answers at `/dashboard` for when it is reworked.
+
 ### 2.6 Updates — a running history per property and client
 
 Called **Updates** on screen (it was *Feedback* from 2026-10-01 to 2026-10-06, at the owner's

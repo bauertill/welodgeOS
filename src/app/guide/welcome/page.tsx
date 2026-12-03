@@ -218,7 +218,6 @@ export default async function WelcomeGuidePage() {
 }
 
 const places = [
-  { title: "Dashboard", href: "/", who: "Everyone", text: "Your starting point when you open OS." },
   {
     title: "Events",
     href: "/events",
