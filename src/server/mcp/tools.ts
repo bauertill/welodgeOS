@@ -296,11 +296,12 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "post_update",
-    "Post an update — a note, meeting feedback or call summary — on a sales request, a client, a property or a contractor (exactly one). An update on a sales request shows on its client's feed too.",
+    "Post an update — a note, meeting feedback or call summary — on a sales request, a client, a property, a provider (a hotel chain, group or landlord, from list_providers) or a contractor (exactly one). An update on a sales request shows on its client's feed too; one on a provider shows on the provider's page and on each of its properties. News about a whole chain or landlord — a call with their head office, a portfolio-wide offer — goes on the provider, not on one of its properties.",
     {
       salesRequestId: z.string().optional(),
       clientId: z.string().optional(),
       propertyId: z.string().optional(),
+      providerId: z.string().optional(),
       contractorId: z.string().optional(),
       body: z.string().min(1).max(20_000),
       kind: z.enum(["NOTE", "MEETING", "CALL"]).default("NOTE"),
@@ -308,6 +309,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     },
     write,
     async (input) => {
+      const on = [input.salesRequestId, input.clientId, input.propertyId, input.providerId, input.contractorId].filter(Boolean);
+      if (on.length !== 1) return "Give exactly one of salesRequestId, clientId, propertyId, providerId or contractorId.";
       await caller.update.post(input as never);
       return "Posted.";
     },

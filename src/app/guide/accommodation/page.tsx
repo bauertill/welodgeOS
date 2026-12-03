@@ -199,7 +199,7 @@ const work: [string, string, string][] = [
   ["Contact it, wait to hear back", "Drag it to Reached out", "On the board, by hand"],
   ["Visit it", "Property → Site visits → + New site visit report", "Paste your notes and video links; Claude posts the report"],
   ["Photos and videos", "Property → Media: drop them in, or pick from the Dropbox folder", "—"],
-  ["Meet a provider or landlord", "The event's Providers tab → their page; notes as an update on each property", "“Post a meeting feedback update on [property]…”"],
+  ["Meet a provider or landlord", "The event's Providers tab → their page → Updates (shown on each of its properties too)", "“Post a call summary on the provider [name]…”"],
   ["Share news or an insight", "Property → Updates, tagging @Name or @LA", "“Post an update on [property] and tag @LA”"],
   ["Get rates, negotiate", "Property → Quotations → + Add quotation", "Attach the hotel's PDF: Claude adds the quotation"],
   ["A serious candidate", "Drag it to Shortlisted", "On the board, by hand"],
