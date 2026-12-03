@@ -34,6 +34,41 @@ export const eventRouter = createTRPCRouter({
     }),
   ),
 
+  /**
+   * The Events page (the owner 2026-12-03: "welcome to We Lodge OS — which event are you on"):
+   * each event with the points its little map is drawn from — the properties on its board and
+   * its venues — and what it holds.
+   */
+  home: protectedProcedure.query(async ({ ctx }) => {
+    const events = await ctx.db.event.findMany({
+      orderBy: { startDate: "asc" },
+      select: {
+        id: true,
+        name: true,
+        city: true,
+        country: true,
+        startDate: true,
+        endDate: true,
+        status: true,
+        placesOfInterest: {
+          where: { OR: [{ layer: { measured: true } }, { layerId: null, category: "VENUE" }] },
+          select: { latitude: true, longitude: true },
+        },
+        scoutingEntries: { select: { status: true, property: { select: { latitude: true, longitude: true } } } },
+        _count: { select: { roomNights: true, salesRequests: true } },
+      },
+    });
+    return events.map(({ scoutingEntries, placesOfInterest, ...event }) => ({
+      ...event,
+      properties: scoutingEntries.length,
+      shortlisted: scoutingEntries.filter((entry) => entry.status === "SHORTLISTED").length,
+      venues: placesOfInterest.map((place) => [place.latitude, place.longitude] as const),
+      points: scoutingEntries
+        .filter((entry) => entry.status !== "REJECTED" && entry.property.latitude !== null && entry.property.longitude !== null)
+        .map((entry) => [entry.property.latitude!, entry.property.longitude!] as const),
+    }));
+  }),
+
   byId: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(({ ctx, input }) =>
