@@ -1,4 +1,4 @@
-import { PhoneKind, UserStatus } from "generated/prisma";
+import { PhoneKind, type Prisma, UserStatus } from "generated/prisma";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -6,6 +6,8 @@ import { customStatusMaxLength, customStatusOf, presenceOf } from "~/lib/team";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
 import { isTeamAddress, normaliseEmail } from "~/server/auth/approved";
+import { welcomeEmail } from "~/server/auth/welcome-email";
+import { appUrl, sendEmail } from "~/server/email";
 
 /** A time limit must still be ahead of us, and within a year. */
 const futureDate = z
@@ -49,12 +51,28 @@ const profileSelect = {
   },
 } as const;
 
+/** Emails "Welcome to We Lodge OS" to someone on the approved list, from the colleague who sends it. */
+async function sendWelcome(db: Prisma.TransactionClient, id: string, senderId: string) {
+  const [approved, sender] = await Promise.all([
+    db.approvedSignIn.findUniqueOrThrow({ where: { id } }),
+    db.user.findUniqueOrThrow({ where: { id: senderId }, select: { name: true, email: true } }),
+  ]);
+  const from = sender.name ?? sender.email ?? "We Lodge";
+  const message = welcomeEmail({ email: approved.email, base: appUrl(), from });
+  const sent = await sendEmail({ to: approved.email, replyTo: sender.email ?? undefined, ...message });
+  if (sent) {
+    await db.approvedSignIn.update({ where: { id }, data: { welcomeSentAt: new Date() } });
+    await logAudit(db, { actorId: senderId, entity: "ApprovedSignIn", entityId: id, summary: `Welcome email sent to ${approved.email}` });
+  }
+  return sent;
+}
+
 export const userRouter = createTRPCRouter({
   /** People outside We Lodge who may sign in (doc §2.5), newest first, and whether each has yet. */
   approvedSignIns: protectedProcedure.query(async ({ ctx }) => {
     const approved = await ctx.db.approvedSignIn.findMany({
       orderBy: { createdAt: "desc" },
-      select: { id: true, email: true, note: true, createdAt: true, addedBy: { select: { name: true, email: true } } },
+      select: { id: true, email: true, note: true, createdAt: true, welcomeSentAt: true, addedBy: { select: { name: true, email: true } } },
     });
     const users = await ctx.db.user.findMany({
       where: { email: { in: approved.map((one) => one.email), mode: "insensitive" } },
@@ -68,7 +86,14 @@ export const userRouter = createTRPCRouter({
 
   /** Let someone outside We Lodge sign in with their own address (the owner 2026-12-03). */
   approveSignIn: protectedProcedure
-    .input(z.object({ email: z.string().trim().email("That is not an email address."), note: z.string().trim().max(200).optional() }))
+    .input(
+      z.object({
+        email: z.string().trim().email("That is not an email address."),
+        note: z.string().trim().max(200).optional(),
+        /** Email them "Welcome to We Lodge OS" straight away. */
+        welcome: z.boolean().default(true),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const email = normaliseEmail(input.email);
       if (isTeamAddress(email)) {
@@ -76,7 +101,7 @@ export const userRouter = createTRPCRouter({
       }
       const existing = await ctx.db.approvedSignIn.findUnique({ where: { email } });
       if (existing) throw new TRPCError({ code: "CONFLICT", message: `${email} is already on the list.` });
-      return ctx.db.$transaction(async (tx) => {
+      const added = await ctx.db.$transaction(async (tx) => {
         const added = await tx.approvedSignIn.create({
           data: { email, note: input.note || null, addedById: ctx.session.user.id },
         });
@@ -88,7 +113,16 @@ export const userRouter = createTRPCRouter({
         });
         return added;
       });
+      const welcomed = input.welcome ? await sendWelcome(ctx.db, added.id, ctx.session.user.id) : false;
+      return { ...added, welcomed };
     }),
+
+  /** Send "Welcome to We Lodge OS" (again) to someone on the list. */
+  sendWelcome: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const sent = await sendWelcome(ctx.db, input.id, ctx.session.user.id);
+    if (!sent) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The welcome email could not be sent. Try again in a minute." });
+    return { ok: true };
+  }),
 
   /**
    * Take someone off the list: they cannot sign in again, they are signed out everywhere now, and

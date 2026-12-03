@@ -15,6 +15,7 @@ export function ApprovedSignIns() {
   const list = api.user.approvedSignIns.useQuery();
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
+  const [welcome, setWelcome] = useState(true);
   const approve = api.user.approveSignIn.useMutation({
     onSuccess: () => {
       setEmail("");
@@ -23,6 +24,7 @@ export function ApprovedSignIns() {
     },
   });
   const remove = api.user.removeSignIn.useMutation({ onSuccess: () => void utils.user.approvedSignIns.invalidate() });
+  const resend = api.user.sendWelcome.useMutation({ onSuccess: () => void utils.user.approvedSignIns.invalidate() });
 
   return (
     <Card className="mb-6">
@@ -35,7 +37,7 @@ export function ApprovedSignIns() {
         className="mt-4 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          approve.mutate({ email, note: note || undefined });
+          approve.mutate({ email, note: note || undefined, welcome });
         }}
       >
         <Field label="Their email" className="min-w-[220px] flex-1">
@@ -47,8 +49,12 @@ export function ApprovedSignIns() {
         <Button type="submit" disabled={!email.trim() || approve.isPending}>
           {approve.isPending ? "Adding…" : "Let them sign in"}
         </Button>
+        <label className="text-ink-700 flex w-full cursor-pointer items-center gap-2 text-[13px] font-light">
+          <input type="checkbox" checked={welcome} onChange={(e) => setWelcome(e.target.checked)} className="accent-brand-500 h-4 w-4" />
+          Email them a welcome: where to sign in, and what to do first
+        </label>
       </form>
-      <FormError message={friendlyError(approve.error) ?? friendlyError(remove.error)} />
+      <FormError message={friendlyError(approve.error) ?? friendlyError(remove.error) ?? friendlyError(resend.error)} />
       {list.isLoading ? (
         <p className="text-ink-500 mt-4 text-sm font-light">Loading…</p>
       ) : !list.data?.length ? (
@@ -63,7 +69,16 @@ export function ApprovedSignIns() {
               <span className="text-ink-500 min-w-0 flex-1 text-xs font-light">
                 {one.signedIn ? "Has signed in" : "Not signed in yet"}
                 {one.addedBy && ` · added by ${one.addedBy.name ?? one.addedBy.email}`}
+                {one.welcomeSentAt && ` · welcome email sent ${one.welcomeSentAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
               </span>
+              <button
+                type="button"
+                disabled={resend.isPending}
+                onClick={() => resend.mutate({ id: one.id })}
+                className="text-brand-700 text-xs hover:underline disabled:opacity-50"
+              >
+                {resend.isPending && resend.variables?.id === one.id ? "Sending…" : one.welcomeSentAt ? "Send welcome again" : "Send welcome email"}
+              </button>
               <button
                 type="button"
                 disabled={remove.isPending}

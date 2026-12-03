@@ -65,8 +65,9 @@ export function DevLoginButton({
   );
 }
 
-export function MagicLinkForm({ callbackUrl }: { callbackUrl: string }) {
-  const [email, setEmail] = useState("");
+/** `defaultEmail` comes from the welcome email's link, so the address is already filled in. */
+export function MagicLinkForm({ callbackUrl, defaultEmail = "" }: { callbackUrl: string; defaultEmail?: string }) {
+  const [email, setEmail] = useState(defaultEmail);
   const [pending, setPending] = useState(false);
 
   return (

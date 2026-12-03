@@ -57,7 +57,7 @@ export default async function SignInPage({
           </div>
         )}
 
-        {providers.email && <MagicLinkForm callbackUrl={callbackUrl} />}
+        {providers.email && <MagicLinkForm callbackUrl={callbackUrl} defaultEmail={typeof params.email === "string" ? params.email : ""} />}
 
         {providers.emailGoesToConsole && (
           <p className="border-ink-200 text-ink-500 rounded-xl border border-dashed px-4 py-3 text-[11px] font-light">
