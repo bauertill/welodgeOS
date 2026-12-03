@@ -1,8 +1,11 @@
 import { PhoneKind, UserStatus } from "generated/prisma";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { customStatusMaxLength, customStatusOf, presenceOf } from "~/lib/team";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { logAudit } from "~/server/audit";
+import { isTeamAddress, normaliseEmail } from "~/server/auth/approved";
 
 /** A time limit must still be ahead of us, and within a year. */
 const futureDate = z
@@ -47,6 +50,70 @@ const profileSelect = {
 } as const;
 
 export const userRouter = createTRPCRouter({
+  /** People outside We Lodge who may sign in (doc §2.5), newest first, and whether each has yet. */
+  approvedSignIns: protectedProcedure.query(async ({ ctx }) => {
+    const approved = await ctx.db.approvedSignIn.findMany({
+      orderBy: { createdAt: "desc" },
+      select: { id: true, email: true, note: true, createdAt: true, addedBy: { select: { name: true, email: true } } },
+    });
+    const users = await ctx.db.user.findMany({
+      where: { email: { in: approved.map((one) => one.email), mode: "insensitive" } },
+      select: { email: true, name: true },
+    });
+    return approved.map((one) => {
+      const user = users.find((u) => u.email?.toLowerCase() === one.email);
+      return { ...one, signedIn: Boolean(user), name: user?.name ?? null };
+    });
+  }),
+
+  /** Let someone outside We Lodge sign in with their own address (the owner 2026-12-03). */
+  approveSignIn: protectedProcedure
+    .input(z.object({ email: z.string().trim().email("That is not an email address."), note: z.string().trim().max(200).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const email = normaliseEmail(input.email);
+      if (isTeamAddress(email)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A @welodge.net address can always sign in; it does not need adding." });
+      }
+      const existing = await ctx.db.approvedSignIn.findUnique({ where: { email } });
+      if (existing) throw new TRPCError({ code: "CONFLICT", message: `${email} is already on the list.` });
+      return ctx.db.$transaction(async (tx) => {
+        const added = await tx.approvedSignIn.create({
+          data: { email, note: input.note || null, addedById: ctx.session.user.id },
+        });
+        await logAudit(tx, {
+          actorId: ctx.session.user.id,
+          entity: "ApprovedSignIn",
+          entityId: added.id,
+          summary: `${email} may now sign in${input.note ? ` (${input.note})` : ""}`,
+        });
+        return added;
+      });
+    }),
+
+  /**
+   * Take someone off the list: they cannot sign in again, they are signed out everywhere now, and
+   * Claude can no longer work in OS for them. What they did stays, in their name.
+   */
+  removeSignIn: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const approved = await ctx.db.approvedSignIn.findUnique({ where: { id: input.id } });
+    if (!approved) throw new TRPCError({ code: "NOT_FOUND", message: "Already taken off the list." });
+    return ctx.db.$transaction(async (tx) => {
+      await tx.approvedSignIn.delete({ where: { id: approved.id } });
+      const user = await tx.user.findFirst({ where: { email: { equals: approved.email, mode: "insensitive" } }, select: { id: true } });
+      if (user && user.id !== ctx.session.user.id) {
+        await tx.session.deleteMany({ where: { userId: user.id } });
+        await tx.mcpToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      }
+      await logAudit(tx, {
+        actorId: ctx.session.user.id,
+        entity: "ApprovedSignIn",
+        entityId: approved.id,
+        summary: `${approved.email} can no longer sign in, and was signed out`,
+      });
+      return { ok: true };
+    });
+  }),
+
   /** My connections to Claude (doc §2.10): each live one, when made and last used. */
   claudeConnections: protectedProcedure.query(async ({ ctx }) => {
     const tokens = await ctx.db.mcpToken.findMany({

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { ApprovedSignIns } from "~/app/_components/approved-sign-ins";
 import { TeamDirectory } from "~/app/_components/team-directory";
 import { TeamTags } from "~/app/_components/team-tags";
 import { PageHeader } from "~/app/_components/ui";
@@ -28,6 +29,7 @@ export default async function TeamPage() {
       />
       <TeamTags />
       <TeamDirectory myId={session.user.id} />
+      <ApprovedSignIns />
     </>
   );
 }

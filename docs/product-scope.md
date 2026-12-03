@@ -120,12 +120,21 @@ release. Expiry drives urgency and dashboards, not mutations.
 
 ### 2.5 Who can get in, and where the system runs
 
-**Sign-in is Google Workspace, and only Google Workspace.** A person reaches We Lodge OS
-by signing in with their `@welodge.net` Google account; there is no password to set, no
-account to create and no invitation to send. Adding somebody to the Workspace is what
-grants access, and removing them is what withdraws it — the system holds no separate list
-of who is allowed in. Anyone without a Workspace account cannot get in at all, which today
-means every supplier and every client.
+**Sign-in is for the We Lodge team, and for the outsiders it lets in.** A person reaches We Lodge
+OS by signing in with their `@welodge.net` Google account, or with a sign-in link emailed to their
+`@welodge.net` address; there is no password. Adding somebody to the Workspace is what grants a
+team member access.
+
+**People from outside We Lodge are let in one by one** (the owner 2026-12-03, for Eric, who works
+with the LA team without a We Lodge address). On the Team page, *People from outside We Lodge*
+lists the addresses allowed in; anyone on the team adds one with *Let them sign in*, and a note
+of who they are. That person then signs in with *Email me a sign-in link*. Any other address is
+refused at the door: no sign-in link is emailed to it, and a Google account outside the list is
+turned back with "That email address cannot sign in". *Take off* removes an address: they cannot
+sign in again, they are signed out at once, and their Claude connection stops working; what they
+did stays in their name. Before the list existed, any address could have used the emailed link,
+so anyone outside welodge.net who had already signed in was put on the list when it was made,
+to be reviewed there. Every addition and removal is in the history.
 
 **Someone who is not signed in sees only the sign-in screen.** Any address on the site —
 the front page included — sends them there, and it shows the We Lodge logo, a *Continue
@@ -139,8 +148,9 @@ Two consequences worth stating plainly, because neither is obvious from a screen
   change any event, any property and any client, not only their own. This is a known gap,
   not a decision (§9, open question 5). The one exception is chat (§2.7): a conversation
   is visible only to the colleagues in it.
-- **A first sign-in creates the account silently.** Anyone in the Workspace who visits the
-  site becomes a user of it, with full access, the moment they sign in.
+- **A first sign-in creates the account silently.** Anyone in the Workspace — or on the list of
+  outsiders — who visits the site becomes a user of it, with full access, the moment they sign in.
+  An outsider on the list sees exactly what the team sees.
 
 **One exception: client map links (§5.5).** A client who has been sent a link can open that
 one page without signing in. It shows a chosen shortlist and nothing else; it cannot be
@@ -175,9 +185,8 @@ to the database's structure — is tried on real data before the team depends on
   type-checked and built against an empty database, which also proves every migration
   applies from scratch. A change that fails this cannot be merged into `master`.
 
-Magic-link sign-in by email is built and deliberately switched off: at launch nobody
-outside the Workspace needs an account. It becomes available again by configuring an email
-sender, without any code change. See `docs/todos.md` §2.
+Sign-in by an emailed link is switched on (an email sender is configured). It answers only
+addresses that may sign in: a `@welodge.net` one, or one on the Team page's list.
 
 ### 2.6 Updates — a running history per property and client
 
@@ -5748,10 +5757,11 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 
 | Section | Status | Notes |
 | --- | --- | --- |
-| §2.5 Google Workspace sign-in | **Built** | Live. A `@welodge.net` account is the only way in; first sign-in creates the user |
+| §2.5 Google Workspace sign-in | **Built** | Live. A `@welodge.net` account, or an address on the approved list; first sign-in creates the user |
 | §2.5 Roles and permissions | **Not built** | Every signed-in user has full access to everything — see §9, open question 5 |
 | §2.5 Sign-in screen only for visitors | **Built** | Signed out, every address — the front page included — goes to the sign-in screen, which says nothing about what the system does |
-| §2.5 Magic-link sign-in by email | **Built, switched off** | Deliberate: nobody outside the Workspace needs an account yet. Configuring an email sender re-enables it, with no code change |
+| §2.5 Magic-link sign-in by email | **Built** | Switched on; answers only @welodge.net addresses and the approved list |
+| §2.5 People from outside We Lodge, let in one by one | **Built** | Live 2026-12-03. Team page list; any other address is refused before a link is sent; taking someone off signs them out and stops their Claude connection |
 | §2.5 Deployed and reachable | **Built** | https://os.welodge.net, on Vercel with a Neon PostgreSQL database. `master` deploys automatically. `welodge-os.vercel.app` redirects there |
 | §2.5 Staging | **Built** | https://staging.welodge.net, from the `staging` branch, on a branch of the live database that is reset to the live data every night at midnight UTC |
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |

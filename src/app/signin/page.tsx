@@ -14,7 +14,8 @@ const errorMessages: Record<string, string> = {
   OAuthAccountNotLinked:
     "That email is already registered with a different sign-in method. Use the method you signed up with.",
   Verification: "That sign-in link has expired or was already used.",
-  AccessDenied: "That account is not permitted to sign in.",
+  AccessDenied:
+    "That email address cannot sign in. Use your @welodge.net address, or ask someone at We Lodge to add yours on the Team page.",
 };
 
 export default async function SignInPage({

@@ -1305,6 +1305,7 @@ model User {
   scoutedProperties        Property[]
   propertyContractingLinks Property[]          @relation("PropertyContractingLinkMadeBy")
   providerContractingLinks Provider[]          @relation("ProviderContractingLinkMadeBy")
+  signInsApproved          ApprovedSignIn[]    @relation("ApprovedSignInAddedBy")
   guestLinksMade           Property[]          @relation("PropertyGuestLinkMadeBy")
   roomingStaysChanged      RoomingStay[]       @relation("RoomingStayChangedBy")
   roomingVersions          RoomingVersion[]    @relation("RoomingVersionSentBy")
@@ -2941,6 +2942,19 @@ model McpAuthCode {
 /// One person's connection: Claude acting as them. The access key lasts an
 /// hour and is renewed with the refresh key; disconnecting ends both. Only
 /// their fingerprints are kept.
+/// Someone outside We Lodge allowed to sign in (doc §2.5, the owner 2026-12-03). A @welodge.net
+/// address may always sign in; any other address only while it is on this list.
+model ApprovedSignIn {
+  id        String   @id @default(cuid())
+  /// Lower-case.
+  email     String   @unique
+  /// Who they are, in a few words ("Eric — LA scouting").
+  note      String?
+  addedBy   User?    @relation("ApprovedSignInAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  addedById String?
+  createdAt DateTime @default(now())
+}
+
 model McpToken {
   id               String    @id @default(cuid())
   accessHash       String    @unique

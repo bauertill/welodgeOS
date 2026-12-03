@@ -4,6 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import ResendProvider from "next-auth/providers/resend";
 
 import { env } from "~/env";
+import { maySignIn } from "~/server/auth/approved";
 import { magicLinkEmail } from "~/server/auth/magic-link-email";
 import { db } from "~/server/db";
 
@@ -107,8 +108,21 @@ export const authConfig = {
     signIn: "/signin",
     signOut: "/signout",
     verifyRequest: "/signin/check-email",
+    // A refused address comes back to the sign-in page, which says why.
+    error: "/signin",
   },
   callbacks: {
+    /**
+     * The door (doc §2.5): a @welodge.net address, or one on the approved list. Asked before a
+     * sign-in link is emailed — so none is sent to anyone else — and again as Google hands over.
+     */
+    signIn: async ({ user, account, profile }) => {
+      if (account?.provider === "google") {
+        if (profile?.email_verified === false) return false;
+        return maySignIn(profile?.email ?? user.email);
+      }
+      return maySignIn(user.email);
+    },
     session: ({ session, user }) => ({
       ...session,
       user: {
