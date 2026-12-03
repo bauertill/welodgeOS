@@ -208,7 +208,12 @@ card is a link), with every property on its board as a white dot and every venue
 (the owner 2026-12-03, after dots alone on plain purple read as "what's this?"; an event with
 almost no places shows a quiet target instead) — how far off it is (*Starts in 19 months*, *On now*), its place and dates, and its
 properties, shortlisted, sales requests and room-nights. The card opens the event; *Edit* and
-*Inventory* sit under it, and *New event* at the foot of the page. The long list of venues under
+*Inventory* sit under it, with *Delete* (the owner 2026-12-03): after a confirmation, an event
+that holds no business is deleted — its properties board, places, periods and layers with it; the
+properties themselves, visit reports, tasks and artifacts stay. One holding room-nights, contracts,
+sales requests, rate cards, payment records, rooming lists, inspections or contractors is refused,
+saying what it holds, with the advice to set it to Closed instead. *New event* sits at the foot of
+the page. The long list of venues under
 each name is gone.
 
 ### 2.6 Updates — a running history per property and client

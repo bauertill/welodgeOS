@@ -184,6 +184,60 @@ export const eventRouter = createTRPCRouter({
       }),
     ),
 
+  /**
+   * Delete an event (the owner 2026-12-03, from the Events page) — only one that holds no business:
+   * no rooms, contracts, sales requests, rate cards, money, rooming lists, inspections or
+   * contractors. Its board, places, periods and layers go with it; the properties themselves,
+   * and any visit reports, tasks and artifacts, stay (no longer tied to it). Anything bigger is
+   * closed instead (status Closed), so the record stays.
+   */
+  delete: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const event = await ctx.db.event.findUnique({
+      where: { id: input.id },
+      select: {
+        name: true,
+        _count: {
+          select: {
+            roomNights: true,
+            contracts: true,
+            salesRequests: true,
+            rateCards: true,
+            ledger: true,
+            roomingVersions: true,
+            roomingSubmissions: true,
+            inspections: true,
+            defects: true,
+            contractors: true,
+          },
+        },
+      },
+    });
+    if (!event) throw new TRPCError({ code: "NOT_FOUND", message: "That event is already gone." });
+    const c = event._count;
+    const holds = [
+      [c.roomNights, "room-night", "room-nights"],
+      [c.contracts, "contract", "contracts"],
+      [c.salesRequests, "sales request", "sales requests"],
+      [c.rateCards, "rate card", "rate cards"],
+      [c.ledger, "payment record", "payment records"],
+      [c.roomingVersions + c.roomingSubmissions, "rooming list version", "rooming list versions"],
+      [c.inspections + c.defects, "inspection or defect", "inspections and defects"],
+      [c.contractors, "contractor", "contractors"],
+    ] as const;
+    const blocking = holds.filter(([n]) => n > 0).map(([n, one, many]) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`);
+    if (blocking.length) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `${event.name} can't be deleted: it holds ${blocking.join(", ")}. Set its status to Closed instead (Edit), so the record stays.`,
+      });
+    }
+    await ctx.db.$transaction(async (tx) => {
+      await tx.event.delete({ where: { id: input.id } });
+      await logAudit(tx, { actorId: ctx.session.user.id, entity: "Event", entityId: input.id, summary: `Event deleted: ${event.name}` });
+    });
+    return { ok: true };
+  }),
+
   update: protectedProcedure
     .input(eventInput.extend({ id: z.string() }))
     .mutation(({ ctx, input }) =>

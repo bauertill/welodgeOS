@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { NewEventPanel } from "~/app/_components/event-form";
+import { DeleteEventButton } from "~/app/_components/delete-event-button";
 import { EventMapLive } from "~/app/_components/event-map-live";
 import { OpenEventLink } from "~/app/_components/open-event-link";
 import { EmptyState } from "~/app/_components/ui";
@@ -115,6 +116,7 @@ export default async function EventsPage() {
                     <Link href={`/events/${event.id}/inventory`} className="text-ink-500 hover:text-brand-700">
                       Inventory
                     </Link>
+                    <DeleteEventButton id={event.id} name={event.name} properties={event.properties} />
                     <OpenEventLink eventId={event.id} className="text-brand-700 hover:text-brand-400 font-medium">
                       Open →
                     </OpenEventLink>
