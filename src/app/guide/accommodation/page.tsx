@@ -147,7 +147,7 @@ export default async function AccommodationGuidePage() {
         </div>
         <Table head={["You want to", "Say something like"]} rows={asks} />
         <CopyPrompt text={scoutPrompt} />
-        <Note>Every change Claude makes is in the history under your name, marked via Claude. It never invents a rate or a date, can&apos;t delete anything, and can&apos;t buy or sell rooms.</Note>
+        <Note>Every change Claude makes is in the history under your name, marked via Claude. It never invents a rate or a date, can&apos;t delete anything or buy rooms. It can sell rooms to a client — from a signed contract you give it, say — once you say yes.</Note>
       </Section>
 
       {/* 9. Hand-over */}

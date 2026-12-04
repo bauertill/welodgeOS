@@ -8,6 +8,7 @@ import { MentionTextarea } from "~/app/_components/mention-textarea";
 import { extrasInput, noExtras, UpdateExtras, UpdateList, type Extras } from "~/app/_components/update-thread";
 import { useRemembered } from "~/lib/remembered";
 import { api } from "~/trpc/react";
+import { RememberFilters } from "~/app/_components/remember-filters";
 
 /**
  * The Updates board (doc §2.6, the team 2026-11-17): what the whole team
@@ -30,6 +31,8 @@ export function UpdateBoard({ initialTab }: { initialTab?: string }) {
     "updates:tab",
     "TEAM",
     TABS.some((entry) => entry.key === initialTab) ? (initialTab as Tab) : undefined,
+    // Which tab was open is not a filter: always kept.
+    { always: true },
   );
   const fresh = api.update.boardNew.useQuery(undefined, { refetchInterval: 60_000 });
   const options = api.update.boardOptions.useQuery();
@@ -231,6 +234,7 @@ export function UpdateBoard({ initialTab }: { initialTab?: string }) {
             Reset filters
           </button>
         )}
+        <RememberFilters page="updates" />
         <span className="text-ink-500 ml-auto text-xs font-light">{TABS.find((entry) => entry.key === tab)!.hint}</span>
       </div>
 

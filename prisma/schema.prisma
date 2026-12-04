@@ -2793,44 +2793,51 @@ enum OfferStatus {
 /// 2026-10-14): the rooms, the rates, the terms and how long it holds. Making
 /// it blocks the rooms until validUntil; the agreement is filled from it.
 model Offer {
-  id              String            @id @default(cuid())
-  salesRequest    SalesRequest      @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
-  salesRequestId  String
+  id               String            @id @default(cuid())
+  salesRequest     SalesRequest      @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
+  salesRequestId   String
   /// The client's rate card answer it was made from, if any.
-  response        RateCardResponse? @relation(fields: [responseId], references: [id], onDelete: SetNull)
-  responseId      String?
-  status          OfferStatus       @default(OPEN)
-  currency        String
+  response         RateCardResponse? @relation(fields: [responseId], references: [id], onDelete: SetNull)
+  responseId       String?
+  status           OfferStatus       @default(OPEN)
+  currency         String
   /// The rooms are held for the client until this day — the holding period.
-  validUntil      DateTime          @db.Date
+  validUntil       DateTime          @db.Date
   /// What the rate includes — "Daily housekeeping", one per line.
-  inclusions      String?
+  inclusions       String?
   /// Special conditions — "Breakfast at a discounted rate", one per line.
-  conditions      String?
+  conditions       String?
   /// No cancellation allowed at all (the owner, 2026-12-01: "tick a box that says no cancellation
   /// allowed") — the offer then has no cut-offs, and the agreement says so.
-  noCancellation  Boolean           @default(false)
+  noCancellation   Boolean           @default(false)
+  /// Options (the owner, 2026-12-04: "2 separate properties … they can choose between the 2"):
+  /// each property's rooms are an option with its own total, never added together, until
+  /// the team marks which one the client chose — the others then go.
+  options          Boolean           @default(false)
+  /// With options: what each property's rate includes — one has breakfast, the other not
+  /// (2026-12-04) — { "<property id>": "Breakfast\nWi-Fi" }; the chosen one's becomes `inclusions`.
+  optionInclusions Json?
   /// The agreement as changed for this client; empty means as the framework fills it.
-  agreementText   String?
+  agreementText    String?
   /// The client's contract made when it was signed, or trusted (doc §4.11).
-  contract        Contract?         @relation("OfferContract", fields: [contractId], references: [id], onDelete: SetNull)
-  contractId      String?           @unique
+  contract         Contract?         @relation("OfferContract", fields: [contractId], references: [id], onDelete: SetNull)
+  contractId       String?           @unique
   /// Who closed it — signed, trusted or withdrawn — and when.
-  closedBy        User?             @relation("OfferClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
-  closedById      String?
-  closedAt        DateTime?
+  closedBy         User?             @relation("OfferClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  closedById       String?
+  closedAt         DateTime?
   /// The offer as a page for the client — the unguessable part of its link
   /// (doc §4.11, the owner 2026-11-27: shared as a link or PDF before the
   /// contracting). Empty: not shared yet, or the link switched off.
-  shareToken      String?           @unique
+  shareToken       String?           @unique
   /// When it was first shared with the client.
-  sharedAt        DateTime?
+  sharedAt         DateTime?
   /// When the agreement went to the client — by DocuSign, outside the system.
-  agreementSentOn DateTime?         @db.Date
-  createdBy       User?             @relation("OfferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdById     String?
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  agreementSentOn  DateTime?         @db.Date
+  createdBy        User?             @relation("OfferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   lines         OfferLine[]
   /// Charges besides the rooms — parking, a meeting room (the owner, 2026-12-01).

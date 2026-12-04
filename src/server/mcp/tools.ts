@@ -13,11 +13,14 @@ import { db } from "~/server/db";
  * it: look things up, and make everyday changes. Every tool calls the same
  * action the site's own pages call — so the same rules apply, and every
  * change is written to the history in that person's name, "via Claude". No
- * tool deletes, buys or sells rooms. Since 2026-11-20 it can add properties,
+ * tool deletes or buys rooms. Since 2026-11-20 it can add properties,
  * hotel quotations and contracts (with their payments and deadlines) from a PDF
  * the person shares; since 2026-12-01 it can request or block rooms for a sales
  * request and make or change an offer (the owner: "MCP should be able to do
- * this") — always shown to the person and confirmed first.
+ * this"); since 2026-12-04 it can sell rooms to a sales request's client — from
+ * a signed client contract, say (the owner: "we might upload a contract that has
+ * sold rooms and the system should be able to do that") — always shown to the
+ * person and confirmed first.
  */
 
 type Person = { id: string; name: string | null; email: string | null; image: string | null };
@@ -42,7 +45,8 @@ export function welodgeServer(person: Person, headers: Headers) {
         `You are working in WeLodge OS for ${person.name ?? person.email} of We Lodge, who buys accommodation from hotels and sells it to B2B clients for events.`,
         "Words matter: a room-night is Bought / Option / In progress with the hotel, and Sold / Blocked / Requested with the client. A sales request moves Initial interest → Specify → Proposal sent → Negotiation → Contracted, or is Lost/Declined.",
         "Look things up before changing them, use ids from what you found, and say what you changed. Every change is recorded as made by this person via Claude.",
-        "You cannot delete anything, or buy or sell rooms — point the person to the site for those. You can request or block rooms for a sales request (room_availability, then block_rooms) and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before either, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
+        "You cannot delete anything or buy rooms — point the person to the site for those. You can request or block rooms for a sales request (room_availability, then block_rooms), sell rooms to its client (request_rooms and room_availability, then sell_rooms), and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before any of these, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds, which contract a sale is under — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
+        "A signed client contract with rooms sold in it: find the client and their sales request at the event, register the contract (list_contracts first, then create_contract with the salesRequestId), check what the request already holds (request_rooms) — rooms the client has blocked or requested are sold from there (sell_rooms from BLOCKED or REQUESTED), anything more from the free rooms (sell_rooms from FREE, after room_availability) — all under that contract's id, at the contract's rates. Show the whole plan, room type by room type, before selling.",
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
         "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. In We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
@@ -941,7 +945,7 @@ export function welodgeServer(person: Person, headers: Headers) {
     [
       "Register a signed contract from its PDF: with a hotel or apartment (SUPPLIER + propertyId), a contractor (SUPPLIER + contractorId) or a client (CLIENT + clientId, and the salesRequestId if it came from one), with its payments and cancellation deadlines.",
       "Look first with list_contracts that it is not there already. The total is the rooms before tax; taxes on top go in taxes; each payment is a share of the total (percent) or a set amount.",
-      "It never buys or sells rooms and never moves a sales request to Contracted — say so, and point the person to the site for that.",
+      "It never buys or sells rooms itself and never moves a sales request to Contracted. For a client contract with rooms in it, sell them next with sell_rooms under the new contract's id; buying is done on the site.",
     ].join(" "),
     {
       party: z.enum(["SUPPLIER", "CLIENT"]),
@@ -1282,7 +1286,7 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "block_rooms",
-    "Request or block rooms of one room type for a sales request's client, for a stay (checkOut is the departure day, never a night). BLOCK holds them for this client until blockUntil — nobody else can be given them; REQUEST only asks for them. The rooms are picked as on the site (free every night, the client's own stay carrying on first, then bought ones), through the same rules, ledger and undo. Show the person what you will block and get their yes first. Selling is done on the site.",
+    "Request or block rooms of one room type for a sales request's client, for a stay (checkOut is the departure day, never a night). BLOCK holds them for this client until blockUntil — nobody else can be given them; REQUEST only asks for them. The rooms are picked as on the site (free every night, the client's own stay carrying on first, then bought ones), through the same rules, ledger and undo. Show the person what you will block and get their yes first. To sell, use sell_rooms.",
     {
       salesRequestId: z.string(),
       categoryId: z.string().describe("The room type, from room_availability"),
@@ -1315,6 +1319,83 @@ export function welodgeServer(person: Person, headers: Headers) {
   );
 
   tool(
+    "request_rooms",
+    "What a sales request holds now, by property, room type and state (SOLD, BLOCKED, REQUESTED, CANCELLED): rooms, room-nights, first and last night, how long a block holds, and the rate — with the categoryId sell_rooms needs. Read it before selling, so rooms the client already holds are sold rather than taken again.",
+    { salesRequestId: z.string() },
+    read,
+    async ({ salesRequestId }) => {
+      const rooms = await caller.sales.rooms({ id: salesRequestId });
+      if (!rooms) return "This request has no event yet — rooms belong to an event.";
+      return { ...rooms, link: `/sales/${salesRequestId}` };
+    },
+  );
+
+  tool(
+    "sell_rooms",
+    [
+      "Sell rooms of one room type to a sales request's client (the owner, 2026-12-04) — say, from a signed client contract.",
+      "from BLOCKED or REQUESTED: every room of that room type the request holds in that state becomes sold, as the site's Sell does — check with request_rooms first; rooms, checkIn and checkOut are not used.",
+      "from FREE: that many rooms free for every night of the stay (checkOut is the departure day, never a night) are sold, picked as on the site (the client's own stay carrying on first, then rooms bought) — check with room_availability first. Rooms we have not bought yet can be sold; they show as short on the stock sheet.",
+      "Give the client contract it is sold under (salesContractId, from create_contract or list_contracts) whenever there is one, and the rate per room per night — or periods for different rates on different dates.",
+      "Through the same rules, ledger and undo as the site. Show the person exactly what you will sell and get their yes first.",
+    ].join(" "),
+    {
+      salesRequestId: z.string(),
+      categoryId: z.string().describe("The room type, from request_rooms or room_availability"),
+      from: z.enum(["FREE", "BLOCKED", "REQUESTED"]).default("FREE"),
+      rooms: z.number().int().min(1).max(500).optional().describe("How many rooms — from FREE only"),
+      checkIn: day.optional().describe("From FREE only"),
+      checkOut: day.optional().describe("From FREE only: the departure day"),
+      pricePerNight: z.number().min(0).optional().describe("The client's rate per room per night, as the contract says"),
+      currency: z.string().length(3).optional(),
+      periods: z
+        .array(z.object({ checkIn: day, checkOut: day, pricePerNight: z.number().min(0) }))
+        .max(20)
+        .optional()
+        .describe("From FREE only: different rates for different dates, covering the stay; needs currency"),
+      salesContractId: z.string().optional().describe("The signed client contract these rooms are sold under"),
+      clientRef: z.string().max(200).optional(),
+    },
+    write,
+    async ({ salesRequestId, categoryId, from, rooms, checkIn, checkOut, pricePerNight, currency, periods, salesContractId, clientRef }) => {
+      const sellCurrency = currency?.toUpperCase();
+      if ((pricePerNight !== undefined || periods?.length) && !sellCurrency) throw new Error("Give the currency of the rate.");
+      if (from !== "FREE") {
+        const done = await caller.sales.changeRooms({
+          id: salesRequestId,
+          categoryId,
+          state: from === "BLOCKED" ? "BLOCKED" : "REQUESTED",
+          action: "SELL",
+          blockExpiry: "",
+          // No rate given: the rate the held rooms already carry stays.
+          ...(pricePerNight !== undefined && { sellPriceCents: cents(pricePerNight) }),
+          ...(sellCurrency && { sellCurrency }),
+          ...(salesContractId && { salesContractId }),
+        });
+        return { done, link: `/sales/${salesRequestId}` };
+      }
+      if (!rooms || !checkIn || !checkOut) throw new Error("To sell from the free rooms, give rooms, checkIn and checkOut.");
+      const done = await caller.sales.addRooms({
+        id: salesRequestId,
+        categoryId,
+        rooms,
+        checkIn,
+        checkOut,
+        action: "SELL",
+        blockExpiry: "",
+        sellPriceCents: cents(pricePerNight),
+        ...(sellCurrency && { sellCurrency }),
+        ...(clientRef && { clientRef }),
+        ...(salesContractId && { salesContractId }),
+        ...(periods?.length && sellCurrency && {
+          periods: periods.map((period) => ({ checkIn: period.checkIn, checkOut: period.checkOut, priceCents: Math.round(period.pricePerNight * 100), currency: sellCurrency })),
+        }),
+      });
+      return { done, link: `/sales/${salesRequestId}` };
+    },
+  );
+
+  tool(
     "offer_context",
     "Before making an offer on a sales request: the client's rate card answer (rooms, dates, our rates), the room types at the event with their ids, the currency, the default holding date, the terms of the last offer on this event, whether the contracting details are in — and the request's offers so far.",
     { salesRequestId: z.string() },
@@ -1326,6 +1407,8 @@ export function welodgeServer(person: Person, headers: Headers) {
         status: offer.status,
         currency: offer.currency,
         total: offer.totalCents / 100,
+        // Options the client chooses between: each property's own total — never add them up.
+        options: offer.choices?.map((choice) => ({ option: choice.letter, propertyId: choice.propertyId, property: choice.propertyName, total: choice.totalCents / 100, inclusions: choice.inclusions })),
         validUntil: offer.validUntil,
         agreementSentOn: offer.agreementSentOn,
         lines: offer.lines.map((line) => ({ roomType: `${line.category.property.name} · ${line.category.name}`, categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, ratePerNight: line.rateCents / 100 })),
@@ -1384,6 +1467,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     noCancellation: z.boolean().default(false).describe("No cancellation allowed at all — then give no cancellations"),
     inclusions: z.string().max(3000).default("").describe("What the rate includes, one per line"),
     conditions: z.string().max(3000).default("").describe("Special conditions, one per line"),
+    options: z.boolean().default(false).describe("The client chooses ONE of the properties — each property's rooms an option with its own total, never added together"),
+    optionInclusions: z.record(z.string(), z.string().max(3000)).default({}).describe("With options: what each property's rate includes, by property id, one per line"),
   };
   type OfferArgs = z.objectOutputType<typeof offerShape, z.ZodTypeAny>;
   const offerValues = (input: OfferArgs) => ({
@@ -1394,6 +1479,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     inclusions: input.inclusions,
     conditions: input.conditions,
     noCancellation: input.noCancellation,
+    options: input.options,
+    optionInclusions: input.optionInclusions,
     lines: input.lines.map((line) => ({ categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: cents(line.ratePerNight)! })),
     extras: input.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.from, untilDate: extra.until, rateCents: cents(extra.rate)! })),
     payments: input.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn ?? "", percentBasisPoints: bp(payment.percent)!, plusTaxes: false })),

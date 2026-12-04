@@ -17,6 +17,7 @@ import { blockKind, buildBlocks, continuesStay, type Block, type BlockKind } fro
 import { useRemembered } from "~/lib/remembered";
 import { readinessLabels, type Readiness } from "~/lib/inspections";
 import { api, type RouterOutputs } from "~/trpc/react";
+import { RememberFilters } from "~/app/_components/remember-filters";
 
 /** A drag-select anchor/end, addressed by position rather than id, so the
  * rectangle between two points is a simple index range. */
@@ -876,6 +877,7 @@ export function InventoryGrid({
             Reset filters
           </button>
         )}
+        <RememberFilters page="sheet" />
 
         <div className="ml-auto flex items-center gap-2">
           {!isEventWindow && (

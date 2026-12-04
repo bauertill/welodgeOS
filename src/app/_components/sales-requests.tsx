@@ -49,6 +49,7 @@ import { eventColours, type EventColour } from "~/lib/event-colours";
 import { useRemembered } from "~/lib/remembered";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { CURRENCIES } from "~/lib/currency";
+import { RememberFilters } from "~/app/_components/remember-filters";
 
 type Request = RouterOutputs["sales"]["list"][number];
 type FullRequest = NonNullable<RouterOutputs["sales"]["byId"]>;
@@ -184,6 +185,7 @@ export function SalesRequestList() {
             Reset filters
           </button>
         )}
+        <RememberFilters page="sales" />
       </div>
 
       {show !== "closed" && due > 0 && !dueOnly && (

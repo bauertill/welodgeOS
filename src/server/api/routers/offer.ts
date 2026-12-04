@@ -3,14 +3,14 @@ import { randomBytes } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import type { Prisma, PrismaClient } from "generated/prisma";
+import { Prisma, type PrismaClient } from "generated/prisma";
 
 import { fillAgreement, type AgreementData } from "~/lib/agreement";
 import { DEFAULT_AGREEMENT_TEMPLATE } from "~/lib/agreement-template";
 import { DEFAULT_HOTEL_AGREEMENT_TEMPLATE } from "~/lib/hotel-agreement-template";
 import { addDays, dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
 import { formatDate, formatMoney } from "~/lib/format";
-import { extraTotal, extraUnits, type OfferExtraTerms } from "~/lib/offers";
+import { extraTotal, extraUnits, offerOptions, type OfferExtraTerms } from "~/lib/offers";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { cutSummary } from "~/lib/cancellation";
 import { cancellationInput, paymentInput } from "~/server/api/routers/quotation";
@@ -66,6 +66,10 @@ const offerInput = z.object({
   cancellations: z.array(cancellationInput).max(20),
   /** No cancellation allowed at all — then no cut-offs (2026-12-01). */
   noCancellation: z.boolean().default(false),
+  /** Each property an option the client chooses between, never added together (2026-12-04). */
+  options: z.boolean().default(false),
+  /** With options: what each property's rate includes, by property id (2026-12-04). */
+  optionInclusions: z.record(z.string(), z.string().max(3000)).default({}),
 });
 
 const include = {
@@ -86,6 +90,49 @@ const blank = (value: string) => (value.trim() ? value.trim() : null);
 /** An offer's total: every line's rooms × nights × rate, and its extra charges — parking and the like (2026-12-01). */
 export const offerTotal = (lines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number }[], extras: OfferExtraTerms[] = []) =>
   lines.reduce((sum, line) => sum + line.rooms * nightsBetween(line.checkIn, line.checkOut) * line.rateCents, 0) + extras.reduce((sum, extra) => sum + extraTotal(extra), 0);
+
+/** An offer's lines as options, one per property, each with its own total (2026-12-04). */
+const optionsOf = (
+  lines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number; category: { property: { id: string; name: string } } }[],
+  extras: OfferExtraTerms[],
+) =>
+  offerOptions(
+    lines.map((line) => ({ ...line, propertyId: line.category.property.id, propertyName: line.category.property.name, nights: nightsBetween(line.checkIn, line.checkOut) })),
+    extras,
+  ).map(({ letter, propertyId, propertyName, totalCents }) => ({ letter, propertyId, propertyName, totalCents }));
+
+/**
+ * Whether a new or changed offer is one of options — asked for, and its rooms
+ * at more than one property — and what it is worth: options are never added
+ * together, so the request's value is its dearest option.
+ */
+async function optionsAndValue(
+  tx: Prisma.TransactionClient,
+  input: { options: boolean; lines: { categoryId: string; rooms: number; checkIn: string; checkOut: string; rateCents: number }[] },
+  extras: OfferExtraTerms[],
+) {
+  const categories = await tx.roomCategory.findMany({ where: { id: { in: input.lines.map((line) => line.categoryId) } }, select: { id: true, property: { select: { id: true, name: true } } } });
+  const lines = input.lines.map((line) => ({
+    ...line,
+    checkIn: parseDay(line.checkIn),
+    checkOut: parseDay(line.checkOut),
+    category: { property: categories.find((category) => category.id === line.categoryId)?.property ?? { id: line.categoryId, name: "" } },
+  }));
+  const options = input.options && new Set(lines.map((line) => line.category.property.id)).size > 1;
+  const total = options ? Math.max(...optionsOf(lines, extras).map((option) => option.totalCents)) : offerTotal(lines, extras);
+  return { options, total };
+}
+
+/** Each option's own inclusions, the empty ones left out; none when the offer has no options. */
+const inclusionsByOption = (options: boolean, byProperty: Record<string, string>) => {
+  const kept = Object.entries(byProperty).filter(([, text]) => text.trim());
+  return options && kept.length ? (Object.fromEntries(kept.map(([id, text]) => [id, text.trim()])) as Prisma.InputJsonValue) : Prisma.DbNull;
+};
+
+/** Signing, the trust guarantee, the agreement and a block wait for the client's choice of option. */
+const choiceFirst = (offer: { options: boolean }) => {
+  if (offer.options) throw new TRPCError({ code: "BAD_REQUEST", message: "The client chooses between options — mark which one they chose first (They chose …)." });
+};
 
 const extrasOut = (extras: z.infer<typeof extraInput>[]) =>
   extras.map((extra, position) => ({
@@ -287,6 +334,7 @@ async function closeOffer(
     include: { ...include, salesRequest: { select: { id: true, clientId: true, eventId: true, ownerId: true, invoiceInstructions: true, client: { select: { name: true, invoiceInstructions: true } }, event: { select: { name: true } }, amendsContract: { select: { name: true } } } } },
   });
   if (offer.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "This offer is not open any more." });
+  choiceFirst(offer);
   const request = offer.salesRequest;
   if (!request.eventId || !request.event) throw new TRPCError({ code: "BAD_REQUEST", message: "The request has no event." });
   const total = offerTotal(offer.lines, offer.extras);
@@ -470,7 +518,7 @@ export const offerRouter = createTRPCRouter({
     const categories = entries
       .filter((entry) => entry.property.categories.length)
       .sort((a, b) => Number(onCards.has(b.property.id)) - Number(onCards.has(a.property.id)) || a.property.name.localeCompare(b.property.name))
-      .flatMap((entry) => entry.property.categories.map((category) => ({ id: category.id, name: category.name, property: entry.property.name })));
+      .flatMap((entry) => entry.property.categories.map((category) => ({ id: category.id, name: category.name, property: entry.property.name, propertyId: entry.property.id })));
     const last = await ctx.db.offer.findFirst({
       where: { salesRequest: { eventId: request.eventId } },
       orderBy: { createdAt: "desc" },
@@ -509,6 +557,10 @@ export const offerRouter = createTRPCRouter({
     return offers.map((offer) => ({
       ...offer,
       totalCents: offerTotal(offer.lines, offer.extras),
+      /** Options the client chooses between, each with its own total — none once chosen. */
+      choices: offer.options
+        ? optionsOf(offer.lines, offer.extras).map((option) => ({ ...option, inclusions: ((offer.optionInclusions ?? {}) as Record<string, string>)[option.propertyId] ?? null }))
+        : null,
       runOut: offer.status === "OPEN" && offer.validUntil < now,
       roomsRequested: offer.status === "OPEN" && offer.lines.some((line) => requested.has(line.categoryId)),
     }));
@@ -532,8 +584,11 @@ export const offerRouter = createTRPCRouter({
           if (parseDay(line.checkOut) <= parseDay(line.checkIn)) throw new TRPCError({ code: "BAD_REQUEST", message: "Each line's departure must be after its arrival." });
         }
         checkExtras(input.extras);
+        const { options, total } = await optionsAndValue(tx, input, extrasOut(input.extras));
         const offer = await tx.offer.create({
           data: {
+            options,
+            optionInclusions: inclusionsByOption(options, input.optionInclusions),
             salesRequestId: input.salesRequestId,
             responseId: input.responseId,
             currency: input.currency,
@@ -577,7 +632,6 @@ export const offerRouter = createTRPCRouter({
         });
         // The rooms, requested for the client — or nothing is made. They are blocked when the agreement is marked sent.
         await takeRooms(tx, actorId, input.salesRequestId, input.lines, input.currency, input.validUntil, false);
-        const total = offerTotal(input.lines.map((line) => ({ ...line, checkIn: parseDay(line.checkIn), checkOut: parseDay(line.checkOut) })), extrasOut(input.extras));
         await tx.salesRequest.update({
           where: { id: input.salesRequestId },
           data: { valueCents: total, valueCurrency: input.currency },
@@ -586,7 +640,7 @@ export const offerRouter = createTRPCRouter({
           actorId,
           entity: "SalesRequest",
           entityId: input.salesRequestId,
-          summary: `Offer made: ${input.lines.reduce((sum, line) => sum + line.rooms, 0)} rooms requested, ${formatMoney(total, input.currency)}, holding until ${formatDate(validUntil)} — blocked once the agreement is sent`,
+          summary: `Offer made${options ? " with options — the client chooses one property" : ""}: ${input.lines.reduce((sum, line) => sum + line.rooms, 0)} rooms requested, ${options ? "up to " : ""}${formatMoney(total, input.currency)}, holding until ${formatDate(validUntil)} — blocked once the agreement is sent`,
         });
         if (["INITIAL_INTEREST", "SPECIFY", "PROPOSAL_SENT"].includes(request.stage)) await moveStage(tx, actorId, input.salesRequestId, "NEGOTIATION");
         await moveContractTask(tx, actorId, input.salesRequestId, "IN_PROGRESS", "the offer is made");
@@ -617,6 +671,8 @@ export const offerRouter = createTRPCRouter({
           if (parseDay(line.checkOut) <= parseDay(line.checkIn)) throw new TRPCError({ code: "BAD_REQUEST", message: "Each line's departure must be after its arrival." });
         }
         checkExtras(input.extras);
+        const { options, total } = await optionsAndValue(tx, input, extrasOut(input.extras));
+        if (options && offer.agreementSentOn) throw new TRPCError({ code: "BAD_REQUEST", message: "The agreement has gone to the client — it cannot become an offer of options now." });
         const key = (line: { categoryId: string; rooms: number; checkIn: string; checkOut: string; rateCents: number }) =>
           [line.categoryId, line.rooms, line.checkIn, line.checkOut, line.rateCents].join("|");
         const before = offer.lines.map((line) => key({ ...line, checkIn: dayKey(line.checkIn), checkOut: dayKey(line.checkOut) }));
@@ -647,6 +703,8 @@ export const offerRouter = createTRPCRouter({
             inclusions: blank(input.inclusions),
             conditions: blank(input.conditions),
             noCancellation: input.noCancellation,
+            options,
+            optionInclusions: inclusionsByOption(options, input.optionInclusions),
             lines: {
               create: input.lines.map((line, position) => ({
                 categoryId: line.categoryId,
@@ -680,7 +738,6 @@ export const offerRouter = createTRPCRouter({
             },
           },
         });
-        const total = offerTotal(input.lines.map((line) => ({ ...line, checkIn: parseDay(line.checkIn), checkOut: parseDay(line.checkOut) })), extrasOut(input.extras));
         await tx.salesRequest.update({ where: { id: offer.salesRequestId }, data: { ...(firm && { blockedUntil: validUntil }), valueCents: total, valueCurrency: input.currency } });
         await logAudit(tx, {
           actorId,
@@ -760,6 +817,7 @@ export const offerRouter = createTRPCRouter({
       const nights = nightsBetween(line.checkIn, line.checkOut);
       return {
         id: line.id,
+        propertyId: line.category.property.id,
         property: line.category.property.name,
         city: line.category.property.city,
         roomType: line.category.name,
@@ -772,8 +830,13 @@ export const offerRouter = createTRPCRouter({
         totalCents: nights * line.rooms * line.rateCents,
       };
     });
-    const totalCents = offerTotal(offer.lines, offer.extras);
     const list = (text: string | null) => (text ?? "").split("\n").map((one) => one.trim()).filter(Boolean);
+    const byOption = (offer.optionInclusions ?? {}) as Record<string, string>;
+    const choices = offer.options
+      ? optionsOf(offer.lines, offer.extras).map((option) => ({ ...option, inclusions: list(byOption[option.propertyId] ?? offer.inclusions) }))
+      : null;
+    // Options are never added together: no grand total, and a payment is a share of the option chosen.
+    const totalCents = choices ? null : offerTotal(offer.lines, offer.extras);
     return {
       clientName: offer.salesRequest.tradeName?.trim() || offer.salesRequest.client.name,
       event: offer.salesRequest.event,
@@ -786,11 +849,12 @@ export const offerRouter = createTRPCRouter({
       extras: offer.extras.map((extra) => ({ id: extra.id, name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.fromDate, untilDate: extra.untilDate, units: extraUnits(extra), rateCents: extra.rateCents, totalCents: extraTotal(extra) })),
       totalCents,
       roomNights: lines.reduce((sum, line) => sum + line.roomNights, 0),
+      choices,
       payments: offer.payments.map((payment) => ({
         onSignature: payment.onSignature,
         dueOn: payment.dueOn,
         percentBasisPoints: payment.percentBasisPoints,
-        amountCents: Math.round((totalCents * payment.percentBasisPoints) / 10_000),
+        amountCents: totalCents === null ? null : Math.round((totalCents * payment.percentBasisPoints) / 10_000),
       })),
       cancellations: offer.noCancellation ? ["No cancellation allowed"] : offer.cancellations.map(cutSummary).filter(Boolean),
       inclusions: list(offer.inclusions),
@@ -819,6 +883,44 @@ export const offerRouter = createTRPCRouter({
    * the offer to let them go.
    */
   /** Block an open offer's requested rooms now, before the agreement goes (the owner, 2026-12-01). */
+  /**
+   * The client chose one of the options (2026-12-04): that property's rooms
+   * stay on the offer, the other options' rooms go back — their requests
+   * withdrawn, through the stock sheet's rules and ledger — and the offer
+   * carries on as an ordinary one, to share, draw up and sign.
+   */
+  chooseOption: protectedProcedure.input(z.object({ id: z.string(), propertyId: z.string() })).mutation(({ ctx, input }) =>
+    ctx.db.$transaction(
+      async (tx) => {
+        const actorId = ctx.session.user.id;
+        const offer = await tx.offer.findUniqueOrThrow({ where: { id: input.id }, include });
+        if (offer.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "Only an open offer can be changed." });
+        if (!offer.options) throw new TRPCError({ code: "BAD_REQUEST", message: "This offer has no options to choose between." });
+        const kept = offer.lines.filter((line) => line.category.property.id === input.propertyId);
+        if (!kept.length) throw new TRPCError({ code: "BAD_REQUEST", message: "That property is not one of this offer's options." });
+        const gone = offer.lines.filter((line) => line.category.property.id !== input.propertyId);
+        // A room type in both options stays: only the other options' own room types go back.
+        const keptTypes = new Set(kept.map((line) => line.categoryId));
+        await letGo(tx, actorId, offer.salesRequestId, gone.map((line) => line.categoryId).filter((id) => !keptTypes.has(id)));
+        await tx.offerLine.deleteMany({ where: { id: { in: gone.map((line) => line.id) } } });
+        // The chosen property's own inclusions, where it had any, become the offer's.
+        const own = (offer.optionInclusions as Record<string, string> | null)?.[input.propertyId];
+        await tx.offer.update({ where: { id: offer.id }, data: { options: false, optionInclusions: Prisma.DbNull, ...(own && { inclusions: own }) } });
+        const total = offerTotal(kept, offer.extras);
+        await tx.salesRequest.update({ where: { id: offer.salesRequestId }, data: { valueCents: total, valueCurrency: offer.currency } });
+        const name = kept[0]!.category.property.name;
+        await logAudit(tx, {
+          actorId,
+          entity: "SalesRequest",
+          entityId: offer.salesRequestId,
+          summary: `The client chose ${name} — the offer is now ${formatMoney(total, offer.currency)}; ${[...new Set(gone.map((line) => line.category.property.name))].join(", ")} taken off and its rooms let go`,
+        });
+        return { total };
+      },
+      { timeout: 60_000 },
+    ),
+  ),
+
   blockNow: protectedProcedure.input(z.object({ id: z.string() })).mutation(({ ctx, input }) =>
     ctx.db.$transaction(
       async (tx) => {
@@ -828,6 +930,7 @@ export const offerRouter = createTRPCRouter({
           include: { lines: { orderBy: { position: "asc" }, include: { category: { select: { name: true, property: { select: { name: true } } } } } } },
         });
         if (before.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "Only an open offer's rooms can be blocked." });
+        choiceFirst(before);
         const blocked = await blockOfferRooms(tx, actorId, before, "block them");
         if (!blocked) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing to block — this offer's rooms are already blocked." });
         await logAudit(tx, { actorId, entity: "SalesRequest", entityId: before.salesRequestId, summary: `Offer's rooms blocked until ${formatDate(before.validUntil)}, before the agreement was sent` });
@@ -845,6 +948,7 @@ export const offerRouter = createTRPCRouter({
           where: { id: input.id },
           include: { lines: { orderBy: { position: "asc" }, include: { category: { select: { name: true, property: { select: { name: true } } } } } } },
         });
+        if (input.sentOn) choiceFirst(before);
         const blocked = input.sentOn && before.status === "OPEN" && !before.agreementSentOn ? await blockOfferRooms(tx, actorId, before, "mark it sent") : false;
         const offer = await tx.offer.update({ where: { id: input.id }, data: { agreementSentOn: input.sentOn ? parseDay(input.sentOn) : null } });
         await logAudit(tx, {
