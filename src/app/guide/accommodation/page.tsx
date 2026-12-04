@@ -239,6 +239,7 @@ const photos: [string, string][] = [
   ["Pick the best.", "Drag photos and videos from your computer onto Photos & videos for clients, or click Upload from computer. Or Choose from Dropbox and tick them there. Up to 60; videos count too."],
   ["Caption and order.", "Give each a caption and its room type. The first is the cover: drag a photo to move it, or use Make cover."],
   ["Choose for a client's eyes.", "These are what clients see on a rate card."],
+  ["Factsheet for guests.", "At the top of the Media tab, Make the factsheet link: a page of the photos (in their order), rooms, amenities and nearby places, never a rate. Copy the link for guests, or open it and Download PDF."],
 ];
 
 const quotes: [string, string][] = [

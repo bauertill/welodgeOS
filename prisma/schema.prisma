@@ -123,6 +123,8 @@ model Event {
   projectLead           User?               @relation("EventProjectLead", fields: [projectLeadId], references: [id], onDelete: SetNull)
   projectLeadId         String?
   accommodationManagers User[]              @relation("EventAccommodationManagers")
+  /// Properties whose guest factsheet shows this event's places (doc §3.10).
+  factsheetProperties   Property[]          @relation("PropertyFactsheetEvent")
   /// Named stretches of the event with their own rates, like LA28's Olympics,
   /// the days between and the Paralympics (doc §3.10). Most events have none,
   /// and the event's own dates are then its one period.
@@ -299,6 +301,18 @@ model Property {
   guestLinkMadeBy   User?     @relation("PropertyGuestLinkMadeBy", fields: [guestLinkMadeById], references: [id], onDelete: SetNull)
   /// When the property last sent its guest information through the link.
   guestSubmittedAt  DateTime?
+
+  // Its factsheet for guests (doc §3.10, the owner 2026-12-04): photos, rooms,
+  // amenities and what is nearby, never a rate — one page behind a link, made
+  // from the Media tab, that prints as a PDF.
+  /// The unguessable part of the factsheet's link; empty means not made, or switched off.
+  factsheetToken   String?   @unique
+  factsheetMadeAt  DateTime?
+  /// The event whose places it shows under "Nearby": the one it was made for.
+  factsheetEvent   Event?    @relation("PropertyFactsheetEvent", fields: [factsheetEventId], references: [id], onDelete: SetNull)
+  factsheetEventId String?
+  /// The line on its last page, e.g. "Stay close to the Downtown venues"; empty, "Stay close to the action!".
+  factsheetTagline String?
 
   // Contracting details (doc §3.9): the legal entity a contract is signed
   // with. Visible to every colleague — accepted by the business for now.
@@ -2948,14 +2962,14 @@ model McpAuthCode {
 /// Someone outside We Lodge allowed to sign in (doc §2.5, the owner 2026-12-03). A @welodge.net
 /// address may always sign in; any other address only while it is on this list.
 model ApprovedSignIn {
-  id        String   @id @default(cuid())
+  id            String    @id @default(cuid())
   /// Lower-case.
-  email     String   @unique
+  email         String    @unique
   /// Who they are, in a few words ("Eric — LA scouting").
-  note      String?
-  addedBy   User?    @relation("ApprovedSignInAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
-  addedById String?
-  createdAt DateTime @default(now())
+  note          String?
+  addedBy       User?     @relation("ApprovedSignInAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  addedById     String?
+  createdAt     DateTime  @default(now())
   /// When the "Welcome to We Lodge OS" email last went to them.
   welcomeSentAt DateTime?
 }

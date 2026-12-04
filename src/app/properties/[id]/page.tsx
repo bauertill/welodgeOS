@@ -144,7 +144,7 @@ export default async function PropertyPage({
                 key: "media",
                 label: "Media",
                 count: property._count.photos,
-                content: <PropertyMedia propertyId={property.id} />,
+                content: <PropertyMedia propertyId={property.id} eventId={cameFrom?.event.id ?? fromRooming?.event.id} />,
               },
               {
                 key: "quotations",

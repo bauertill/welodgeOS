@@ -1935,6 +1935,34 @@ stack of cards:
     has no other copy. Uploads are counted in the 60.
   - **Dragging a photo** onto another moves it there (2026-12-01); *Make cover* and ← →
     still work.
+  - **Factsheet for guests** (the owner, 2026-12-04, from the team's own PowerPoint
+    factsheets: "a nice pdf or preferably link that we share with the guests … no
+    rates"). *Make the factsheet link* at the top of the tab gives a page anyone with the
+    link can open — no sign-in, not indexed — at `os.welodge.net/factsheet/…`, which reads
+    well on a phone and has **Download PDF** (the browser's print dialog, one landscape
+    16:9 page per part). It is built from what the property already has, read when the page
+    is opened, so it is never out of date and nothing is copied:
+    1. **Cover** — the first photo, our logo, the name, and the address (an apartment
+       building: its number of apartments), its stars, and the words about it from its
+       latest rate card (§4.11);
+    2. **Rooms & Amenities** (*The Apartments* for apartments) — its room types (an
+       apartment's as "2 Bed, 2 Bath"), its amenities, breakfast, cleaning, laundry, gym and
+       public transport as written, check-in and check-out times, beside the next four
+       photos;
+    3. **A page per room type that has photos tagged with it** — its beds, bedrooms,
+       bathrooms, sleeps and size, beside up to two of those photos, each photo's caption
+       above it (a floor plan's *First level*, say);
+    4. **Nearby & Noteworthy** — the four nearest places of the chosen event among those
+       distances are measured to (§3.7) — nearest as the crow flies — with the distance and
+       minutes by car from Google, quickest first, asked for each time the page opens and
+       never stored (as the crow flies when Google does not answer); *View on Maps*; our logo and the **closing line** (empty: *Stay
+       close to the action!*).
+    **Never on it:** a rate, a contact, our notes, a client, the guest Wi-Fi or house
+    information (that is the client's property information page, §6.8). Videos are left
+    out — they do not print. The team chooses **which event's places** it lists (the event
+    the property was opened from, else its latest) and the closing line; the link stays the
+    same when they change, so one already sent keeps working. *Switch off* stops it at
+    once; making it again gives a new link. One factsheet per property.
 - On the right, one **Details** panel instead of a card per subject: Notes, Where it is,
   Contacts, Amenities, More about the property and Contracting details, each a section
   that folds shut. The last two start shut, saying how many of their fields are filled.
@@ -5953,6 +5981,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 / §4.10 Property and provider emails, event Providers tab | **Built** (2026-12-01) | Emails with property and provider contacts brought in from connected Gmail; an *Emails* tab on each property (one contact to choose) and *Emails* on each provider's page; Claude reads them; a *Providers* tab on each event |
 | §3.9 Property and provider pages, 2026-12-01 | **Built** | The page of every provider with *+ Add provider* (out of the menu 2026-12-02); a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
+| §3.10 Factsheet for guests | **Built** (2026-12-04, staging) | From the Media tab: a shareable link (no sign-in) to a 16:9 factsheet — cover, rooms & amenities with four photos, a page per room type with tagged photos, the four nearest measured places with drive times, closing line — that prints as a PDF. Never a rate. One per property; the event for its nearby places and the closing line chosen on the tab. Not built: choosing which photos or places appear other than by the Media tab's order and distance, a factsheet in another language |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
