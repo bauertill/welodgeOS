@@ -2,269 +2,223 @@ import { Lato } from "next/font/google";
 
 import { Photo } from "~/app/_components/photo";
 import { PrintButton } from "~/app/_components/print-button";
-import type { RouterOutputs } from "~/trpc/react";
+import type { FactsheetPhoto, ResolvedFactsheet } from "~/lib/factsheet";
 
 /**
- * A property's factsheet as guests see it (doc §3.10, the owner 2026-12-04),
- * drawn after the team's own factsheets: a cover, the rooms and amenities
- * beside four photos, a page for each room type that has its own photos (a
- * floor plan, say), then what is nearby and the closing line. Each part is a
- * 16:9 page — stacked on a phone, one per sheet when printed or saved as a
- * PDF. We Lodge's look: Lato, purple #614fc9, navy #1e2e5d, lime #cefa05.
- * Never a rate: the data it is given has none.
+ * A property's factsheet as guests see it (doc §3.10, the owner 2026-12-04:
+ * "you design it … I was merely showing you what content should go on it").
+ * Four kinds of page — the cover, the stay, a page per room type with photos,
+ * getting around — each laid out on a 16:9 page when there is room (a
+ * screen, the PDF, the editor's preview) and stacked on a phone. Sizes follow
+ * the page's own width, so the preview and the PDF match what guests see, and
+ * every text sits in the flow of its page: a long line is cut short, never
+ * spills over a photo. Never a rate.
  */
-export type Factsheet = RouterOutputs["factsheet"]["shared"];
 
-const lato = Lato({ subsets: ["latin"], weight: ["300", "400", "700", "900"], variable: "--font-lato" });
+const lato = Lato({ subsets: ["latin"], weight: ["300", "400", "700", "900"] });
 
-const PURPLE = "#614fc9";
 const NAVY = "#1e2e5d";
+const PURPLE = "#614fc9";
 const LIME = "#cefa05";
+const MIST = "#f4f1fb";
 
-const distance = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace(".", ",")} km`);
-const number = (value: number) => String(value).replace(".", ",");
-
-/** "2 Bed, 2 Bath" for an apartment; "1 King · sleeps 2 · 28 m²" for a hotel room. */
-function roomLine(room: Factsheet["rooms"][number], apartments: boolean) {
-  if (apartments && room.bedrooms) {
-    return [`${room.bedrooms} Bed`, room.bathrooms ? `${number(room.bathrooms)} Bath` : null].filter(Boolean).join(", ");
-  }
-  return room.name;
-}
-function roomFacts(room: Factsheet["rooms"][number]) {
-  return [
-    room.beds,
-    room.bedrooms ? `${room.bedrooms} ${room.bedrooms === 1 ? "bedroom" : "bedrooms"}` : null,
-    room.bathrooms ? `${number(room.bathrooms)} ${room.bathrooms === 1 ? "bathroom" : "bathrooms"}` : null,
-    room.sleeps ? `Sleeps ${room.sleeps}` : null,
-    room.size,
-  ].filter((fact): fact is string => Boolean(fact));
-}
+const distance = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`);
 
 function Logo({ className = "" }: { className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- our own small SVG, printed as it is
-  return <img src="/welodge-logo.svg" alt="We Lodge" className={className} />;
+  return <img src="/welodge-logo.svg" alt="We Lodge" className={`w-auto ${className}`} />;
 }
 
-function Plus({ color = LIME }: { color?: string }) {
+/** A small label over a heading. */
+function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <span aria-hidden className="block text-[2.2em] leading-[0.6] font-black" style={{ color }}>
-      +
-    </span>
-  );
-}
-
-/** One page of the factsheet: 16:9 on a screen wider than a phone, a sheet of its own in print. */
-function Slide({ children, className = "", style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
-  return (
-    <section
-      className={`factsheet-slide relative w-full overflow-hidden bg-white sm:aspect-[16/9] print:aspect-auto print:h-[167mm] print:w-[297mm] ${className}`}
-      style={style}
-    >
+    <p className="text-[11px] font-bold tracking-[0.18em] uppercase @lg:text-[1cqw]" style={{ color: PURPLE }}>
       {children}
-    </section>
+    </p>
   );
 }
 
-function Shot({ src, alt, className = "", priority = false }: { src: string | undefined; alt: string; className?: string; priority?: boolean }) {
-  if (!src) return <div className={`bg-[#ece0fa] ${className}`} />;
+function Rule() {
+  return <span aria-hidden className="my-4 block h-1 w-10 rounded-full @lg:my-[1.6cqw] @lg:h-[0.45cqw] @lg:w-[4cqw]" style={{ backgroundColor: LIME }} />;
+}
+
+function Shot({ photo, alt, className = "", priority = false }: { photo: FactsheetPhoto | null | undefined; alt: string; className?: string; priority?: boolean }) {
   return (
-    <div className={`relative overflow-hidden ${className}`}>
-      <Photo src={src} alt={alt} sizes="(max-width: 640px) 100vw, 50vw" priority={priority} />
+    <div className={`relative overflow-hidden bg-[#e9e4f7] ${className}`}>
+      {photo && <Photo src={photo.src} alt={photo.caption ?? alt} sizes="(max-width: 640px) 100vw, 60vw" priority={priority} />}
     </div>
   );
 }
 
-export function FactsheetView({ sheet }: { sheet: Factsheet }) {
-  const apartments = sheet.type === "APARTMENT";
-  const cover = sheet.photos[0];
-  // The room types with photos of their own get a page each; the rest of the photos fill the others.
-  const roomPages = sheet.rooms
-    .map((room) => ({ room, photos: sheet.photos.filter((photo) => photo.categoryId === room.id).slice(0, 2) }))
-    .filter((page) => page.photos.length > 0);
-  const general = sheet.photos.slice(1).filter((photo) => !roomPages.some((page) => page.photos.includes(photo)));
-  const grid = (general.length ? general : sheet.photos.slice(1)).slice(0, 4);
-  const closing = general[4] ?? general[general.length - 1] ?? cover;
-  const where = [sheet.address, sheet.area ?? sheet.city].filter(Boolean).join(", ");
-  const subtitle = apartments && sheet.totalRooms ? `${sheet.totalRooms} ${sheet.totalRooms === 1 ? "apartment" : "apartments"}` : where;
+/** One page: the page's own width sets every size inside it. */
+function Page({ children, grid }: { children: React.ReactNode; grid: string }) {
+  return (
+    <section className="factsheet-page @container overflow-hidden rounded-2xl bg-white shadow-sm print:h-[167mm] print:w-[297mm] print:rounded-none print:shadow-none">
+      <div className={`flex flex-col @lg:grid @lg:aspect-[16/9] @lg:h-full ${grid}`} style={{ color: NAVY }}>
+        {children}
+      </div>
+    </section>
+  );
+}
 
-  const bullets = [
-    ...sheet.rooms.map((room) => roomLine(room, apartments)),
-    ...sheet.amenities,
-    ...sheet.details.filter((detail) => !["Check-in", "Check-out"].includes(detail.label)).map((detail) => `${detail.label}: ${detail.value}`),
-  ];
-  const times = sheet.details.filter((detail) => ["Check-in", "Check-out"].includes(detail.label));
+export function FactsheetView({ sheet, preview = false }: { sheet: ResolvedFactsheet; preview?: boolean }) {
+  const shownRooms = sheet.rooms.slice(0, 4);
+  const roomPages = sheet.rooms.filter((room) => room.photos.length > 0);
+  const times = sheet.times.map((fact) => `${fact.label} ${fact.value}`).join(" · ");
 
   return (
-    <div className={`${lato.className} -mx-6 -my-8 bg-[#f4f2fa] print:m-0 print:bg-white`}>
-      <style>{`
-        /* The rounded shapes of the slides — only where a page is wide enough to sit them on a photo. */
-        @media (min-width: 640px), print {
-          [data-blob="cover"] { border-bottom-right-radius: 100% 85%; }
-          [data-blob="rooms"] { border-radius: 46% 54% 50% 50% / 40% 40% 60% 60%; }
-          [data-blob="nearby"] { border-radius: 40% 60% 55% 45% / 35% 40% 60% 65%; }
-          [data-blob="closing"] { border-top-right-radius: 90% 100%; }
-        }
-        @page { size: 297mm 167mm; margin: 0; }
-        @media print {
-          main { padding: 0 !important; }
-          body { background: #fff !important; }
-          .factsheet-slide { break-after: page; }
-          .factsheet-slide:last-child { break-after: auto; }
-          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        }
-      `}</style>
+    <div className={`${lato.className} ${preview ? "" : "-mx-6 -my-8 min-h-screen bg-[#efecf6] print:m-0 print:bg-white"}`}>
+      {!preview && (
+        <style>{`
+          @page { size: 297mm 167mm; margin: 0; }
+          @media print {
+            main { padding: 0 !important; }
+            body { background: #fff !important; }
+            .factsheet-page { break-after: page; }
+            .factsheet-page:last-child { break-after: auto; }
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          }
+        `}</style>
+      )}
 
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 print:hidden">
-        <Logo className="h-7" />
-        <PrintButton label="Download PDF" />
-      </div>
+      {!preview && (
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 print:hidden">
+          <Logo className="h-7" />
+          <PrintButton label="Download PDF" />
+        </div>
+      )}
 
-      <div className="mx-auto max-w-6xl space-y-4 px-0 pb-10 sm:px-4 print:max-w-none print:space-y-0 print:p-0">
-        {/* 1 — The cover */}
-        <Slide>
-          <Shot priority src={cover?.src} alt={sheet.name} className="h-64 sm:absolute sm:inset-0 sm:h-auto print:absolute print:inset-0 print:h-auto" />
-          <div
-            className="relative bg-white px-6 pt-6 pb-8 sm:absolute sm:top-0 sm:left-0 sm:w-[38%] sm:pt-[2.5%] sm:pr-[6%] sm:pb-[5%] sm:pl-[2%] print:absolute print:top-0 print:left-0 print:w-[38%] print:pt-[2.5%] print:pr-[6%] print:pb-[5%] print:pl-[2%]"
-            data-blob="cover"
-          >
-            <Logo className="h-10 sm:h-[3.4vw] sm:max-h-12 print:h-12" />
-            <div className="mt-6 sm:mt-[6%]">
-              <Plus color={PURPLE} />
-              <h1 className="mt-2 text-3xl leading-tight font-black sm:text-[2.6vw] lg:text-4xl print:text-4xl" style={{ color: NAVY }}>
-                {sheet.name}
-              </h1>
-              {subtitle && (
-                <p className="mt-1 text-base font-bold italic sm:text-[1.3vw] lg:text-lg print:text-lg" style={{ color: NAVY }}>
-                  {subtitle}
-                </p>
-              )}
-              {sheet.stars ? <p className="mt-1 text-sm tracking-widest text-[#ab6ce2]">{"★".repeat(sheet.stars)}</p> : null}
-              {sheet.description && (
-                <p className="mt-3 line-clamp-4 max-w-[90%] text-[13px] leading-snug font-light sm:text-[1vw] lg:text-[13px] print:text-[13px]" style={{ color: NAVY }}>
-                  {sheet.description}
-                </p>
-              )}
+      <div className={`mx-auto space-y-5 ${preview ? "" : "max-w-6xl px-3 pb-12 sm:px-4"} print:max-w-none print:space-y-0 print:p-0`}>
+        {/* The cover */}
+        <Page grid="@lg:grid-cols-[42%_58%]">
+          <Shot photo={sheet.cover} alt={sheet.title} priority className="order-first h-64 @lg:order-last @lg:h-full" />
+          <div className="flex min-w-0 flex-col justify-between gap-8 p-6 @lg:gap-0 @lg:p-[4cqw]">
+            <Logo className={`h-7 self-start @lg:block @lg:h-[2.4cqw] ${preview ? "" : "hidden print:block"}`} />
+            <div className="min-w-0">
+              {sheet.place && <Eyebrow>{sheet.place}</Eyebrow>}
+              <h1 className="mt-2 text-3xl leading-[1.08] font-black break-words @lg:mt-[0.8cqw] @lg:line-clamp-3 @lg:text-[4.2cqw]">{sheet.title}</h1>
+              {sheet.subtitle && <p className="mt-2 text-base font-light @lg:mt-[0.8cqw] @lg:line-clamp-2 @lg:text-[1.5cqw]">{sheet.subtitle}</p>}
+              <Rule />
+              {sheet.intro && <p className="text-[15px] leading-relaxed font-light text-[#3b4670] @lg:line-clamp-6 @lg:text-[1.3cqw]">{sheet.intro}</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-light text-[#5a6489] @lg:text-[1.1cqw]">
+              {sheet.stars ? <span style={{ color: PURPLE }}>{"★".repeat(sheet.stars)}</span> : null}
+              {times && <span>{times}</span>}
             </div>
           </div>
-        </Slide>
+        </Page>
 
-        {/* 2 — Rooms and amenities, beside four photos */}
-        <Slide>
-          <div className="grid h-full grid-cols-2 grid-rows-2 gap-0 max-sm:h-80 print:grid">
-            {[0, 1, 2, 3].map((at) => (
-              <Shot key={at} src={grid[at]?.src ?? grid[at % Math.max(grid.length, 1)]?.src ?? cover?.src} alt={grid[at]?.caption ?? sheet.name} className="h-full" />
+        {/* The stay: photos, the rooms and what is included */}
+        <Page grid="@lg:grid-cols-[55%_45%]">
+          <div className={`grid h-72 gap-1.5 p-1.5 @lg:h-full @lg:gap-[0.6cqw] @lg:p-[0.6cqw] ${sheet.gallery.length > 1 ? "grid-cols-2" : ""} ${sheet.gallery.length > 2 ? "grid-rows-2" : ""}`}>
+            {(sheet.gallery.length ? sheet.gallery : [sheet.cover]).map((photo, index) => (
+              <Shot key={photo?.id ?? index} photo={photo} alt={sheet.title} className={`h-full rounded-lg @lg:rounded-[0.8cqw] ${index === 0 && sheet.gallery.length > 2 ? "row-span-2" : ""}`} />
             ))}
           </div>
-          <div
-            className="relative px-8 py-8 text-white sm:absolute sm:top-[2.5%] sm:left-[0.7%] sm:max-h-[95%] sm:w-[34%] sm:overflow-hidden sm:pt-[4.5%] sm:pr-[3%] sm:pb-[3%] sm:pl-[3.5%] print:absolute print:top-[2.5%] print:left-[0.7%] print:max-h-[95%] print:w-[34%] print:overflow-hidden print:pt-[4.5%] print:pr-[3%] print:pb-[3%] print:pl-[3.5%]"
-            data-blob="rooms" style={{ backgroundColor: PURPLE }}
-          >
-            <Plus />
-            <h2 className="mt-1 text-3xl leading-none font-black sm:text-[2.6vw] lg:text-4xl print:text-4xl" style={{ color: LIME }}>
-              {apartments ? "The Apartments" : <>Rooms &amp;<br />Amenities</>}
-            </h2>
-            <ul className={`mt-4 list-disc space-y-0.5 pl-5 text-[15px] sm:text-[1.1vw] lg:text-[15px] print:text-[14px] ${bullets.length > 8 ? "sm:columns-2 sm:gap-6 print:columns-2 print:gap-6" : ""}`}>
-              {bullets.slice(0, 12).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-            {times.length > 0 && (
-              <p className="mt-3 pl-5 text-[13px] font-light opacity-90 sm:text-[1vw] lg:text-[13px] print:text-[13px]">
-                {times.map((detail) => `${detail.label} ${detail.value}`).join(" · ")}
-              </p>
+          <div className="flex min-w-0 flex-col p-6 @lg:p-[3.6cqw]">
+            <Eyebrow>{sheet.apartments ? "The apartments" : "The rooms"}</Eyebrow>
+            <h2 className="mt-1 text-2xl font-black @lg:mt-[0.5cqw] @lg:text-[2.8cqw]">Your stay</h2>
+            {shownRooms.length > 0 && (
+              <ul className="mt-4 divide-y divide-[#e6e1f3] border-y border-[#e6e1f3] @lg:mt-[1.6cqw]">
+                {shownRooms.map((room) => (
+                  <li key={room.id} className="flex min-w-0 flex-col py-2 @lg:flex-row @lg:items-baseline @lg:justify-between @lg:gap-3 @lg:py-[0.8cqw]">
+                    <span className="truncate text-[15px] font-bold @lg:text-[1.3cqw]">{room.name}</span>
+                    <span className="text-[13px] font-light @lg:truncate @lg:text-right text-[#5a6489] @lg:text-[1.05cqw]">{room.facts.slice(0, 3).join(" · ")}</span>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-        </Slide>
-
-        {/* 3 — A page for each room type with photos of its own: a floor plan, say */}
-        {roomPages.map(({ room, photos }) => (
-          <Slide key={room.id} style={{ background: `linear-gradient(100deg, ${PURPLE} 0%, #ab6ce2 55%, #f29bff 100%)` }}>
-            <div className="grid h-full gap-6 p-6 sm:grid-cols-[30%_1fr] sm:p-[3%] print:grid-cols-[30%_1fr] print:p-[3%]">
-              <div className="text-white">
-                <Plus />
-                <h2 className="mt-1 text-3xl leading-tight font-black sm:text-[2.6vw] lg:text-4xl print:text-4xl" style={{ color: LIME }}>
-                  {room.name}
-                </h2>
-                <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[15px] sm:text-[1.15vw] lg:text-[15px] print:text-[15px]">
-                  {roomFacts(room).map((fact) => (
-                    <li key={fact}>{fact}</li>
+            {sheet.rooms.length > shownRooms.length && (
+              <p className="mt-1 text-[12px] font-light text-[#5a6489] @lg:text-[1cqw]">and {sheet.rooms.length - shownRooms.length} more room types</p>
+            )}
+            {sheet.highlights.length > 0 && (
+              <>
+                <p className="mt-5 text-[13px] font-bold @lg:mt-[2cqw] @lg:text-[1.15cqw]">What&apos;s included</p>
+                <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1.5 @sm:grid-cols-2 @lg:mt-[0.8cqw] @lg:gap-x-[2cqw] @lg:gap-y-[0.7cqw]">
+                  {sheet.highlights.map((line, index) => (
+                    <li key={`${index}-${line}`} className="flex min-w-0 items-center gap-2 text-[14px] font-light @lg:gap-[0.7cqw] @lg:text-[1.15cqw]">
+                      <span
+                        aria-hidden
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white @lg:h-[1.4cqw] @lg:w-[1.4cqw] @lg:text-[0.8cqw]"
+                        style={{ backgroundColor: PURPLE }}
+                      >
+                        ✓
+                      </span>
+                      <span className="truncate">{line}</span>
+                    </li>
                   ))}
                 </ul>
-              </div>
-              <div className={`grid gap-6 ${photos.length > 1 ? "sm:grid-cols-2 print:grid-cols-2" : ""}`}>
-                {photos.map((photo) => (
-                  <figure key={photo.id} className="flex min-h-0 flex-col">
-                    {photo.caption && <figcaption className="mb-2 text-center text-lg font-bold text-white sm:text-[1.5vw] lg:text-xl print:text-lg">{photo.caption}</figcaption>}
-                    <Shot src={photo.src} alt={photo.caption ?? room.name} className="aspect-[4/3] w-full rounded-sm bg-white sm:aspect-auto sm:flex-1 print:aspect-auto print:flex-1" />
-                  </figure>
-                ))}
-              </div>
+              </>
+            )}
+          </div>
+        </Page>
+
+        {/* A page per room type that has photos of its own */}
+        {roomPages.map((room) => (
+          <Page key={room.id} grid="@lg:grid-cols-[36%_64%]">
+            <div className="flex min-w-0 flex-col justify-center p-6 @lg:p-[4cqw]" style={{ backgroundColor: MIST }}>
+              <Eyebrow>{sheet.apartments ? "Apartment type" : "Room type"}</Eyebrow>
+              <h2 className="mt-2 text-2xl leading-tight font-black break-words @lg:mt-[0.8cqw] @lg:line-clamp-2 @lg:text-[3cqw]">{room.name}</h2>
+              <Rule />
+              {room.facts.length > 0 && (
+                <ul className="space-y-1 text-[15px] font-light @lg:space-y-[0.5cqw] @lg:text-[1.3cqw]">
+                  {room.facts.map((fact) => (
+                    <li key={fact} className="truncate">
+                      {fact}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {room.text && <p className="mt-4 text-[14px] leading-relaxed font-light text-[#3b4670] @lg:mt-[1.6cqw] @lg:line-clamp-5 @lg:text-[1.15cqw]">{room.text}</p>}
             </div>
-            <Logo className="absolute right-[2%] bottom-[3%] hidden h-[6%] sm:block print:block" />
-          </Slide>
+            <div className={`grid min-h-0 gap-1.5 p-1.5 @lg:gap-[0.6cqw] @lg:p-[0.6cqw] ${room.photos.length > 1 ? "@lg:grid-cols-2" : ""}`}>
+              {room.photos.map((photo) => (
+                <figure key={photo.id} className="flex min-h-0 flex-col">
+                  <Shot photo={photo} alt={room.name} className="h-60 rounded-lg @lg:h-auto @lg:flex-1 @lg:rounded-[0.8cqw]" />
+                  {photo.caption && <figcaption className="truncate px-1 pt-1.5 text-[12px] font-bold @lg:pt-[0.6cqw] @lg:text-[1.05cqw]">{photo.caption}</figcaption>}
+                </figure>
+              ))}
+            </div>
+          </Page>
         ))}
 
-        {/* 4 — What is nearby, and the closing line */}
-        <Slide>
-          <Shot src={closing?.src} alt={sheet.name} className="h-56 sm:absolute sm:inset-0 sm:h-auto print:absolute print:inset-0 print:h-auto" />
-          <div
-            className="relative px-8 py-8 text-white sm:absolute sm:top-[1%] sm:left-[3%] sm:w-[36%] sm:px-[3%] sm:py-[3.5%] print:absolute print:top-[1%] print:left-[3%] print:w-[36%] print:px-[3%] print:py-[3.5%]"
-            data-blob="nearby" style={{ backgroundColor: PURPLE }}
-          >
-            <div className="flex items-start gap-2">
-              <Plus />
-              <h2 className="text-3xl leading-none font-black sm:text-[2.6vw] lg:text-4xl print:text-4xl" style={{ color: LIME }}>
-                Nearby
-                <br />& Noteworthy
-              </h2>
-            </div>
-            <p className="mt-3 text-lg leading-snug font-light sm:text-[1.5vw] lg:text-xl print:text-lg" style={{ color: LIME }}>
-              {sheet.nearby.length ? "Essentials and key spots, just minutes away" : where || "Where to find us"}
-            </p>
+        {/* Getting around, and goodbye */}
+        <Page grid="@lg:grid-cols-[45%_55%]">
+          <Shot photo={sheet.nearbyPhoto} alt={sheet.title} className="h-56 @lg:h-full" />
+          <div className="flex min-w-0 flex-col p-6 @lg:p-[3.6cqw]">
+            <Eyebrow>Location</Eyebrow>
+            <h2 className="mt-1 text-2xl font-black @lg:mt-[0.5cqw] @lg:text-[2.8cqw]">Getting around</h2>
+            {sheet.address && <p className="mt-1 text-[14px] font-light text-[#5a6489] @lg:line-clamp-1 @lg:text-[1.15cqw]">{sheet.address}</p>}
             {sheet.nearby.length > 0 && (
-              <table className="mt-4 text-[15px] sm:text-[1.2vw] lg:text-base print:text-[16px]">
-                <tbody>
+              <table className="mt-4 w-full table-fixed text-[14px] @lg:mt-[1.6cqw] @lg:text-[1.2cqw]">
+                <tbody className="divide-y divide-[#e6e1f3] border-y border-[#e6e1f3]">
                   {sheet.nearby.map((place) => (
                     <tr key={place.name}>
-                      <td className="py-0.5 pr-4 text-right align-top">{place.name}</td>
-                      <td className="py-0.5 whitespace-nowrap">
-                        {distance(place.km)}
-                        {place.minutes !== null ? ` - ${place.minutes} min` : ""}
-                      </td>
+                      <td className="truncate py-2 pr-3 font-bold @lg:py-[0.9cqw]">{place.name}</td>
+                      <td className="w-[22%] py-2 text-right font-light whitespace-nowrap text-[#5a6489] @lg:py-[0.9cqw]">{distance(place.km)}</td>
+                      <td className="w-[26%] py-2 text-right whitespace-nowrap @lg:py-[0.9cqw]">{place.minutes !== null ? `${place.minutes} min by car` : ""}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-          </div>
-          <div
-            className="relative flex items-center gap-6 bg-white px-8 py-6 sm:absolute sm:bottom-0 sm:left-0 sm:w-[58%] sm:px-[3%] sm:pt-[3%] sm:pb-[2%] print:absolute print:bottom-0 print:left-0 print:w-[58%] print:px-[3%] print:pt-[3%] print:pb-[2%]"
-            data-blob="closing"
-          >
-            <Logo className="h-9 shrink-0 sm:h-[3vw] sm:max-h-11 print:h-10" />
-            <div>
-              <Plus color={PURPLE} />
-              <p className="mt-1 text-2xl leading-tight font-black sm:text-[2.3vw] lg:text-3xl print:text-3xl" style={{ color: NAVY }}>
-                {sheet.tagline || "Stay close to the action!"}
-              </p>
+            {sheet.mapUrl && (
+              <a
+                href={sheet.mapUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 self-start rounded-full px-4 py-2 text-[13px] font-bold text-white @lg:mt-[1.6cqw] @lg:px-[1.6cqw] @lg:py-[0.7cqw] @lg:text-[1.05cqw]"
+                style={{ backgroundColor: PURPLE }}
+              >
+                Open in Google Maps ↗
+              </a>
+            )}
+            <div className="mt-6 flex items-end justify-between gap-4 rounded-xl p-4 @lg:mt-auto @lg:rounded-[1cqw] @lg:p-[1.8cqw]" style={{ backgroundColor: MIST }}>
+              <p className="min-w-0 text-lg leading-snug font-bold break-words @lg:line-clamp-2 @lg:text-[1.7cqw]">{sheet.closing}</p>
+              <Logo className="h-6 shrink-0 @lg:h-[2cqw]" />
             </div>
           </div>
-          {sheet.mapUrl && (
-            <a
-              href={sheet.mapUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="absolute right-[2%] bottom-[3%] flex h-24 w-24 flex-col items-center justify-center rounded-full text-center text-[12px] font-bold text-white underline shadow-lg max-sm:top-4 max-sm:right-4 sm:h-[10vw] sm:max-h-32 sm:w-[10vw] sm:max-w-32"
-              style={{ backgroundColor: PURPLE, color: LIME }}
-            >
-              <span className="text-2xl no-underline" aria-hidden>
-                🗺️
-              </span>
-              View on Maps
-            </a>
-          )}
-        </Slide>
+        </Page>
       </div>
     </div>
   );

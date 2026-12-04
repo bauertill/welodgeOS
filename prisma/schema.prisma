@@ -311,8 +311,9 @@ model Property {
   /// The event whose places it shows under "Nearby": the one it was made for.
   factsheetEvent   Event?    @relation("PropertyFactsheetEvent", fields: [factsheetEventId], references: [id], onDelete: SetNull)
   factsheetEventId String?
-  /// The line on its last page, e.g. "Stay close to the Downtown venues"; empty, "Stay close to the action!".
-  factsheetTagline String?
+  /// What the team changed on it (src/lib/factsheet.ts): its title, words, the
+  /// photos in each place, room types shown or hidden. Empty: all OS's own.
+  factsheetContent Json?
 
   // Contracting details (doc §3.9): the legal entity a contract is signed
   // with. Visible to every colleague — accepted by the business for now.

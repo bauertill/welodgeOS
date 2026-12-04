@@ -1,42 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { FormError, friendlyError, Input, Select } from "~/app/_components/form";
+import { FactsheetView } from "~/app/_components/factsheet-view";
+import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
+import { Photo } from "~/app/_components/photo";
+import { Popup } from "~/app/_components/popup";
+import { defaultHighlights, DEFAULT_CLOSING, MAX_HIGHLIGHTS, resolveFactsheet, type FactsheetContent, type FactsheetPhoto } from "~/lib/factsheet";
 import { formatDate } from "~/lib/format";
-import { api } from "~/trpc/react";
+import { api, type RouterOutputs } from "~/trpc/react";
+
+type Loaded = RouterOutputs["factsheet"]["forProperty"];
 
 /**
- * The factsheet for guests, made from the Media tab (doc §3.10, the owner
- * 2026-12-04): a link to a page of the photos below, the rooms, amenities and
- * what is nearby — never a rate — that also downloads as a PDF. Which event's
- * places it lists under "Nearby", and its closing line, are chosen here.
+ * The factsheet for guests on the Media tab (doc §3.10, the owner 2026-12-04):
+ * its link, and the editor — a popup with the words and photos on the left
+ * and the factsheet as guests will see it on the right, changing as you type.
  */
 export function FactsheetBox({ propertyId, eventId: openedFrom }: { propertyId: string; eventId?: string }) {
   const utils = api.useUtils();
   const sheet = api.factsheet.forProperty.useQuery({ propertyId });
-  const refresh = () => (void utils.factsheet.forProperty.invalidate({ propertyId }), void utils.audit.invalidate());
-  const save = api.factsheet.save.useMutation({ onSuccess: refresh });
-  const off = api.factsheet.switchOff.useMutation({ onSuccess: refresh });
+  const off = api.factsheet.switchOff.useMutation({ onSuccess: () => (void utils.factsheet.forProperty.invalidate({ propertyId }), void utils.audit.invalidate()) });
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState(false);
-  const [eventId, setEventId] = useState<string | null>(null);
-  const [tagline, setTagline] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   useEffect(() => setOrigin(window.location.origin), []);
 
   if (!sheet.data) return null;
   const data = sheet.data;
-  // The event it was made for; else the one the property was opened from; else its latest.
-  const chosenEvent = eventId ?? data.eventId ?? data.events.find((event) => event.id === openedFrom)?.id ?? data.events[0]?.id ?? "";
-  const chosenTagline = tagline ?? data.tagline ?? "";
-  const changed = data.token !== null && (chosenEvent !== (data.eventId ?? "") || chosenTagline.trim() !== (data.tagline ?? ""));
   const url = data.token ? `${origin}/factsheet/${data.token}` : null;
-  const submit = () =>
-    save.mutate(
-      { propertyId, eventId: chosenEvent || null, tagline: chosenTagline.trim() || null },
-      { onSuccess: () => (setEventId(null), setTagline(null)) },
-    );
-  const error = save.error ?? off.error;
 
   return (
     <section className="border-brand-200 bg-brand-50/50 rounded-xl border px-4 py-3">
@@ -45,33 +37,14 @@ export function FactsheetBox({ propertyId, eventId: openedFrom }: { propertyId: 
         {data.madeAt && <span className="text-ink-500 text-xs font-light">Link made {formatDate(data.madeAt)}</span>}
       </div>
       <p className="text-ink-500 mt-0.5 text-xs font-light">
-        A page to share with guests — the photos below in their order (the first is the cover; a photo tagged with a room type gets that room its own page), the
-        rooms, amenities and the nearest of the event&apos;s places. Never a rate. It opens on a phone and downloads as a PDF. No sign-in, so anyone with the link
-        can see it.
+        A page to share with guests — photos, rooms, what&apos;s included and getting around, never a rate. Change its words and swap its photos in the editor. It
+        opens on a phone and downloads as a PDF; no sign-in, so anyone with the link can see it.
       </p>
-      {data.photos === 0 && <p className="mt-1.5 text-xs font-medium text-[#a15c00]">Add a few photos below first — the factsheet is mostly pictures.</p>}
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-ink-700 text-xs font-medium">Nearby places from</span>
-          <Select value={chosenEvent} onChange={(e) => setEventId(e.target.value)} className="mt-1">
-            {data.events.length === 0 && <option value="">No event — no nearby places</option>}
-            {data.events.map((event) => (
-              <option key={event.id} value={event.id}>
-                {event.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="block">
-          <span className="text-ink-700 text-xs font-medium">Closing line</span>
-          <Input value={chosenTagline} onChange={(e) => setTagline(e.target.value)} maxLength={120} placeholder="Stay close to the action!" className="mt-1" />
-        </label>
-      </div>
+      {data.base.photos.length === 0 && <p className="mt-1.5 text-xs font-medium text-[#a15c00]">Add a few photos below first — the factsheet is mostly pictures.</p>}
 
       {url ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <code className="bg-white text-ink-700 max-w-full truncate rounded px-2 py-1 text-xs">{url}</code>
+          <code className="text-ink-700 max-w-full truncate rounded bg-white px-2 py-1 text-xs">{url}</code>
           <button
             type="button"
             onClick={() => void navigator.clipboard.writeText(url).then(() => (setCopied(true), setTimeout(() => setCopied(false), 2000)))}
@@ -82,26 +55,189 @@ export function FactsheetBox({ propertyId, eventId: openedFrom }: { propertyId: 
           <a href={url} target="_blank" rel="noreferrer" className="text-brand-700 text-xs font-light hover:underline">
             Open — or download the PDF there ↗
           </a>
-          {changed && (
-            <button type="button" disabled={save.isPending} onClick={submit} className="bg-brand-400 hover:bg-brand-500 rounded-full px-3 py-1 text-xs font-medium text-white">
-              {save.isPending ? "Saving…" : "Save changes"}
-            </button>
-          )}
+          <button type="button" onClick={() => setEditing(true)} className="bg-brand-400 hover:bg-brand-500 rounded-full px-3 py-1 text-xs font-medium text-white">
+            Edit factsheet
+          </button>
           <button type="button" disabled={off.isPending} onClick={() => off.mutate({ propertyId })} className="text-xs font-light text-[#c03654] hover:underline">
             Switch off
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          disabled={save.isPending}
-          onClick={submit}
-          className="bg-brand-400 hover:bg-brand-500 mt-3 rounded-full px-4 py-2 text-[13px] font-medium text-white disabled:opacity-50"
-        >
-          {save.isPending ? "Making the factsheet…" : "Make the factsheet link"}
+        <button type="button" onClick={() => setEditing(true)} className="bg-brand-400 hover:bg-brand-500 mt-3 rounded-full px-4 py-2 text-[13px] font-medium text-white">
+          Make the factsheet
         </button>
       )}
-      {error && <FormError message={friendlyError(error)} />}
+      {off.error && <FormError message={friendlyError(off.error)} />}
+      {editing && <FactsheetEditor propertyId={propertyId} data={data} openedFrom={openedFrom} onClose={() => setEditing(false)} />}
     </section>
+  );
+}
+
+/** Small photos to pick from; the chosen ones are numbered in the order they were picked. */
+function PhotoPicker({ photos, chosen, max, onChange }: { photos: FactsheetPhoto[]; chosen: string[]; max: number; onChange: (ids: string[]) => void }) {
+  if (!photos.length) return <p className="text-ink-500 text-xs font-light">No photos on the Media tab yet.</p>;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {photos.map((photo) => {
+        const at = chosen.indexOf(photo.id);
+        const toggle = () => {
+          if (at >= 0) onChange(chosen.filter((id) => id !== photo.id));
+          else onChange(max === 1 ? [photo.id] : chosen.length < max ? [...chosen, photo.id] : [...chosen.slice(1), photo.id]);
+        };
+        return (
+          <button
+            key={photo.id}
+            type="button"
+            onClick={toggle}
+            title={photo.caption ?? "Photo"}
+            className={`relative h-14 w-20 overflow-hidden rounded-md ring-offset-1 ${at >= 0 ? "ring-brand-500 ring-2" : "opacity-70 hover:opacity-100"}`}
+          >
+            <Photo src={photo.src} alt={photo.caption ?? "Photo"} sizes="80px" />
+            {at >= 0 && (
+              <span className="bg-brand-600 absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-white">
+                {max === 1 ? "✓" : at + 1}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="border-ink-200/60 space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
+      <div>
+        <h4 className="text-ink-900 text-[13px] font-medium">{title}</h4>
+        {hint && <p className="text-ink-500 text-xs font-light">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The editor: every text starts empty with OS's own words shown faintly in it —
+ * leave it empty to keep them (and have them follow the property), type to
+ * replace them. Photos are picked by clicking; nothing picked, OS chooses.
+ */
+function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId: string; data: Loaded; openedFrom?: string; onClose: () => void }) {
+  const utils = api.useUtils();
+  const save = api.factsheet.save.useMutation({
+    onSuccess: () => (void utils.factsheet.forProperty.invalidate({ propertyId }), void utils.audit.invalidate(), onClose()),
+  });
+  const base = data.base;
+  const [content, setContent] = useState<FactsheetContent>(data.content);
+  const [eventId, setEventId] = useState(data.eventId ?? data.events.find((event) => event.id === openedFrom)?.id ?? data.events[0]?.id ?? "");
+  const set = (change: Partial<FactsheetContent>) => setContent((now) => ({ ...now, ...change }));
+  const setRoom = (id: string, change: NonNullable<FactsheetContent["rooms"]>[string]) =>
+    setContent((now) => ({ ...now, rooms: { ...now.rooms, [id]: { ...now.rooms?.[id], ...change } } }));
+
+  const resolved = useMemo(() => resolveFactsheet(base, content), [base, content]);
+  const ownHighlights = defaultHighlights(base);
+  const highlightsText = (content.highlights ?? ownHighlights).join("\n");
+  const highlightCount = (content.highlights ?? ownHighlights).filter((line) => line.trim()).length;
+  // The event's places come from the server: a new choice shows once saved.
+  const eventChanged = eventId !== (data.eventId ?? "");
+
+  const submit = () => {
+    const clean: FactsheetContent = {
+      ...content,
+      highlights: content.highlights?.map((line) => line.trim()).filter(Boolean),
+    };
+    save.mutate({ propertyId, eventId: eventId || null, content: clean });
+  };
+
+  return (
+    <Popup title={data.token ? "Edit the factsheet" : "Make the factsheet"} subtitle="Leave a box empty to keep what OS knows about the property; it then follows the property." onClose={onClose}>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          <Section title="Words">
+            <Field label="Title">
+              <Input value={content.title ?? ""} onChange={(e) => set({ title: e.target.value })} placeholder={base.name} maxLength={120} />
+            </Field>
+            <Field label="Under the title">
+              <Input value={content.subtitle ?? ""} onChange={(e) => set({ subtitle: e.target.value })} placeholder={resolveFactsheet(base, {}).subtitle ?? "The address"} maxLength={200} />
+            </Field>
+            <Field label="About it" hint={base.description ? "Empty: the words from its latest rate card." : "A few lines guests read on the cover."}>
+              <Textarea rows={5} value={content.intro ?? ""} onChange={(e) => set({ intro: e.target.value })} placeholder={base.description ?? "A short welcome — what makes it a good place to stay."} maxLength={1200} />
+            </Field>
+            <Field label="What's included — one per line" hint={`${highlightCount} of up to ${MAX_HIGHLIGHTS}.`}>
+              <Textarea rows={7} value={highlightsText} onChange={(e) => set({ highlights: e.target.value.split("\n").slice(0, MAX_HIGHLIGHTS) })} />
+            </Field>
+            {content.highlights && (
+              <button type="button" onClick={() => set({ highlights: undefined })} className="text-brand-700 -mt-2 text-xs hover:underline">
+                Back to the property&apos;s amenities
+              </button>
+            )}
+            <Field label="Last line">
+              <Input value={content.closing ?? ""} onChange={(e) => set({ closing: e.target.value })} placeholder={DEFAULT_CLOSING} maxLength={120} />
+            </Field>
+          </Section>
+
+          <Section title="Cover photo">
+            <PhotoPicker photos={base.photos} chosen={resolved.cover ? [resolved.cover.id] : []} max={1} onChange={(ids) => set({ coverPhotoId: ids[0] })} />
+          </Section>
+          <Section title="Photos beside “Your stay”" hint="Up to three, in the order you click them.">
+            <PhotoPicker photos={base.photos} chosen={content.galleryPhotoIds ?? resolved.gallery.map((photo) => photo.id)} max={3} onChange={(ids) => set({ galleryPhotoIds: ids.length ? ids : undefined })} />
+          </Section>
+          <Section title="Photo beside “Getting around”">
+            <PhotoPicker photos={base.photos} chosen={resolved.nearbyPhoto ? [resolved.nearbyPhoto.id] : []} max={1} onChange={(ids) => set({ nearbyPhotoId: ids[0] })} />
+          </Section>
+
+          {base.rooms.length > 0 && (
+            <Section title={base.apartments ? "Apartment types" : "Room types"} hint="A type with photos gets a page of its own — a floor plan, say. Untick one to leave it off.">
+              {base.rooms.map((room) => {
+                const own = content.rooms?.[room.id];
+                const shown = resolved.rooms.find((one) => one.id === room.id);
+                return (
+                  <div key={room.id} className="border-ink-200/60 space-y-2 rounded-lg border bg-white p-3">
+                    <label className="flex items-center gap-2 text-[13px] font-medium">
+                      <input type="checkbox" checked={!own?.hidden} onChange={(e) => setRoom(room.id, { hidden: !e.target.checked })} />
+                      {room.name}
+                      <span className="text-ink-500 font-light">{room.facts.slice(0, 3).join(" · ")}</span>
+                    </label>
+                    {!own?.hidden && (
+                      <>
+                        <Textarea rows={2} value={own?.text ?? ""} onChange={(e) => setRoom(room.id, { text: e.target.value })} placeholder="A line about it — optional" maxLength={400} />
+                        <PhotoPicker photos={base.photos} chosen={own?.photoIds ?? shown?.photos.map((photo) => photo.id) ?? []} max={2} onChange={(ids) => setRoom(room.id, { photoIds: ids.length ? ids : undefined })} />
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </Section>
+          )}
+
+          <Section title="Getting around" hint="The nearest places of this event, with the drive.">
+            <Select value={eventId} onChange={(e) => setEventId(e.target.value)}>
+              {data.events.length === 0 && <option value="">No event — no places</option>}
+              {data.events.map((event) => (
+                <option key={event.id} value={event.id}>
+                  {event.name}
+                </option>
+              ))}
+            </Select>
+            {eventChanged && <p className="text-ink-500 text-xs font-light">The places of this event show once saved.</p>}
+          </Section>
+
+          <div className="bg-white/95 sticky bottom-0 flex items-center gap-3 py-3">
+            <Button type="button" disabled={save.isPending} onClick={submit}>
+              {save.isPending ? "Saving…" : data.token ? "Save" : "Save and make the link"}
+            </Button>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            {save.error && <FormError message={friendlyError(save.error)} />}
+          </div>
+        </div>
+
+        <div className="bg-ink-50 min-w-0 self-start rounded-xl p-3 lg:sticky lg:top-0 lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto">
+          <p className="text-ink-500 mb-2 text-xs font-light">As guests will see it</p>
+          <FactsheetView sheet={resolved} preview />
+        </div>
+      </div>
+    </Popup>
   );
 }
