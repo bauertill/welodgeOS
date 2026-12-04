@@ -2437,6 +2437,8 @@ enum NotificationKind {
   PAYMENT_DUE
   /// A cancellation deadline on a contract you manage is coming or today — emailed (doc §7.1, 2026-11-20).
   CANCELLATION_DUE
+  /// An option deadline or a client's deadline on the stock sheet is a month, a week or a day away — emailed to its owner (doc §4.6, 2026-12-04).
+  HOLD_DEADLINE
   /// A client submitted their rooming list (or the team saved a version) — emailed to whoever looks after the property (doc §6.9, 2026-11-24).
   ROOMING_SUBMITTED
   /// Something an inspector suggests adding to a property's checklist — to those who approve it.
@@ -2446,7 +2448,8 @@ enum NotificationKind {
 }
 
 /// Which deadline reminders have gone out (doc §7.1), so none is sent twice:
-/// "pay:<payment id>:<due date>:<days before>" or "cut:<id>:<date>:<days>".
+/// "pay:<payment id>:<due date>:<days before>" or "cut:<id>:<date>:<days>",
+/// and for the stock sheet's deadlines "hold:<event id>:<deadline group>:<days>".
 /// A date that changes is reminded about afresh.
 model DeadlineReminderSent {
   key    String   @id

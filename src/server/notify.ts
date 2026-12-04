@@ -63,6 +63,8 @@ export const plainMentions = (body: string) => body.replace(MENTION_PATTERN, "@$
  * want to overwhelm the team with an email every time — when they're tagged or
  * mentioned, yes") — and, since 2026-11-20, payment and cancellation deadline
  * reminders to the contract's account manager (doc §7.1) — and, since
+ * 2026-12-04, the stock sheet's option and client deadlines to their owner
+ * (doc §4.6) — and, since
  * 2026-11-24, a client's rooming list submitted (doc §6.9) — and, since
  * 2026-11-27, anything a client (or a hotel) does from their link (the owner:
  * "whenever a client does anything we should get notified"): their needs,
@@ -70,7 +72,7 @@ export const plainMentions = (body: string) => body.replace(MENTION_PATTERN, "@$
  * Everything else stays in the bell.
  */
 export const CLIENT_ACTION_KINDS: NotificationKind[] = ["SALES_NEEDS_SENT", "SALES_CONTRACTING_SENT", "RATE_CARD_ANSWERED", "ROOMING_SUBMITTED", "PROPERTY_CONTRACTING_SENT", "GUEST_ISSUE"];
-export const EMAILED_KINDS: NotificationKind[] = ["TASK_MENTION", "UPDATE_MENTION", "PAYMENT_DUE", "CANCELLATION_DUE", ...CLIENT_ACTION_KINDS];
+export const EMAILED_KINDS: NotificationKind[] = ["TASK_MENTION", "UPDATE_MENTION", "PAYMENT_DUE", "CANCELLATION_DUE", "HOLD_DEADLINE", ...CLIENT_ACTION_KINDS];
 
 /**
  * Email the mentions waiting, at once, to everyone who has not turned email
@@ -133,7 +135,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     const since = person.summarySentAt ?? new Date(at.getTime() - 24 * 60 * 60 * 1000);
     const items = await db.notification.findMany({
       // A deadline reminder already emailed is not sent again in the summary (doc §7.1).
-      where: { userId: person.id, readAt: null, createdAt: { gte: since }, NOT: { kind: { in: ["PAYMENT_DUE", "CANCELLATION_DUE"] }, emailedAt: { not: null } } },
+      where: { userId: person.id, readAt: null, createdAt: { gte: since }, NOT: { kind: { in: ["PAYMENT_DUE", "CANCELLATION_DUE", "HOLD_DEADLINE"] }, emailedAt: { not: null } } },
       orderBy: { createdAt: "asc" },
       take: 40,
     });

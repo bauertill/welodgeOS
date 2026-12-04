@@ -3,7 +3,10 @@ import type { PrismaClient } from "generated/prisma";
 import { addDays, dayKey, daysUntil, today } from "~/lib/dates";
 import { cancellationKindLabels, contractHref, isSettled, paymentAmount, paymentStatusLabels, percent } from "~/lib/finance";
 import { formatDate, formatMoney } from "~/lib/format";
+import { dueReminder, HOLD_REMINDER_DAYS, LOOKAHEAD_DAYS } from "~/lib/position";
+import { deadlines, type DeadlineGroup } from "~/lib/reporting";
 import { layoutEmail, sendEmail } from "~/server/email";
+import { flatten, nightInclude } from "~/server/inventory";
 import { DEFAULT_TIME_ZONE, localNow, notify, SUMMARY_HOUR } from "~/server/notify";
 
 /**
@@ -36,15 +39,6 @@ const withWhom = (contract: { property: { name: string } | null; client: { name:
   contract.property?.name ?? contract.contractor?.name ?? contract.client?.name ?? null;
 const dash = (who: string | null) => (who ? ` — ${who}` : "");
 
-/**
- * The reminder that is due now for a deadline `left` days away: the nearest
- * of the contract's reminder days already reached — so a payment added five
- * days before it is due is reminded about once now, not three times.
- */
-function dueReminder(reminderDays: number[], left: number) {
-  const reached = reminderDays.filter((n) => n >= left);
-  return reached.length ? Math.min(...reached) : null;
-}
 
 async function firstTime(db: PrismaClient, key: string) {
   const done = await db.deadlineReminderSent.findUnique({ where: { key } });
@@ -170,6 +164,113 @@ export async function sendOverdueDigests(db: PrismaClient, at = new Date()) {
     const subject = `${items.length} overdue ${items.length === 1 ? "payment" : "payments"} on your contracts`;
     const { text, html } = layoutEmail(`Good morning${person.name ? `, ${person.name.split(" ")[0]}` : ""} — these payments are overdue. Mark each paid on its contract once it is:`, items);
     if (await sendEmail({ to: person.email!, subject, text, html })) sent += 1;
+  }
+  return sent;
+}
+
+// ---------------------------------------------------------------------------
+// Option deadlines and clients' deadlines on the stock sheet (doc §4.6)
+// ---------------------------------------------------------------------------
+
+type OwnerScope = Pick<DeadlineGroup, "key" | "kind" | "propertyId" | "clientId" | "ownerIds" | "salesRequestIds">;
+
+/**
+ * Who owns each deadline on the Deadlines page, and so gets its emails (the
+ * owner, "Deadlines reworked"). Whoever is named on the nights — the rep with
+ * the hotel for an option, the rep with the client for a client's deadline
+ * (doc §4.7). With nobody named: for an option, whoever looks after the
+ * property on the event; for a client's deadline, the sales request's account
+ * managers, else the client's. Failing all that, the event's accommodation
+ * managers — so no deadline goes unwatched.
+ */
+export async function deadlineOwners(db: PrismaClient, eventId: string, groups: OwnerScope[]) {
+  const unnamed = groups.filter((group) => !group.ownerIds.length);
+  const propertyIds = [...new Set(unnamed.filter((group) => group.kind === "option").map((group) => group.propertyId))];
+  const requestIds = [...new Set(unnamed.flatMap((group) => group.salesRequestIds))];
+  const clientIds = [...new Set(unnamed.map((group) => group.clientId).filter((id): id is string => Boolean(id)))];
+  const [entries, requests, clients, event] = await Promise.all([
+    propertyIds.length
+      ? db.scoutingEntry.findMany({ where: { eventId, propertyId: { in: propertyIds }, accountManagerId: { not: null } }, select: { propertyId: true, accountManagerId: true } })
+      : [],
+    requestIds.length ? db.salesRequest.findMany({ where: { id: { in: requestIds } }, select: { id: true, ownerId: true, coOwners: { select: { id: true } } } }) : [],
+    clientIds.length ? db.client.findMany({ where: { id: { in: clientIds }, accountManagerId: { not: null } }, select: { id: true, accountManagerId: true } }) : [],
+    unnamed.length ? db.event.findUnique({ where: { id: eventId }, select: { accommodationManagers: { select: { id: true } } } }) : null,
+  ]);
+  const byProperty = new Map(entries.map((entry) => [entry.propertyId, entry.accountManagerId!]));
+  const byRequest = new Map(requests.map((request) => [request.id, [request.ownerId, ...request.coOwners.map((one) => one.id)].filter((id): id is string => Boolean(id))]));
+  const byClient = new Map(clients.map((client) => [client.id, client.accountManagerId!]));
+  const fallback = event?.accommodationManagers.map((person) => person.id) ?? [];
+
+  const owners = new Map<string, string[]>();
+  for (const group of groups) {
+    let ids = group.ownerIds;
+    if (!ids.length && group.kind === "option") ids = [byProperty.get(group.propertyId)].filter((id): id is string => Boolean(id));
+    if (!ids.length && group.kind !== "option") ids = group.salesRequestIds.flatMap((id) => byRequest.get(id) ?? []);
+    if (!ids.length && group.kind !== "option" && group.clientId) ids = [byClient.get(group.clientId)].filter((id): id is string => Boolean(id));
+    if (!ids.length) ids = fallback;
+    owners.set(group.key, [...new Set(ids)]);
+  }
+  return owners;
+}
+
+const holdWhat = { option: "Option deadline", block: "Client's deadline", due: "Payment due" } as const;
+
+/**
+ * The daily run for the stock sheet's deadlines: each deadline's owner is
+ * emailed a month, a week and a day before it (HOLD_REMINDER_DAYS) — one email
+ * per property, room type, client and date, as the Deadlines page groups them,
+ * never one per night. Each goes once per deadline, date and reminder day; a
+ * deadline moved to another date is reminded about afresh. A deadline added
+ * inside a window gets the nearest reminder once, not every one it missed.
+ */
+export async function sendHoldDeadlineReminders(db: PrismaClient) {
+  const day = today();
+  const horizon = addDays(day, Math.max(LOOKAHEAD_DAYS, ...HOLD_REMINDER_DAYS));
+  const within = { gte: day, lte: horizon };
+  const nights = await db.roomNight.findMany({
+    where: {
+      OR: [
+        { acquisitionState: "OPTION", optionExpiry: within },
+        { salesState: "BLOCKED", blockExpiry: within },
+        { salesState: "BLOCKED", dueDate: within },
+      ],
+    },
+    include: { ...nightInclude, event: { select: { name: true } } },
+  });
+  const byEvent = new Map<string, { name: string; nights: typeof nights }>();
+  for (const night of nights) {
+    const entry = byEvent.get(night.eventId) ?? { name: night.event.name, nights: [] };
+    entry.nights.push(night);
+    byEvent.set(night.eventId, entry);
+  }
+
+  let sent = 0;
+  for (const [eventId, event] of byEvent) {
+    const groups = deadlines(event.nights.map(flatten), day).filter((group) => group.daysAway >= 0);
+    const owners = await deadlineOwners(db, eventId, groups);
+    for (const group of groups) {
+      const reminder = dueReminder(HOLD_REMINDER_DAYS, group.daysAway);
+      if (reminder === null) continue;
+      const to = owners.get(group.key) ?? [];
+      if (!to.length) continue;
+      const key = `hold:${eventId}:${group.key}:${reminder}`;
+      if (!(await firstTime(db, key))) continue;
+      const where = `${group.propertyName} · ${group.rooms} × ${group.categoryName}`;
+      await notify(db, {
+        to,
+        actorId: null,
+        kind: "HOLD_DEADLINE",
+        title: `${holdWhat[group.kind]} ${when(group.daysAway)}: ${group.propertyName}${group.clientName ? ` — ${group.clientName}` : ""}`,
+        body: [
+          event.name,
+          `${where}, ${group.nights} room-${group.nights === 1 ? "night" : "nights"} · deadline ${formatDate(group.date)}`,
+          `${group.headline}.`,
+        ].join("\n"),
+        link: `/events/${eventId}/deadlines`,
+      });
+      await db.deadlineReminderSent.create({ data: { key } });
+      sent += 1;
+    }
   }
   return sent;
 }

@@ -10,6 +10,7 @@ import {
   summarise,
 } from "~/lib/reporting";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { deadlineOwners } from "~/server/deadlines";
 import { usdRates } from "~/server/exchange-rates";
 import { flatten, nightInclude } from "~/server/inventory";
 import { lockContractRates } from "~/server/locked-rates";
@@ -89,10 +90,25 @@ export const reportingRouter = createTRPCRouter({
       return availability(nights, window);
     }),
 
-  /** §4.6 — everything expiring, soonest first, with the value at stake. */
+  /**
+   * §4.6 — everything expiring, soonest first, with the value at stake, and
+   * each one's owner: who is emailed a month, a week and a day before.
+   */
   deadlines: protectedProcedure
     .input(scope)
-    .query(async ({ ctx, input }) => deadlines(await load(ctx.db, input))),
+    .query(async ({ ctx, input }) => {
+      const groups = deadlines(await load(ctx.db, input));
+      const owners = await deadlineOwners(ctx.db, input.eventId, groups);
+      const ids = [...new Set([...owners.values()].flat())];
+      const people = ids.length ? await ctx.db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } }) : [];
+      const names = new Map(people.map((person) => [person.id, person.name ?? person.email ?? "Someone"]));
+      return groups.map((group) => ({
+        ...group,
+        owners: (owners.get(group.key) ?? []).map((id) => ({ id, name: names.get(id) ?? "Someone" })),
+        /** Named on the nights themselves, rather than stood in for. */
+        ownerNamed: group.ownerIds.length > 0,
+      }));
+    }),
 
   /**
    * §7 — committed cost, contracted revenue, margin, cost at risk, idle cost.

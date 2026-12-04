@@ -661,6 +661,7 @@ about what they did themselves.
 | Someone replies to an update (§2.6) | Whoever wrote the update and whoever replied before, apart from those mentioned |
 | A contract's payment is due, or a cancellation deadline comes — 1 month, 1 week and on the day unless changed on the contract (§7.1, 2026-11-20) | The contract's account manager — **emailed** |
 | Friday 7:00, their own time — payments overdue on their contracts (§7.1, 2026-11-20) | Each account manager with any — **one email** |
+| An option deadline or a client's deadline on the stock sheet is 1 month, 1 week or 1 day away (§4.6, 2026-12-04) | The deadline's owner — **emailed**. One email per property, room type, client and date, not per night |
 
 **The bell** in the header shows how many are unread and the latest thirty, newest first;
 opening one marks it read and goes to the task; *Mark all read* clears the count. **Read or unread without opening it** (the owner, 2026-11-27): an unread one has *Mark as read* in its corner, and the dot beside each marks it read — or, on one already read, unread again, to come back to it. It checks
@@ -668,7 +669,7 @@ for new ones every half minute.
 
 **By email: only mentions** (the owner, 2026-11-17: "I don't want to overwhelm the team with
 an email every time — when they're tagged or mentioned, yes") — **and, since 2026-11-20,
-contract deadline reminders and the Friday overdue payments** to the account manager (§7.1) — **and, since 2026-11-24, a client's rooming list submitted** to whoever looks after the property (§6.9). **And, since 2026-11-27, whatever a client — or a hotel — does from their link** (the owner: "whenever a client does anything we should get notified"): needs sent, contracting details sent, a rate card answered, a rooming list submitted, a hotel's own form sent — each emailed at once to the people the bell tells. Being `@mentioned` — in a task
+contract deadline reminders and the Friday overdue payments** to the account manager (§7.1) — **and, since 2026-12-04, the stock sheet's option and client deadlines** to their owner (§4.6) — **and, since 2026-11-24, a client's rooming list submitted** to whoever looks after the property (§6.9). **And, since 2026-11-27, whatever a client — or a hotel — does from their link** (the owner: "whenever a client does anything we should get notified"): needs sent, contracting details sent, a rate card answered, a rooming list submitted, a hotel's own form sent — each emailed at once to the people the bell tells. Being `@mentioned` — in a task
 or its comments, an update or a reply — sends an email **at once**, linking to the page.
 Everything else (a task given to you, comments, replies, status changes, deadlines) is in the bell — **and in the morning summary**. On *My profile* each person chooses
 **Email me when I'm mentioned** (everyone, to start with) or **No email**.
@@ -2427,6 +2428,33 @@ and client, with the value at stake. The summary at its top counts them as **Alr
 passed**, **This week** and **This month** — the pace the work is planned at (2026-10-01; it
 used to be *within 48 hours* and *this week*). Looking a month ahead changes only what is
 listed, not how worrying each one is: that is still the two windows above.
+
+**One word: deadline** (the owner, "Deadlines reworked"). The hotel's date is *our option
+deadline*; the date a client's block runs to is *the client's deadline* — the old *Block
+runs to* is gone. A *due date* recorded on a night before contracts existed shows as
+*Payment due (recorded earlier)*; payments now live on the contract (§7.1). *Watch* and
+*Warning* are explained on the page: Watch is worth knowing with nothing to do yet (3 to 7
+days away); Warning needs action soon (within 2 days or passed).
+
+**Each deadline has an owner, and the owner is emailed** a month, a week and a day before it
+(the owner, "Deadlines reworked": "Owner → who gets an email — 30d, 7d, 24h before"; built
+2026-12-04). The Deadlines page shows the owner in its own column:
+
+- an **option deadline** belongs to the rep named on those nights for the hotel; with nobody
+  named, whoever looks after the property on the event (its account manager, §3.9);
+- a **client's deadline** (and a payment due recorded earlier) belongs to the rep named on
+  those nights for the client; with nobody named, the sales request's account managers,
+  else the client's account manager;
+- failing all of that, the event's accommodation managers — marked *standing in* — so no
+  deadline goes unwatched.
+
+The emails go out with the daily run at 06:00 UTC, **one per row of the Deadlines page** —
+property, room type, client and date — never one per night, and each once: a deadline moved
+to another date is reminded about afresh, and one added late (five days out, say) gets the
+nearest reminder once, not the ones it missed. Nothing is emailed once a deadline has
+passed; it stays on the page, flagged, until someone acts. They are in the bell too. The
+days are fixed for everyone (contracts' payment and cancellation reminders keep their own,
+changeable per contract, §7.1).
 
 **Calendar reminders (carried over).** The add-on's most-used feature is a scheduled job
 that writes option expiries into a shared Google Calendar. Keep it, with its aggregation
@@ -5889,7 +5917,8 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.3 Exclusivity and contention | **Built** | One hard hold per night, enforced; requests are a set, and contention is counted on the stock sheet and per night |
 | §4.4 Position grid and severity | **Built** | One table, used by every screen. Cells the spec left unscored are recorded in §4.4 |
 | §4.5 Invariants | **Built** | 1–4 and 7–9 are enforced on write; 5 is a flag, as specified; 6 is the exposure report |
-| §4.6 Deadline dashboard | **Built** | Everything expiring, soonest first, grouped by property and client, with value at stake |
+| §4.6 Deadline dashboard | **Built** | Everything expiring, soonest first, grouped by property and client, with value at stake. Since 2026-12-04 each row shows its owner |
+| §4.6 Deadline emails to the owner | **Built** (2026-12-04, staging) | Option and client deadlines on the stock sheet: the owner emailed 1 month, 1 week and 1 day before, one email per Deadlines-page row; owner falls back to the property's / request's / client's account manager, then the event's accommodation managers. The days are fixed, not changeable per event |
 | §4.6 Calendar reminders | **Not built** | Needs Google credentials and a scheduled job. The dashboard carries the same aggregation |
 | §4.7 Ledger and ownership | **Built** | One entry per bulk operation, linked to every night it touched; an owner per axis |
 | §4.7 Details in the ledger | **Built** | Each change records what it did to prices, references, dates, managers and notes, field by field, shown under the entry in "What changed" |

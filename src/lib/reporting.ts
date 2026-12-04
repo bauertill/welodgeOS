@@ -391,7 +391,15 @@ export type DeadlineGroup = {
   propertyId: string;
   propertyName: string;
   categoryName: string;
+  clientId: string | null;
   clientName: string | null;
+  /**
+   * Who is named on the nights themselves — the rep with the hotel for an
+   * option, the rep with the client for a client's deadline (doc §4.7).
+   */
+  ownerIds: string[];
+  /** The sales requests the held nights belong to — whose account managers stand in for an owner. */
+  salesRequestIds: string[];
   rooms: number;
   nights: number;
   value: Money[];
@@ -406,7 +414,9 @@ export type DeadlineGroup = {
 export function deadlines(nights: NightRecord[], today = todayDay()): DeadlineGroup[] {
   const groups = new Map<
     string,
-    Omit<DeadlineGroup, "rooms" | "value" | "nights"> & {
+    Omit<DeadlineGroup, "rooms" | "value" | "nights" | "ownerIds" | "salesRequestIds"> & {
+      owners: Set<string>;
+      requests: Set<string>;
       slots: Set<string>;
       purse: Purse;
       nights: number;
@@ -437,8 +447,11 @@ export function deadlines(nights: NightRecord[], today = todayDay()): DeadlineGr
         propertyId: night.propertyId,
         propertyName: night.propertyName,
         categoryName: night.categoryName,
+        clientId: kind === "option" ? null : night.clientId,
         clientName,
         severity,
+        owners: new Set<string>(),
+        requests: new Set<string>(),
         slots: new Set<string>(),
         purse: new Purse(),
         nights: 0,
@@ -446,6 +459,9 @@ export function deadlines(nights: NightRecord[], today = todayDay()): DeadlineGr
       groups.set(key, group);
     }
     group.slots.add(night.slotId);
+    const owner = kind === "option" ? night.acquisitionOwnerId : night.salesOwnerId;
+    if (owner) group.owners.add(owner);
+    if (kind !== "option" && night.salesRequestId) group.requests.add(night.salesRequestId);
     group.nights += 1;
     group.purse.add(cents, currency);
     if (severity > group.severity) group.severity = severity;
@@ -518,8 +534,10 @@ export function deadlines(nights: NightRecord[], today = todayDay()): DeadlineGr
   }
 
   return [...groups.values()]
-    .map(({ slots, purse, ...group }) => ({
+    .map(({ slots, purse, owners, requests, ...group }) => ({
       ...group,
+      ownerIds: [...owners],
+      salesRequestIds: [...requests],
       rooms: slots.size,
       value: purse.total,
     }))

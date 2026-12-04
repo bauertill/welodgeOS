@@ -104,6 +104,7 @@ export function flatten(night: LoadedNight): NightRecord {
     sellCurrency: night.sellCurrency,
     salesOwner: person(night.salesOwner),
     salesOwnerId: night.salesOwnerId,
+    salesRequestId: night.salesRequestId,
     salesNotes: night.salesNotes,
     salesContractId: night.salesContractId,
     salesContract: night.salesContract?.name ?? null,

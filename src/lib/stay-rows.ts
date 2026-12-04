@@ -49,6 +49,8 @@ export type NightRecord = {
   sellCurrency: string | null;
   salesOwner: string | null;
   salesOwnerId: string | null;
+  /** The sales request the hold belongs to, if any (doc §4.11). */
+  salesRequestId?: string | null;
   salesNotes: string | null;
   salesContractId: string | null;
   salesContract: string | null;

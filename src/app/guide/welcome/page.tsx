@@ -107,6 +107,12 @@ export default async function WelcomeGuidePage() {
                 <td className="px-4 py-3">The bell, and your 7:00 morning summary</td>
               </tr>
               <tr>
+                <td className="px-4 py-3">An option or client deadline you own is a month, a week or a day away (the Owner column on an event&apos;s Deadlines tab)</td>
+                <td className="px-4 py-3">
+                  <span className="text-ink-900 font-medium">An email</span>, plus the bell
+                </td>
+              </tr>
+              <tr>
                 <td className="px-4 py-3">A client answers a rate card</td>
                 <td className="px-4 py-3">The bell, and your 7:00 morning summary</td>
               </tr>
