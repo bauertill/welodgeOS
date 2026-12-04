@@ -2746,8 +2746,10 @@ are expected to change once the team has used them.
 
 The owner: "clients need to have contracting details on OS." A client's page has a
 **Contracting details** card — the legal entity a contract is signed with: **trade name**,
-**company address**, **VAT number**, **registration number**, and **name and designation of
-signatory 1 and signatory 2**. These are the same details, in the same words, as the company
+**company address**, **VAT number**, **registration number**, **name and designation of
+signatory 1 and signatory 2**, and — since 2026-12-04 (the owner: "clients have different needs
+of where we send invoices") — **where to send invoices**: an email address, a portal to upload
+to, a PO number to quote. These are the same details, in the same words, as the company
 part of a sales request's contracting details (§4.11), and the two are tied together:
 
 - **A request starts from the client's.** When a request has no contracting details of its
@@ -3622,8 +3624,9 @@ monday. Instead, **Make a link** on a request's *Contracting details* gives a **
 link** to send the client — no sign-in needed. It opens a page, in We Lodge's colours but
 with none of our menus, that asks for what the Word form asks for: the company's trade
 name, address, VAT number and registration number; who signs, and their designation (a
-second signatory if needed); and the contact persons, each with name, job title and email,
-as many as they like.
+second signatory if needed); the contact persons, each with name, job title and email,
+as many as they like; and, since 2026-12-04, **where we should send invoices** — an email
+address, or the portal to upload to, and any PO number to quote.
 
 What the client sends lands on the request at once, and the history records it as sent by
 the client; the *Contracting details* card says when, so the account manager knows to check
@@ -5489,7 +5492,9 @@ are added and changed at the top of the contract's *Payment terms* (*+ Where the
 payment of that contract on the Payments sheet**, and as a 📌 line **in every payment reminder**
 and in the Friday overdue email (§7.1 reminders). A new contract with the same client (or hotel,
 or contractor) starts with the instructions of their latest contract that has any, so they are
-remembered. Claude's connector reads and sets them with the contract (§2.10).
+remembered. **A client's say first** (2026-12-04): the contract made when a client signs an offer
+(§4.11) starts from *where to send invoices* in the request's contracting details, else the
+client's; a client contract added by hand with no earlier instructions starts from the client's. Claude's connector reads and sets them with the contract (§2.10).
 
 **Taxes on top** (the owner, 2026-11-11): where the hotel's agreement adds taxes to the rooms,
 the contract keeps the **total as the rooms** and the **taxes** beside it, and shows *Rooms*,

@@ -284,7 +284,7 @@ async function closeOffer(
 ) {
   const offer = await tx.offer.findUniqueOrThrow({
     where: { id: offerId },
-    include: { ...include, salesRequest: { select: { id: true, clientId: true, eventId: true, ownerId: true, client: { select: { name: true } }, event: { select: { name: true } }, amendsContract: { select: { name: true } } } } },
+    include: { ...include, salesRequest: { select: { id: true, clientId: true, eventId: true, ownerId: true, invoiceInstructions: true, client: { select: { name: true, invoiceInstructions: true } }, event: { select: { name: true } }, amendsContract: { select: { name: true } } } } },
   });
   if (offer.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "This offer is not open any more." });
   const request = offer.salesRequest;
@@ -304,6 +304,8 @@ async function closeOffer(
       totalCents: total,
       currency: offer.currency,
       ownerId: request.ownerId ?? actor.id,
+      // Where they asked for invoices to go, in their contracting details (2026-12-04).
+      paymentInstructions: request.invoiceInstructions ?? request.client.invoiceInstructions,
       notes: [
         how.signed ? "Made from the offer when the client signed." : `Not signed yet — trust guarantee by ${actor.name ?? "an admin"} on ${formatDate(today())}.`,
         ...offer.cancellations.filter((cut) => !cut.cutoffOn && cut.remarks).map((cut) => `Cancellation: ${cut.remarks}`),

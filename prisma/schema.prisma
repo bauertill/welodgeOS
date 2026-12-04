@@ -1699,6 +1699,9 @@ model Client {
   signatory1Designation String?
   signatory2Name        String?
   signatory2Designation String?
+  /// Where invoices go — an email address, a portal to upload to, a PO to quote
+  /// (the owner, 2026-12-04: "clients have different needs of where we send invoices").
+  invoiceInstructions   String?
 
   /// The monday.com contact or deal this client was first imported from.
   mondayRef String?
@@ -1880,6 +1883,9 @@ model SalesRequest {
   signatory1Designation  String?
   signatory2Name         String?
   signatory2Designation  String?
+  /// Where invoices go — an email address, a portal to upload to, a PO to quote
+  /// (the owner, 2026-12-04: "clients have different needs of where we send invoices").
+  invoiceInstructions    String?
   /// The people to deal with on the contract: name, job title, email, one per line.
   contractContacts       String?
   propertyNameAndAddress String?

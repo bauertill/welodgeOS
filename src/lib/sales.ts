@@ -96,6 +96,7 @@ export const contractingFields = [
   { key: "signatory2Name", label: "Name of signatory 2" },
   { key: "signatory2Designation", label: "Designation of signatory 2" },
   { key: "contractContacts", label: "Contact persons", placeholder: "Name, job title, email — one person per line" },
+  { key: "invoiceInstructions", label: "Where to send invoices", placeholder: "accounts@… — or the portal to upload to, and any PO number to quote" },
   { key: "propertyNameAndAddress", label: "Hotel / apartments and address" },
   { key: "paymentSchedule", label: "Payment schedule" },
   { key: "cancellationPolicy", label: "Cancellation policy" },
@@ -126,6 +127,7 @@ export const clientContractingKeys = [
   "signatory2Name",
   "signatory2Designation",
   "contractContacts",
+  "invoiceInstructions",
 ] as const satisfies readonly ContractingKey[];
 
 export type ClientContractingKey = (typeof clientContractingKeys)[number];

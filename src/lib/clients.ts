@@ -64,6 +64,7 @@ export const clientCompanyFields = [
   { key: "signatory1Designation", label: "Designation of signatory 1", placeholder: "Secretary General" },
   { key: "signatory2Name", label: "Name of signatory 2" },
   { key: "signatory2Designation", label: "Designation of signatory 2" },
+  { key: "invoiceInstructions", label: "Where to send invoices", placeholder: "accounts@… — or the portal to upload to, and any PO number to quote" },
 ] as const;
 
 export type ClientCompanyKey = (typeof clientCompanyFields)[number]["key"];
