@@ -52,14 +52,21 @@ const counterparty = (contract: { property: { name: string } | null; client: { n
 
 /**
  * A new contract remembers how the client (or hotel, or contractor) wanted
- * invoices last time: the instructions of their latest contract that has any.
+ * invoices last time: the instructions of their latest contract that has any —
+ * for a client with none yet, where their contracting details say invoices go.
  */
 async function earlierInstructions(tx: Prisma.TransactionClient, input: { party: ContractParty; clientId?: string; propertyId?: string; contractorId?: string }) {
   const whose =
     input.party === "CLIENT" ? (input.clientId ? { clientId: input.clientId } : null) : input.propertyId ? { propertyId: input.propertyId } : input.contractorId ? { contractorId: input.contractorId } : null;
   if (!whose) return null;
   const last = await tx.contract.findFirst({ where: { ...whose, party: input.party, paymentInstructions: { not: null } }, orderBy: { createdAt: "desc" }, select: { paymentInstructions: true } });
-  return last?.paymentInstructions ?? null;
+  if (last?.paymentInstructions) return last.paymentInstructions;
+  // A client's first contract: where they said invoices go, in their contracting details (2026-12-04).
+  if (input.party === "CLIENT" && input.clientId) {
+    const client = await tx.client.findUnique({ where: { id: input.clientId }, select: { invoiceInstructions: true } });
+    return client?.invoiceInstructions ?? null;
+  }
+  return null;
 }
 
 const contractInput = z.object({

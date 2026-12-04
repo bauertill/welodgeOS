@@ -56,7 +56,7 @@ export default async function LawyersSummaryPage({ params }: { params: Promise<{
 
         <div className={section}>
           <h2 className="text-ink-900 mb-2 text-[15px] font-medium">The client and who signs</h2>
-          <dl>{contractingFields.slice(0, 9).map((field) => row(field.label, request[field.key]))}</dl>
+          <dl>{contractingFields.slice(0, 10).map((field) => row(field.label, request[field.key]))}</dl>
           {!request.contractingSubmittedAt && !request.tradeName && (
             <p className="mt-2 text-xs text-[#c03654] print:hidden">Not filled in yet — send the client their contracting link from the request.</p>
           )}
@@ -125,7 +125,7 @@ export default async function LawyersSummaryPage({ params }: { params: Promise<{
 
         <div className={section}>
           <h2 className="text-ink-900 mb-2 text-[15px] font-medium">Our terms</h2>
-          <dl>{contractingFields.slice(9).map((field) => row(field.label, request[field.key]))}</dl>
+          <dl>{contractingFields.slice(10).map((field) => row(field.label, request[field.key]))}</dl>
         </div>
       </div>
     </div>
