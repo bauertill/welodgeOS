@@ -20,6 +20,7 @@ const companyFields: { key: keyof Values; label: string; placeholder?: string; l
   { key: "companyAddress", label: "Company address", placeholder: "Street, postcode, city, country", long: true },
   { key: "vatNumber", label: "VAT number" },
   { key: "registrationNumber", label: "Registration number" },
+  { key: "invoiceInstructions", label: "Where should we send invoices?", placeholder: "An email address, or the portal to upload to — and any PO number we should quote", long: true },
 ];
 
 const signatoryFields: { key: keyof Values; label: string; placeholder?: string }[] = [
