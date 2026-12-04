@@ -42,6 +42,7 @@ import { PropertyEntryPanel } from "~/app/_components/property-entry-panel";
 import { RoomCategoryTable } from "~/app/_components/room-categories";
 import { contractedByContract } from "~/lib/stages";
 import { api } from "~/trpc/react";
+import { RememberFilters } from "~/app/_components/remember-filters";
 
 // Google Maps only exists in the browser, so the map never renders on the server.
 const NearbySearch = dynamic(
@@ -715,6 +716,7 @@ export function ScoutingList({
             Reset filters
           </button>
         )}
+        <RememberFilters page="scouting" />
 
         <span className="text-ink-500 ml-auto text-[13px] font-light">
           {entries.isLoading

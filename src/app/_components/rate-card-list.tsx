@@ -11,6 +11,7 @@ import { useRemembered } from "~/lib/remembered";
 import { formatDate } from "~/lib/format";
 import { scoutingStatusLabels } from "~/lib/scouting";
 import { api } from "~/trpc/react";
+import { RememberFilters } from "~/app/_components/remember-filters";
 
 /**
  * Sales › Rate cards (the owner, 2026-11-17: "rate cards need to move … under
@@ -63,6 +64,7 @@ export function RateCardList({ clientId, eventId: forEvent, compact = false }: {
                 Reset filters
               </button>
             )}
+        <RememberFilters page="rate-cards" />
           </>
         )}
         <span className={compact ? "" : "ml-auto"}>

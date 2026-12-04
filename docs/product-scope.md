@@ -326,7 +326,7 @@ housekeeping, furniture rental — keep being handled in Excel; the board does n
   properties' updates.
 - **Filters** on each tab, from records already in the system: the client; the property or the
   chain (a chain takes in its properties' updates); the provider name; and words in the text or its
-  replies, on every tab. Kept until reset.
+  replies, on every tab. Kept until reset only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear.
 - **What is new.** The menu item and each tab show a red count of updates written by others since
   you last opened that tab (the first time, the last week's); those updates are marked **New**
   while you read them.
@@ -1555,7 +1555,7 @@ comparing (the team, 2026-11-17) there are also:
 
 They work together, on the list and the map; the count says *4 of 10 properties*, and **Reset
 filters** clears them all. Every filter **stays as set until reset**, per event, in the browser
-(as on the Clients list, §4.10). The **Rooms** column also shows the lowest rate quoted or agreed,
+(as on the Clients list, §4.10) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear. The **Rooms** column also shows the lowest rate quoted or agreed,
 *from US$ 300*.
 
 **Finding hotels from the map** (2026-10-11). Research for an event's early days, so it is kept
@@ -2670,7 +2670,7 @@ clients imported from monday.com.)
 
 **Filters, sorting and handing a client over (2026-11-12).** Above the list, **Every category** and
 **Every account manager** (or *Nobody yet*) narrow it — and, with the search and the tab, they
-**stay as set until *Reset filters***, in each person's browser (the team, 2026-11-12); on the People tab the category is the
+**stay as set until *Reset filters***, in each person's browser (the team, 2026-11-12) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear (the tab is always kept); on the People tab the category is the
 company's and the account manager the person's own. **Clicking a column heading sorts by it** — a
 second click turns the order round; blanks always go last, and ties are in name order. The
 **account manager** is changed straight from the list, as on the sales board: click the name (or
@@ -3547,7 +3547,7 @@ requests are seen together; an event keeps its colour when new ones are added. W
 A follow-up due today or overdue shows in red, and a note above the list counts them, with
 a way to show only those. The list can show closed requests instead, or all of them, and
 be narrowed to one event, one account manager, or a search on client, contact or what they
-need. **These stay as set until reset** (the team, 2026-11-12): leaving the page and coming back
+need. **These stay as set until reset** (the team, 2026-11-12) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear: with it ticked, leaving the page and coming back
 finds the same choices; *Reset filters* puts them back to open requests, every event, everyone.
 They are kept in each person's own browser, so one colleague's filters never change another's. A client's own page lists that client's requests, with a way to register a new one. **Delete this client**, at the foot of
 a client's page (the owner, 2026-10-18), removes one made by mistake, twice or for a test,
@@ -3782,7 +3782,7 @@ lists every card, newest first — its name (opening its popup), who it is sent 
 linking to their page, or *Any client*), the event, when and by whom it was made, how many
 properties, whether the link is shared, and how many answers, the new ones in red; *its
 request →* where it belongs to a sales request. A search (name, client, event, who made it)
-and an event filter stay as set until *Reset filters*. **+ New rate card** asks for the event,
+and an event filter stay as set until *Reset filters* — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear. **+ New rate card** asks for the event,
 **who it is sent to** — a client, picked by name, or *Any client* — and the properties (the
 event's, the *Contracted* ones ticked to start, searched by name, city or status), makes the
 card and opens it. A card made from a sales request is for that request's client; on any
@@ -4331,7 +4331,7 @@ from its check-in across the nights they are there, so a room with several ins a
 each one; pointing at it shows the names and the arrival time. A stay with nobody named yet
 shows nothing; a stay taken off the list is not shown. The property and client filters
 and *Show empty* **stay as set until reset**, per event, in each person's browser (the team,
-2026-11-12); *Reset filters* clears them, and a link from an acquire task sets them. **The client filter
+2026-11-12) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear; *Reset filters* clears them, and a link from an acquire task sets them. **The client filter
 offers only the clients on this event's sheet** (the owner, 2026-11-18) — holding, buying or
 asking for any of its nights, in any state and on any date, not just those in view — rather
 than every client on file; with none yet it says *No clients on the sheet yet*. A client
