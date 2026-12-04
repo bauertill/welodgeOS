@@ -1407,6 +1407,8 @@ export function welodgeServer(person: Person, headers: Headers) {
         status: offer.status,
         currency: offer.currency,
         total: offer.totalCents / 100,
+        // Options the client chooses between: each property's own total — never add them up.
+        options: offer.choices?.map((choice) => ({ option: choice.letter, propertyId: choice.propertyId, property: choice.propertyName, total: choice.totalCents / 100, inclusions: choice.inclusions })),
         validUntil: offer.validUntil,
         agreementSentOn: offer.agreementSentOn,
         lines: offer.lines.map((line) => ({ roomType: `${line.category.property.name} · ${line.category.name}`, categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, ratePerNight: line.rateCents / 100 })),
@@ -1465,6 +1467,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     noCancellation: z.boolean().default(false).describe("No cancellation allowed at all — then give no cancellations"),
     inclusions: z.string().max(3000).default("").describe("What the rate includes, one per line"),
     conditions: z.string().max(3000).default("").describe("Special conditions, one per line"),
+    options: z.boolean().default(false).describe("The client chooses ONE of the properties — each property's rooms an option with its own total, never added together"),
+    optionInclusions: z.record(z.string(), z.string().max(3000)).default({}).describe("With options: what each property's rate includes, by property id, one per line"),
   };
   type OfferArgs = z.objectOutputType<typeof offerShape, z.ZodTypeAny>;
   const offerValues = (input: OfferArgs) => ({
@@ -1475,6 +1479,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     inclusions: input.inclusions,
     conditions: input.conditions,
     noCancellation: input.noCancellation,
+    options: input.options,
+    optionInclusions: input.optionInclusions,
     lines: input.lines.map((line) => ({ categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: cents(line.ratePerNight)! })),
     extras: input.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.from, untilDate: extra.until, rateCents: cents(extra.rate)! })),
     payments: input.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn ?? "", percentBasisPoints: bp(payment.percent)!, plusTaxes: false })),

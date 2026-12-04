@@ -110,6 +110,9 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       : [{ kind: "FEE", cutoffOn: "", percent: "", remarks: "" }],
   );
   const [noCancellation, setNoCancellation] = useState(offer?.noCancellation ?? false);
+  // Options the client chooses between (2026-12-04), and what each property's rate includes.
+  const [options, setOptions] = useState(offer?.options ?? false);
+  const [optionInclusions, setOptionInclusions] = useState<Record<string, string>>(() => ({ ...((offer?.optionInclusions ?? {}) as Record<string, string>) }));
   const [problem, setProblem] = useState<string | null>(null);
   const saved = () => {
     void utils.offer.invalidate();
@@ -143,6 +146,26 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       return sum + (terms ? extraTotal(terms) : 0);
     }, 0);
   const propertyOf = (categoryId: string) => context.categories.find((category) => category.id === categoryId)?.property ?? "";
+  // The properties on the offer, in the order they first appear — each an option when the client chooses one.
+  const offered = lines.reduce<{ id: string; name: string }[]>((all, line) => {
+    const category = context.categories.find((one) => one.id === line.categoryId);
+    if (category && !all.some((one) => one.id === category.propertyId)) all.push({ id: category.propertyId, name: category.property });
+    return all;
+  }, []);
+  const choosing = options && offered.length > 1;
+  const extrasCents = extras.reduce((sum, extra) => {
+    const terms = extraOf(extra);
+    return sum + (terms ? extraTotal(terms) : 0);
+  }, 0);
+  const optionTotals = offered.map((property, index) => ({
+    ...property,
+    letter: String.fromCharCode(65 + index),
+    totalCents:
+      extrasCents +
+      lines
+        .filter((line) => context.categories.find((one) => one.id === line.categoryId)?.propertyId === property.id)
+        .reduce((sum, line) => sum + (Number(line.rooms) || 0) * nightsOf(line) * (toCents(line.rate) ?? 0), 0),
+  }));
   const byProperty = context.categories.reduce<Record<string, { id: string; name: string }[]>>((groups, category) => {
     (groups[category.property] ??= []).push(category);
     return groups;
@@ -173,7 +196,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
     }
     const checked = checkTerms(payments, noCancellation ? [] : cancellations, "CLIENT_CANCELLATION");
     if (typeof checked === "string") return setProblem(checked);
-    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, extras: extrasOut, ...checked, noCancellation };
+    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, extras: extrasOut, ...checked, noCancellation, options: choosing, optionInclusions: choosing ? optionInclusions : {} };
     if (offer) update.mutate({ ...values, id: offer.id });
     else create.mutate(values);
   };
@@ -392,10 +415,31 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
               + Add parking or another charge
             </button>
           </span>
-          <span className="text-ink-700 text-[13px]">
-            Total <strong className="font-semibold">{formatMoney(total, currency)}</strong>
-          </span>
+          {choosing ? (
+            <span className="text-ink-700 text-right text-[13px]">
+              {optionTotals.map((option) => (
+                <span key={option.id} className="block">
+                  Option {option.letter} — {option.name}: <strong className="font-semibold">{formatMoney(option.totalCents, currency)}</strong>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="text-ink-700 text-[13px]">
+              Total <strong className="font-semibold">{formatMoney(total, currency)}</strong>
+            </span>
+          )}
         </div>
+        {offered.length > 1 && (
+          <label className="border-ink-200/60 mt-3 flex items-start gap-2 border-t pt-3 text-[13px]">
+            <input type="checkbox" className="accent-brand-400 mt-0.5 h-4 w-4" checked={options} onChange={(e) => setOptions(e.target.checked)} />
+            <span>
+              <span className="text-ink-900 font-medium">The client chooses one property</span>
+              <span className="text-ink-500 block text-xs font-light">
+                Each property is an option with its own total — never added together. Once they choose, mark it on the offer: the other option&apos;s rooms go back.
+              </span>
+            </span>
+          </label>
+        )}
       </div>
 
       <div className="grid gap-3 rounded-xl bg-white px-5 py-4 sm:grid-cols-[11rem_7rem_1fr]">
@@ -423,9 +467,24 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
           noCancellation={{ value: noCancellation, set: setNoCancellation }}
         />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="The rate includes — one per line">
-            <Textarea rows={3} value={inclusions} onChange={(e) => setInclusions(e.target.value)} placeholder={"Daily housekeeping\nComplimentary Wi-Fi\nTaxes at current levels"} />
-          </Field>
+          {choosing ? (
+            <div className="space-y-3">
+              {optionTotals.map((option) => (
+                <Field key={option.id} label={`Option ${option.letter} — ${option.name}: the rate includes`}>
+                  <Textarea
+                    rows={3}
+                    value={optionInclusions[option.id] ?? inclusions}
+                    onChange={(e) => setOptionInclusions((current) => ({ ...current, [option.id]: e.target.value }))}
+                    placeholder={"Breakfast\nDaily housekeeping\nComplimentary Wi-Fi"}
+                  />
+                </Field>
+              ))}
+            </div>
+          ) : (
+            <Field label="The rate includes — one per line">
+              <Textarea rows={3} value={inclusions} onChange={(e) => setInclusions(e.target.value)} placeholder={"Daily housekeeping\nComplimentary Wi-Fi\nTaxes at current levels"} />
+            </Field>
+          )}
           <Field label="Special conditions — one per line, optional">
             <Textarea rows={3} value={conditions} onChange={(e) => setConditions(e.target.value)} placeholder="Breakfast available at a discounted rate" />
           </Field>
@@ -584,6 +643,8 @@ function OfferItem({ offer }: { offer: Offer }) {
   const trust = api.offer.trust.useMutation({ onSuccess: () => (setTrusting(false), done(), void utils.task.invalidate()) });
   const signedAfterTrust = api.offer.signedAfterTrust.useMutation({ onSuccess: () => (setSigning(null), done()) });
   const share = api.offer.share.useMutation({ onSuccess: done });
+  const choose = api.offer.chooseOption.useMutation({ onSuccess: done });
+  const [choosing, setChoosing] = useState<{ propertyId: string; name: string } | null>(null);
   // Shared with the client first, then the contracting (the owner, 2026-11-27); offers already in the contracting carry on.
   const shared = Boolean(offer.sharedAt) || Boolean(offer.agreementSentOn);
   const state = offerState(offer);
@@ -594,7 +655,9 @@ function OfferItem({ offer }: { offer: Offer }) {
       {editing && <OfferPopup salesRequestId={offer.salesRequestId} responseId={offer.responseId} offer={offer} onClose={() => setEditing(false)} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-ink-900 text-[14px] font-medium">
-          {rooms} {rooms === 1 ? "room" : "rooms"} · {formatMoney(offer.totalCents, offer.currency)}
+          {offer.choices
+            ? `${offer.choices.length} options · ${offer.choices.map((choice) => `${choice.letter} ${formatMoney(choice.totalCents, offer.currency)}`).join(" or ")}`
+            : `${rooms} ${rooms === 1 ? "room" : "rooms"} · ${formatMoney(offer.totalCents, offer.currency)}`}
           <span className="text-ink-500 ml-2 text-xs font-light">
             made {formatDate(offer.createdAt)}
             {offer.createdBy?.name ? ` by ${offer.createdBy.name}` : ""}
@@ -606,8 +669,17 @@ function OfferItem({ offer }: { offer: Offer }) {
         </span>
       </div>
       <ul className="mt-2 space-y-0.5 text-[13px]">
-        {offer.lines.map((line) => (
+        {offer.lines.map((line, index) => (
           <li key={line.id} className="text-ink-700 font-light">
+            {offer.choices && offer.lines.findIndex((one) => one.category.property.id === line.category.property.id) === index && (
+              <span className="text-brand-700 mt-1.5 block text-[11px] font-medium tracking-wide uppercase">
+                Option {offer.choices.find((choice) => choice.propertyId === line.category.property.id)?.letter} — {line.category.property.name}
+                {(() => {
+                  const choice = offer.choices.find((one) => one.propertyId === line.category.property.id);
+                  return choice ? ` · ${formatMoney(choice.totalCents, offer.currency)}${choice.inclusions ? ` · includes ${choice.inclusions.split("\n").filter(Boolean).join(", ")}` : ""}` : "";
+                })()}
+              </span>
+            )}
             <span className="text-ink-900 font-medium">
               {line.rooms} × {line.category.name}
             </span>{" "}
@@ -647,7 +719,17 @@ function OfferItem({ offer }: { offer: Offer }) {
       {offer.status === "OPEN" && offer.sharedAt && <SharedOfferLink offer={offer} onChange={done} />}
       {offer.status === "OPEN" && (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
-          {extending !== null ? (
+          {choosing ? (
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="text-ink-900">The client chose {choosing.name}? The other option&apos;s rooms go back and the offer carries on with this one.</span>
+              <Button type="button" onClick={() => choose.mutate({ id: offer.id, propertyId: choosing.propertyId }, { onSuccess: () => setChoosing(null) })} disabled={choose.isPending}>
+                {choose.isPending ? "Saving…" : "Yes, they chose it"}
+              </Button>
+              <button type="button" onClick={() => setChoosing(null)} className="text-ink-500 hover:underline">
+                Cancel
+              </button>
+            </span>
+          ) : extending !== null ? (
             <span className="flex flex-wrap items-center gap-2">
               Hold until
               <Input type="date" value={extending} onChange={(e) => setExtending(e.target.value)} aria-label="Hold until" className="w-40 px-2" />
@@ -699,7 +781,7 @@ function OfferItem({ offer }: { offer: Offer }) {
               <button type="button" onClick={() => setExtending(dayKey(offer.validUntil))} className="text-brand-700 font-medium hover:underline">
                 Extend the hold
               </button>
-              <BlockNow offer={offer} onDone={done} />
+              {!offer.choices && <BlockNow offer={offer} onDone={done} />}
               <button type="button" onClick={() => setWithdrawing(true)} className="text-[#c03654] hover:underline">
                 Withdraw
               </button>
@@ -707,6 +789,32 @@ function OfferItem({ offer }: { offer: Offer }) {
                 A page with the rooms, rates and terms, for the client to look at or save as a PDF. Once they agree, draw up the agreement.
               </span>
               {share.error && <FormError message={friendlyError(share.error)} />}
+            </>
+          ) : offer.choices ? (
+            <>
+              <span className="text-ink-900 font-medium">They chose:</span>
+              {offer.choices.map((choice) => (
+                <button
+                  key={choice.propertyId}
+                  type="button"
+                  onClick={() => setChoosing({ propertyId: choice.propertyId, name: choice.propertyName })}
+                  className="border-brand-300 text-brand-700 hover:bg-brand-50 rounded-full border px-4 py-1.5 font-medium"
+                >
+                  Option {choice.letter} — {choice.propertyName}
+                </button>
+              ))}
+              <button type="button" onClick={() => setEditing(true)} className="text-brand-700 font-medium hover:underline">
+                Edit the offer
+              </button>
+              <button type="button" onClick={() => setExtending(dayKey(offer.validUntil))} className="text-brand-700 font-medium hover:underline">
+                Extend the hold
+              </button>
+              <button type="button" onClick={() => setWithdrawing(true)} className="text-[#c03654] hover:underline">
+                Withdraw
+              </button>
+              <span className="text-ink-500 w-full text-xs font-light">
+                The client chooses one option. Once they have, mark it — the agreement, signing and blocking follow with that property only.
+              </span>
             </>
           ) : (
             <>
@@ -782,8 +890,8 @@ function OfferItem({ offer }: { offer: Offer }) {
           <HotelsBehind salesRequestId={offer.salesRequestId} clientSigned={Boolean(offer.contract.signedOn)} />
         </div>
       )}
-      {(extend.error ?? withdraw.error ?? sign.error ?? trust.error ?? signedAfterTrust.error) && (
-        <p className="mt-2 text-xs text-[#c03654]">{friendlyError(extend.error ?? withdraw.error ?? sign.error ?? trust.error ?? signedAfterTrust.error)}</p>
+      {(extend.error ?? withdraw.error ?? sign.error ?? trust.error ?? signedAfterTrust.error ?? choose.error) && (
+        <p className="mt-2 text-xs text-[#c03654]">{friendlyError((extend.error ?? withdraw.error ?? sign.error ?? trust.error ?? signedAfterTrust.error ?? choose.error)!)}</p>
       )}
     </li>
   );
