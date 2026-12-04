@@ -13,6 +13,7 @@ import { contractorHref, contractorKindLabels, contractorKinds, contractorWhat }
 import { useRemembered } from "~/lib/remembered";
 import { propertyTypeLabels } from "~/lib/scouting";
 import { api, type RouterOutputs } from "~/trpc/react";
+import { RememberFilters } from "~/app/_components/remember-filters";
 
 const th = "text-ink-500 border-ink-200/60 border-b px-3 py-2.5 text-[10px] font-medium tracking-wider whitespace-nowrap uppercase";
 const td = "border-ink-200/40 border-b px-3 py-2.5 align-top text-[13px] font-light";
@@ -52,6 +53,7 @@ export function ContractorList({ eventId }: { eventId: string }) {
               </option>
             ))}
           </Select>
+          <RememberFilters page="contractors" />
         </span>
         <span className="ml-auto">
           <Button type="button" onClick={() => setMaking(true)}>

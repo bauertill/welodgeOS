@@ -13,6 +13,7 @@ import { EmptyState, Table, Td, Th } from "~/app/_components/ui";
 import { clientCategoryLabels, clientCategoryOrder, contactTypeLabels, priorityLabels } from "~/lib/clients";
 import { useRemembered } from "~/lib/remembered";
 import { api } from "~/trpc/react";
+import { RememberFilters } from "~/app/_components/remember-filters";
 
 type Person = { id: string; name: string | null; email: string | null; image: string | null };
 
@@ -35,7 +36,7 @@ export function Manager({ person }: { person: Person | null }) {
  */
 export function ClientList() {
   // Kept as set until reset (the team, 2026-11-12).
-  const [view, setView] = useRemembered<"companies" | "people">("clients:view", "companies");
+  const [view, setView] = useRemembered<"companies" | "people">("clients:view", "companies", undefined, { always: true });
   const [typed, setTyped] = useRemembered("clients:search", "");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -123,6 +124,7 @@ export function ClientList() {
             Reset filters
           </button>
         )}
+        <RememberFilters page="clients" />
       </div>
 
       {adding && <AddClient onDone={() => setAdding(false)} />}

@@ -326,7 +326,7 @@ housekeeping, furniture rental — keep being handled in Excel; the board does n
   properties' updates.
 - **Filters** on each tab, from records already in the system: the client; the property or the
   chain (a chain takes in its properties' updates); the provider name; and words in the text or its
-  replies, on every tab. Kept until reset.
+  replies, on every tab. Kept until reset only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear.
 - **What is new.** The menu item and each tab show a red count of updates written by others since
   you last opened that tab (the first time, the last week's); those updates are marked **New**
   while you read them.
@@ -758,6 +758,21 @@ rooms* picks them, through the same rules, ledger and undo), and **make or chang
 payments, cancellation, inclusions, conditions, how long it holds), exactly as the offer popup
 does: its rooms requested, blocked once the agreement is marked sent. Before either it shows the
 person what it will do and waits for their yes, and never invents a rate, a date or a term.
+
+**Selling rooms** (the owner, 2026-12-04: "we can sell rooms from the MCP, we might upload a
+contract that has sold rooms and the system should be able to do that"). Claude can now see what
+a sales request holds, by room type and state (*request_rooms*), and **sell rooms to its client**
+(*sell_rooms*), exactly as the request's own buttons do: rooms the client has **blocked or
+requested** of a room type are sold as *Sell* sells them (all of that room type in that state),
+or **free rooms** are sold for a stay, picked as *Add rooms* picks them — a room not bought yet
+can be sold, and shows short on the stock sheet (§5). Each sale can carry the **client contract**
+it is sold under, the rate per night (or rates by period), the currency and the client's
+reference; same rules, ledger and undo as on the site. With a **signed client contract** dropped
+in, Claude registers the contract on the client's request (*create_contract*), checks what the
+request already holds, and sells the contract's rooms under it — the held ones first, then free
+ones — after showing the whole plan room type by room type and getting the person's yes. **Buying
+rooms, releasing a block and cancelling a sale stay on the site**, as does moving the request to
+*Contracted*.
 
 **Rooming lists** (the owner, 2026-12-02: "can the MCP please upload and update rooming lists,
 also identify issues and changes if it's a new version"). The person drops a client's rooming
@@ -1540,7 +1555,7 @@ comparing (the team, 2026-11-17) there are also:
 
 They work together, on the list and the map; the count says *4 of 10 properties*, and **Reset
 filters** clears them all. Every filter **stays as set until reset**, per event, in the browser
-(as on the Clients list, §4.10). The **Rooms** column also shows the lowest rate quoted or agreed,
+(as on the Clients list, §4.10) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear. The **Rooms** column also shows the lowest rate quoted or agreed,
 *from US$ 300*.
 
 **Finding hotels from the map** (2026-10-11). Research for an event's early days, so it is kept
@@ -2655,7 +2670,7 @@ clients imported from monday.com.)
 
 **Filters, sorting and handing a client over (2026-11-12).** Above the list, **Every category** and
 **Every account manager** (or *Nobody yet*) narrow it — and, with the search and the tab, they
-**stay as set until *Reset filters***, in each person's browser (the team, 2026-11-12); on the People tab the category is the
+**stay as set until *Reset filters***, in each person's browser (the team, 2026-11-12) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear (the tab is always kept); on the People tab the category is the
 company's and the account manager the person's own. **Clicking a column heading sorts by it** — a
 second click turns the order round; blanks always go last, and ties are in name order. The
 **account manager** is changed straight from the list, as on the sales board: click the name (or
@@ -3532,7 +3547,7 @@ requests are seen together; an event keeps its colour when new ones are added. W
 A follow-up due today or overdue shows in red, and a note above the list counts them, with
 a way to show only those. The list can show closed requests instead, or all of them, and
 be narrowed to one event, one account manager, or a search on client, contact or what they
-need. **These stay as set until reset** (the team, 2026-11-12): leaving the page and coming back
+need. **These stay as set until reset** (the team, 2026-11-12) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear: with it ticked, leaving the page and coming back
 finds the same choices; *Reset filters* puts them back to open requests, every event, everyone.
 They are kept in each person's own browser, so one colleague's filters never change another's. A client's own page lists that client's requests, with a way to register a new one. **Delete this client**, at the foot of
 a client's page (the owner, 2026-10-18), removes one made by mistake, twice or for a test,
@@ -3767,7 +3782,7 @@ lists every card, newest first — its name (opening its popup), who it is sent 
 linking to their page, or *Any client*), the event, when and by whom it was made, how many
 properties, whether the link is shared, and how many answers, the new ones in red; *its
 request →* where it belongs to a sales request. A search (name, client, event, who made it)
-and an event filter stay as set until *Reset filters*. **+ New rate card** asks for the event,
+and an event filter stay as set until *Reset filters* — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear. **+ New rate card** asks for the event,
 **who it is sent to** — a client, picked by name, or *Any client* — and the properties (the
 event's, the *Contracted* ones ticked to start, searched by name, city or status), makes the
 card and opens it. A card made from a sales request is for that request's client; on any
@@ -4316,7 +4331,7 @@ from its check-in across the nights they are there, so a room with several ins a
 each one; pointing at it shows the names and the arrival time. A stay with nobody named yet
 shows nothing; a stay taken off the list is not shown. The property and client filters
 and *Show empty* **stay as set until reset**, per event, in each person's browser (the team,
-2026-11-12); *Reset filters* clears them, and a link from an acquire task sets them. **The client filter
+2026-11-12) — only when **Remember filters** is ticked on the page (the owner, 2026-12-04: "for the most part this thing is annoying"); otherwise the page opens with its filters clear; *Reset filters* clears them, and a link from an acquire task sets them. **The client filter
 offers only the clients on this event's sheet** (the owner, 2026-11-18) — holding, buying or
 asking for any of its nights, in any state and on any date, not just those in view — rather
 than every client on file; with none yet it says *No clients on the sheet yet*. A client
@@ -5824,6 +5839,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Block on agreement sent | **Built** (2026-11-20) | Making an offer requests its rooms; *Mark as sent* on the client's agreement blocks them until the offer runs out — other free rooms of the type if some were taken, else refused saying why; editing, extending, withdrawing and signing work on requested or blocked rooms |
 | §4.11 Agreement as a Word draft | **Built** (2026-11-20) | *Download Word* on the client's agreement and on our agreement with a hotel: the same text as the page, as a .docx for redlines — numbering, highlighted gaps, contents, signature blocks, wide schedules landscape ; *Upload their redlines* reads the returned Word file — tracked or untracked changes and comments — and takes the ticked changes into the wording |
 | §2.10 Claude: from a PDF | **Built** (2026-11-20) | 13 more connector tools: search, add a property (room types, contacts) and put it on an event, add a room type; list and record a hotel's quotation; list, read, register and fill in contracts with payments and cancellation deadlines. Claude confirms what it will add before writing; never buys/sells rooms, offers, or deletes |
+| §2.10 Claude: selling rooms | **Built** (2026-12-04, staging) | *request_rooms* (what a request holds, by room type and state) and *sell_rooms* (sell a request's blocked or requested rooms of a room type, or free rooms for a stay, under a client contract, at a rate or rates by period), through the site's own actions; with a signed client contract, register it then sell its rooms, after the person's yes. Still not: buying rooms, releasing blocks, cancelling sales, deleting |
 | §2.11 Welcome to We Lodge OS | **Built** (2026-11-19) | /guide/welcome, first on the Guides page: what OS is, monday.com view only, the daily habit, how people are told, where things live, five house rules |
 | §2.11 Accommodation team guide | **Built** (2026-12-01) | /guide/accommodation, on the Guides page, for the Los Angeles accommodation team's onboarding: where each part of the work goes (scouting, visits, photos, providers and updates, quotations), the properties board's groups, scouting step by step, site visit reports and their verdicts, the Media tab, quotations, connecting Claude with what to ask it and a prompt to copy, and handing over to the back office, who contract |
 | §2.11 Operations guide | **Built** (2026-11-30) | /guide/operations, on the Guides page: seventeen sections from the Operations tab to room status on the stock sheet, the life of a stay, fifteen I'm stuck answers, search; contents down the side, Jump to on a phone, quick links; How this works on every Operations view opens its section. Not yet: screenshots |
