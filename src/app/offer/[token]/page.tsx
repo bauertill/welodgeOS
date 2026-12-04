@@ -55,12 +55,17 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
               <section key={choice.propertyId} className="mt-6 break-inside-avoid">
                 <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">
                   Option {choice.letter} — {choice.propertyName}
+                  {(() => {
+                    const city = offer.lines.find((line) => line.propertyId === choice.propertyId)?.city;
+                    return city ? <span className="text-ink-500 ml-2 text-[13px] font-light">{city}</span> : null;
+                  })()}
                 </h2>
                 <Rates
                   lines={offer.lines.filter((line) => line.propertyId === choice.propertyId)}
                   extras={offer.extras}
                   totalCents={choice.totalCents}
                   label={`Option ${choice.letter} total`}
+                  oneProperty
                   currency={offer.currency}
                 />
                 {choice.inclusions.length > 0 && (
@@ -147,14 +152,18 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
 type Shared = NonNullable<Awaited<ReturnType<typeof api.offer.shared>>>;
 
 /** The rooms and charges of an offer — or of one of its options — with their total. */
-function Rates({ lines, extras, totalCents, label, currency }: { lines: Shared["lines"]; extras: Shared["extras"]; totalCents: number; label: string; currency: string }) {
+/**
+ * One option's table leaves the property out of its rows — the option's title
+ * names it (the owner, 2026-12-04: "mentioning the property 3 times over").
+ */
+function Rates({ lines, extras, totalCents, label, currency, oneProperty = false }: { lines: Shared["lines"]; extras: Shared["extras"]; totalCents: number; label: string; currency: string; oneProperty?: boolean }) {
   const money = (cents: number) => formatMoney(cents, currency);
   return (
           <div className="overflow-x-auto rounded-xl print:overflow-visible">
             <table className="w-full min-w-[720px] text-left print:min-w-0">
               <thead className="bg-brand-500">
                 <tr>
-                  <th className={th}>Property</th>
+                  {!oneProperty && <th className={th}>Property</th>}
                   <th className={th}>Room type</th>
                   <th className={`${th} text-right`}>Rooms</th>
                   <th className={th}>Check-in</th>
@@ -167,11 +176,13 @@ function Rates({ lines, extras, totalCents, label, currency }: { lines: Shared["
               <tbody className="divide-ink-200/70 divide-y">
                 {lines.map((line) => (
                   <tr key={line.id}>
-                    <td className={`${td} text-ink-900 font-medium`}>
-                      {line.property}
-                      {line.city && <span className="text-ink-500 block text-xs font-light">{line.city}</span>}
-                    </td>
-                    <td className={`${td} text-ink-700`}>{line.roomType}</td>
+                    {!oneProperty && (
+                      <td className={`${td} text-ink-900 font-medium`}>
+                        {line.property}
+                        {line.city && <span className="text-ink-500 block text-xs font-light">{line.city}</span>}
+                      </td>
+                    )}
+                    <td className={`${td} ${oneProperty ? "text-ink-900 font-medium" : "text-ink-700"}`}>{line.roomType}</td>
                     <td className={`${td} text-right`}>{line.rooms}</td>
                     <td className={`${td} whitespace-nowrap`}>{formatDate(line.checkIn)}</td>
                     <td className={`${td} whitespace-nowrap`}>{formatDate(line.checkOut)}</td>
@@ -186,8 +197,17 @@ function Rates({ lines, extras, totalCents, label, currency }: { lines: Shared["
                 {/* Parking and other charges besides the rooms (2026-12-01). */}
                 {extras.map((extra) => (
                   <tr key={extra.id}>
-                    <td className={`${td} text-ink-900 font-medium`}>{extra.name}</td>
-                    <td className={`${td} text-ink-700`}>{extra.forWhat}</td>
+                    {oneProperty ? (
+                      <td className={`${td} text-ink-900 font-medium`}>
+                        {extra.name}
+                        {extra.forWhat && <span className="text-ink-500 block text-xs font-light">{extra.forWhat}</span>}
+                      </td>
+                    ) : (
+                      <>
+                        <td className={`${td} text-ink-900 font-medium`}>{extra.name}</td>
+                        <td className={`${td} text-ink-700`}>{extra.forWhat}</td>
+                      </>
+                    )}
                     <td className={`${td} text-right`}>{extra.quantity}</td>
                     <td className={`${td} whitespace-nowrap`}>{formatDate(extra.fromDate)}</td>
                     <td className={`${td} whitespace-nowrap`}>{formatDate(extra.untilDate)}</td>
@@ -205,7 +225,7 @@ function Rates({ lines, extras, totalCents, label, currency }: { lines: Shared["
               </tbody>
               <tfoot>
                 <tr className="bg-brand-50">
-                  <td className={`${td} text-ink-900 font-semibold`} colSpan={2}>
+                  <td className={`${td} text-ink-900 font-semibold`} colSpan={oneProperty ? 1 : 2}>
                     {label}
                   </td>
                   <td className={`${td} text-right font-semibold`}>{lines.reduce((sum, line) => sum + line.rooms, 0)}</td>

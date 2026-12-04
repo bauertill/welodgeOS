@@ -3614,7 +3614,8 @@ follow-up and the signing come next and are not built yet (§12).
   (parking) come with whichever is chosen, so they are in every option's total. **What the rate
   includes** is asked per option. The request's value is its dearest option. The offer card
   shows the options under their letters with their totals and inclusions; the client's link and
-  PDF show one table per option, *Option A total*, *Option B total*, "choose one", and each
+  PDF show one table per option — the property named once, in the option's title with its city, not
+  in every row (2026-12-04) — *Option A total*, *Option B total*, "choose one", and each
   payment as a share *of the option chosen*. The rooms of every option are **requested** as on
   any offer. Once the client decides, **They chose: Option A / Option B** on the offer marks it:
   that property's lines stay, its inclusions become the offer's, the other options' room types
