@@ -759,6 +759,21 @@ payments, cancellation, inclusions, conditions, how long it holds), exactly as t
 does: its rooms requested, blocked once the agreement is marked sent. Before either it shows the
 person what it will do and waits for their yes, and never invents a rate, a date or a term.
 
+**Selling rooms** (the owner, 2026-12-04: "we can sell rooms from the MCP, we might upload a
+contract that has sold rooms and the system should be able to do that"). Claude can now see what
+a sales request holds, by room type and state (*request_rooms*), and **sell rooms to its client**
+(*sell_rooms*), exactly as the request's own buttons do: rooms the client has **blocked or
+requested** of a room type are sold as *Sell* sells them (all of that room type in that state),
+or **free rooms** are sold for a stay, picked as *Add rooms* picks them — a room not bought yet
+can be sold, and shows short on the stock sheet (§5). Each sale can carry the **client contract**
+it is sold under, the rate per night (or rates by period), the currency and the client's
+reference; same rules, ledger and undo as on the site. With a **signed client contract** dropped
+in, Claude registers the contract on the client's request (*create_contract*), checks what the
+request already holds, and sells the contract's rooms under it — the held ones first, then free
+ones — after showing the whole plan room type by room type and getting the person's yes. **Buying
+rooms, releasing a block and cancelling a sale stay on the site**, as does moving the request to
+*Contracted*.
+
 **Rooming lists** (the owner, 2026-12-02: "can the MCP please upload and update rooming lists,
 also identify issues and changes if it's a new version"). The person drops a client's rooming
 list into Claude — their Excel, a CSV, a PDF, an email — and names the client. Claude reads it
@@ -5824,6 +5839,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Block on agreement sent | **Built** (2026-11-20) | Making an offer requests its rooms; *Mark as sent* on the client's agreement blocks them until the offer runs out — other free rooms of the type if some were taken, else refused saying why; editing, extending, withdrawing and signing work on requested or blocked rooms |
 | §4.11 Agreement as a Word draft | **Built** (2026-11-20) | *Download Word* on the client's agreement and on our agreement with a hotel: the same text as the page, as a .docx for redlines — numbering, highlighted gaps, contents, signature blocks, wide schedules landscape ; *Upload their redlines* reads the returned Word file — tracked or untracked changes and comments — and takes the ticked changes into the wording |
 | §2.10 Claude: from a PDF | **Built** (2026-11-20) | 13 more connector tools: search, add a property (room types, contacts) and put it on an event, add a room type; list and record a hotel's quotation; list, read, register and fill in contracts with payments and cancellation deadlines. Claude confirms what it will add before writing; never buys/sells rooms, offers, or deletes |
+| §2.10 Claude: selling rooms | **Built** (2026-12-04, staging) | *request_rooms* (what a request holds, by room type and state) and *sell_rooms* (sell a request's blocked or requested rooms of a room type, or free rooms for a stay, under a client contract, at a rate or rates by period), through the site's own actions; with a signed client contract, register it then sell its rooms, after the person's yes. Still not: buying rooms, releasing blocks, cancelling sales, deleting |
 | §2.11 Welcome to We Lodge OS | **Built** (2026-11-19) | /guide/welcome, first on the Guides page: what OS is, monday.com view only, the daily habit, how people are told, where things live, five house rules |
 | §2.11 Accommodation team guide | **Built** (2026-12-01) | /guide/accommodation, on the Guides page, for the Los Angeles accommodation team's onboarding: where each part of the work goes (scouting, visits, photos, providers and updates, quotations), the properties board's groups, scouting step by step, site visit reports and their verdicts, the Media tab, quotations, connecting Claude with what to ask it and a prompt to copy, and handing over to the back office, who contract |
 | §2.11 Operations guide | **Built** (2026-11-30) | /guide/operations, on the Guides page: seventeen sections from the Operations tab to room status on the stock sheet, the life of a stay, fifteen I'm stuck answers, search; contents down the side, Jump to on a phone, quick links; How this works on every Operations view opens its section. Not yet: screenshots |
