@@ -6,7 +6,7 @@ import { FactsheetView } from "~/app/_components/factsheet-view";
 import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
 import { Photo } from "~/app/_components/photo";
 import { Popup } from "~/app/_components/popup";
-import { defaultHighlights, DEFAULT_CLOSING, MAX_HIGHLIGHTS, resolveFactsheet, type FactsheetContent, type FactsheetPhoto } from "~/lib/factsheet";
+import { defaultHighlights, DEFAULT_CLOSING, MAX_HIGHLIGHTS, MAX_PLACES, resolveFactsheet, type FactsheetContent, type FactsheetPhoto } from "~/lib/factsheet";
 import { formatDate } from "~/lib/format";
 import { api, type RouterOutputs } from "~/trpc/react";
 
@@ -127,19 +127,19 @@ function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId
   const save = api.factsheet.save.useMutation({
     onSuccess: () => (void utils.factsheet.forProperty.invalidate({ propertyId }), void utils.audit.invalidate(), onClose()),
   });
-  const base = data.base;
   const [content, setContent] = useState<FactsheetContent>(data.content);
   const [eventId, setEventId] = useState(data.eventId ?? data.events.find((event) => event.id === openedFrom)?.id ?? data.events[0]?.id ?? "");
   const set = (change: Partial<FactsheetContent>) => setContent((now) => ({ ...now, ...change }));
   const setRoom = (id: string, change: NonNullable<FactsheetContent["rooms"]>[string]) =>
     setContent((now) => ({ ...now, rooms: { ...now.rooms, [id]: { ...now.rooms?.[id], ...change } } }));
 
+  // The places, and so the preview, follow the event chosen here at once.
+  const measured = api.factsheet.forProperty.useQuery({ propertyId, eventId: eventId || undefined }, { placeholderData: (previous) => previous });
+  const base = measured.data?.base ?? data.base;
   const resolved = useMemo(() => resolveFactsheet(base, content), [base, content]);
   const ownHighlights = defaultHighlights(base);
   const highlightsText = (content.highlights ?? ownHighlights).join("\n");
   const highlightCount = (content.highlights ?? ownHighlights).filter((line) => line.trim()).length;
-  // The event's places come from the server: a new choice shows once saved.
-  const eventChanged = eventId !== (data.eventId ?? "");
 
   const submit = () => {
     const clean: FactsheetContent = {
@@ -210,8 +210,8 @@ function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId
             </Section>
           )}
 
-          <Section title="Getting around" hint="The nearest places of this event, with the drive.">
-            <Select value={eventId} onChange={(e) => setEventId(e.target.value)}>
+          <Section title="Getting around" hint={`Tick the places to show, up to ${MAX_PLACES} — none ticked, the nearest venues. The drive time shows once saved.`}>
+            <Select value={eventId} onChange={(e) => (setEventId(e.target.value), set({ nearbyPlaceIds: undefined }))}>
               {data.events.length === 0 && <option value="">No event — no places</option>}
               {data.events.map((event) => (
                 <option key={event.id} value={event.id}>
@@ -219,7 +219,32 @@ function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId
                 </option>
               ))}
             </Select>
-            {eventChanged && <p className="text-ink-500 text-xs font-light">The places of this event show once saved.</p>}
+            {base.places.length === 0 ? (
+              <p className="text-ink-500 text-xs font-light">No places to show — the property needs its map location, and the event its places.</p>
+            ) : (
+              <div className="border-ink-200/60 max-h-64 overflow-y-auto rounded-lg border bg-white">
+                {base.places.map((place) => {
+                  const ticked = content.nearbyPlaceIds?.includes(place.id) ?? false;
+                  const full = (content.nearbyPlaceIds?.length ?? 0) >= MAX_PLACES;
+                  return (
+                    <label key={place.id} className={`border-ink-200/40 flex items-center gap-2 border-b px-3 py-1.5 text-[13px] last:border-b-0 ${!ticked && full ? "opacity-50" : ""}`}>
+                      <input
+                        type="checkbox"
+                        checked={ticked}
+                        disabled={!ticked && full}
+                        onChange={(e) => {
+                          const now = content.nearbyPlaceIds ?? [];
+                          const next = e.target.checked ? [...now, place.id] : now.filter((id) => id !== place.id);
+                          set({ nearbyPlaceIds: next.length ? next : undefined });
+                        }}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{place.name}</span>
+                      <span className="text-ink-500 shrink-0 text-xs font-light">{place.km < 1 ? `${Math.round(place.km * 1000)} m` : `${place.km.toFixed(1)} km`}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
           </Section>
 
           <div className="bg-white/95 sticky bottom-0 flex items-center gap-3 py-3">

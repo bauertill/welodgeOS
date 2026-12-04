@@ -26,11 +26,16 @@ export type FactsheetBase = {
   amenities: string[];
   rooms: { id: string; name: string; facts: string[] }[];
   photos: FactsheetPhoto[];
-  nearby: { name: string; km: number; minutes: number | null }[];
+  /** The places "Getting around" lists, with the drive from Google where it answered. */
+  nearby: { id: string; name: string; km: number; minutes: number | null }[];
+  /** Every place of the event the team can tick for it, nearest first, as the crow flies. */
+  places: { id: string; name: string; km: number }[];
   mapUrl: string | null;
 };
 
 const text = (max: number) => z.string().max(max).optional();
+/** How many places fit on "Getting around". */
+export const MAX_PLACES = 6;
 
 /** What the team changed. Anything left out is OS's own. */
 export const factsheetContent = z.object({
@@ -45,6 +50,8 @@ export const factsheetContent = z.object({
   galleryPhotoIds: z.array(z.string()).max(3).optional(),
   /** The photo beside "Getting around". */
   nearbyPhotoId: z.string().optional(),
+  /** The places "Getting around" lists, ticked by the team (2026-12-04); none, the nearest few. */
+  nearbyPlaceIds: z.array(z.string()).max(MAX_PLACES).optional(),
   /** Per room type: shown or not, a line about it, its two photos. */
   rooms: z
     .record(
@@ -113,7 +120,13 @@ export function resolveFactsheet(base: FactsheetBase, content: FactsheetContent 
     times: base.facts.filter((fact) => ["Check-in", "Check-out"].includes(fact.label)),
     highlights: (edit.highlights ?? defaultHighlights(base)).map((line) => line.trim()).filter(Boolean).slice(0, MAX_HIGHLIGHTS),
     rooms,
-    nearby: base.nearby,
+    // Ticked in the editor: the drive shows once saved; until then, as the crow flies.
+    nearby: edit.nearbyPlaceIds?.length
+      ? edit.nearbyPlaceIds
+          .map((id) => base.nearby.find((place) => place.id === id) ?? (() => { const place = base.places.find((one) => one.id === id); return place ? { ...place, minutes: null } : null; })())
+          .filter((place): place is FactsheetBase["nearby"][number] => Boolean(place))
+          .sort((a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity) || a.km - b.km)
+      : base.nearby,
     nearbyPhoto: nearbyPhoto ?? null,
     mapUrl: base.mapUrl,
     closing: filled(edit.closing) ?? DEFAULT_CLOSING,

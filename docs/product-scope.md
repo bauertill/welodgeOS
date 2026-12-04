@@ -1959,17 +1959,26 @@ stack of cards:
     `os.welodge.net/factsheet/…`, which reads well on a phone and has **Download PDF**
     (the browser's print dialog, one landscape 16:9 page per part). Our own design, in
     We Lodge's colours: every text sits in its page, long lines are cut short rather than
-    running over a photo. Its pages:
-    1. **Cover** — our logo, the city, the title, the line under it, a few words about
-       it, check-in and check-out; the cover photo beside them;
-    2. **Your stay** — three photos; the room types with their beds, bedrooms, bathrooms
-       and sleeps (four at most, then "and N more"); **What's included**, up to 12 lines;
-    3. **A page per room type that has photos** — its facts, a line about it, up to two
-       photos with their captions under them (a floor plan's *First level*, say);
-    4. **Getting around** — a photo; the four nearest of the chosen event's places that
-       distances are measured to (§3.7), nearest as the crow flies, with the distance and
-       minutes by car from Google, quickest first, asked each time the page opens and never
-       stored; *Open in Google Maps*; the last line and our logo.
+    running over a photo. **Every photo is shown 16:9**, as photos are taken (the owner,
+    2026-12-04: "most photos are 16:9 ratio so having the long image isn't ideal") — none is
+    cropped tall. Its pages:
+    1. **Cover** — the cover photo across the whole page, with a white card over its lower
+       left: our logo, the city, the title, the line under it, a few words about it, stars,
+       check-in and check-out;
+    2. **Your stay** — three photos side by side across the top; under them the room types
+       with their beds, bedrooms, bathrooms and sleeps (four at most, then "and N more"),
+       and **What's included**, up to 12 lines;
+    3. **A page per room type that has photos** — a band with its name, facts and a line
+       about it, then its one or two photos with their captions under them (a floor plan's
+       *First level*, say);
+    4. **Getting around** — a photo with the last line and our logo under it; the places
+       with the distance and minutes by car from Google, quickest first, asked each time the
+       page opens and never stored; *Open in Google Maps*. **The places are ticked in the
+       editor** (the owner, 2026-12-04: "can we tick places that we want to show"), up to
+       six, from every place of the chosen event (a hotel from research is not one), nearest
+       first; none ticked, the four nearest of those distances are measured to (§3.7). The
+       list follows the event chosen in the editor at once; changing the event clears the
+       ticks.
     **What the team can change**, each kept on the property: the title, the line under it
     (OS's: the address, or for apartments their number and the address), *About it* (OS's:
     the words from its latest rate card, §4.11), *What's included* one per line (OS's: its

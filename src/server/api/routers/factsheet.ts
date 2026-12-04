@@ -23,7 +23,12 @@ const number = (value: number) => String(value).replace(".", ",");
  * drive from Google, asked each time and never stored. Never a rate, a
  * contact, a note or a client.
  */
-async function loadFactsheet(db: PrismaClient, where: Prisma.PropertyWhereUniqueInput) {
+async function loadFactsheet(
+  db: PrismaClient,
+  where: Prisma.PropertyWhereUniqueInput,
+  /** The event to measure from — the editor's choice before it is saved; else the saved one, else its latest. */
+  eventId?: string | null,
+) {
   const property = await db.property.findUnique({
     where,
     select: {
@@ -54,9 +59,6 @@ async function loadFactsheet(db: PrismaClient, where: Prisma.PropertyWhereUnique
         select: { id: true, name: true, unitCount: true, capacity: true, bedConfiguration: true, bedrooms: true, bathrooms: true, size: true },
       },
       photos: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, url: true, caption: true, categoryId: true } },
-      factsheetEvent: {
-        select: { placesOfInterest: { select: { name: true, category: true, latitude: true, longitude: true, layer: { select: { measured: true } } } } },
-      },
       // The words the team wrote about it for clients, on its latest rate card.
       rateCards: { where: { description: { not: null } }, orderBy: { rateCard: { updatedAt: "desc" } }, take: 1, select: { description: true } },
       scoutingEntries: { select: { event: { select: { id: true, name: true, startDate: true } } } },
@@ -65,12 +67,27 @@ async function loadFactsheet(db: PrismaClient, where: Prisma.PropertyWhereUnique
   if (!property) return null;
 
   const from = property.latitude !== null && property.longitude !== null ? { latitude: property.latitude, longitude: property.longitude } : null;
-  const places = from
-    ? measuredPlaces(property.factsheetEvent?.placesOfInterest ?? [])
-        .map((place) => ({ name: place.name, latitude: place.latitude, longitude: place.longitude, km: distanceKm(from, place) }))
-        .sort((a, b) => a.km - b.km)
-        .slice(0, NEARBY)
+  const parsed = factsheetContent.safeParse(property.factsheetContent ?? {});
+  const content = parsed.success ? parsed.data : ({} as FactsheetContent);
+  // Every place of the event the team can tick (2026-12-04) — a hotel from research is not one — nearest first.
+  const latest = [...property.scoutingEntries].sort((a, b) => b.event.startDate.getTime() - a.event.startDate.getTime())[0]?.event.id ?? null;
+  const measuredFrom = eventId !== undefined ? eventId : (property.factsheetEventId ?? latest);
+  const all = measuredFrom
+    ? await db.placeOfInterest.findMany({
+        where: { eventId: measuredFrom },
+        select: { id: true, name: true, category: true, latitude: true, longitude: true, stars: true, layer: { select: { measured: true } } },
+      })
     : [];
+  const choosable = from
+    ? all
+        .filter((place) => place.stars === null)
+        .map((place) => ({ id: place.id, name: place.name, latitude: place.latitude, longitude: place.longitude, km: distanceKm(from, place) }))
+        .sort((a, b) => a.km - b.km)
+    : [];
+  // The ones ticked; none ticked, the nearest few that distances are measured to (§3.7).
+  const ticked = new Set(content.nearbyPlaceIds ?? []);
+  const measured = new Set(measuredPlaces(all.filter((place) => place.stars === null)).map((place) => place.id));
+  const places = ticked.size ? choosable.filter((place) => ticked.has(place.id)) : choosable.filter((place) => measured.has(place.id)).slice(0, NEARBY);
   const key = env.GOOGLE_MAPS_SERVER_KEY;
   const drives =
     from && key && places.length ? await legsForMode("DRIVE", from, places.map(({ latitude, longitude }) => ({ latitude, longitude })), key).catch(() => []) : [];
@@ -111,17 +128,17 @@ async function loadFactsheet(db: PrismaClient, where: Prisma.PropertyWhereUnique
     nearby: places
       .map((place, index) => {
         const drive = drives[index];
-        return { name: place.name, km: drive ? drive.metres / 1000 : place.km, minutes: drive ? Math.max(1, Math.round(drive.seconds / 60)) : null };
+        return { id: place.id, name: place.name, km: drive ? drive.metres / 1000 : place.km, minutes: drive ? Math.max(1, Math.round(drive.seconds / 60)) : null };
       })
       .sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0) || a.km - b.km),
+    places: choosable.map(({ id, name, km }) => ({ id, name, km })),
     mapUrl: from
       ? `https://www.google.com/maps/search/?api=1&query=${from.latitude},${from.longitude}`
       : property.address
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([property.name, property.address, property.city].filter(Boolean).join(", "))}`
         : null,
   };
-  const parsed = factsheetContent.safeParse(property.factsheetContent ?? {});
-  return { property, base, content: parsed.success ? parsed.data : ({} as FactsheetContent) };
+  return { property, base, content };
 }
 
 /**
@@ -132,8 +149,8 @@ async function loadFactsheet(db: PrismaClient, where: Prisma.PropertyWhereUnique
  */
 export const factsheetRouter = createTRPCRouter({
   /** The Media tab's factsheet box and its editor: the link, the events, what OS has and what the team changed. */
-  forProperty: protectedProcedure.input(z.object({ propertyId: z.string() })).query(async ({ ctx, input }) => {
-    const loaded = await loadFactsheet(ctx.db, { id: input.propertyId });
+  forProperty: protectedProcedure.input(z.object({ propertyId: z.string(), eventId: z.string().optional() })).query(async ({ ctx, input }) => {
+    const loaded = await loadFactsheet(ctx.db, { id: input.propertyId }, input.eventId);
     if (!loaded) throw new TRPCError({ code: "NOT_FOUND", message: "This property no longer exists." });
     const { property, base, content } = loaded;
     return {

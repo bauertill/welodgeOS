@@ -22,6 +22,7 @@ const base: FactsheetBase = {
   ],
   photos: [photo("a"), photo("b"), photo("plan", "king"), photo("c"), photo("d"), photo("e")],
   nearby: [],
+  places: [],
   mapUrl: null,
 };
 
