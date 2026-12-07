@@ -1389,11 +1389,6 @@ model User {
   artifactVersionsMade   ArtifactVersion[]
   /// When their last morning summary went — so it goes once a day.
   summarySentAt          DateTime?
-  /// An email at 14:00 their time with the tasks given to them since the last one
-  /// (the owner, 2026-12-07, for Ami). Off unless chosen on their profile.
-  taskDigest             Boolean              @default(false)
-  /// When that email last went — so it goes once a day.
-  taskDigestSentAt       DateTime?
   /// When the Friday email of overdue payments last went (doc §7.1, 2026-11-20).
   overdueSentAt          DateTime?
   notifications          Notification[]       @relation("NotificationFor")

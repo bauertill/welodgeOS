@@ -123,6 +123,29 @@ ${item.body ? `<p style="margin:6px 0 0;color:#555;white-space:pre-line">${escap
   return { text, html };
 }
 
+/** As layoutEmail, in sections — each a heading over its items; an empty section is left out. */
+export function layoutSections(heading: string, sections: { heading: string; items: { title: string; body?: string | null; link: string }[] }[]) {
+  const base = appUrl();
+  const shown = sections.filter((section) => section.items.length > 0);
+  const text = [
+    heading,
+    "",
+    ...shown.flatMap((section) => [section.heading.toUpperCase(), "", ...section.items.flatMap((item) => [item.title, ...(item.body ? [item.body] : []), `${base}${item.link}`, ""])]),
+    "—",
+    `Change how you get these on your profile: ${base}/team/profile`,
+  ].join("\n");
+  const card = (item: { title: string; body?: string | null; link: string }) => `<div style="border:1px solid #e5e5e5;border-radius:10px;padding:12px 14px;margin:0 0 10px">
+<a href="${base}${escape(item.link)}" style="color:#614fc9;font-weight:600;text-decoration:none">${escape(item.title)}</a>
+${item.body ? `<p style="margin:6px 0 0;color:#555;white-space:pre-line">${escape(item.body)}</p>` : ""}
+</div>`;
+  const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;color:#1d1d1f;max-width:560px">
+<p style="font-size:16px;font-weight:600;margin:0 0 16px">${escape(heading)}</p>
+${shown.map((section) => `<p style="font-size:13px;font-weight:600;color:#1e2e5d;text-transform:uppercase;letter-spacing:.04em;margin:22px 0 10px">${escape(section.heading)}</p>\n${section.items.map(card).join("\n")}`).join("\n")}
+<p style="color:#888;font-size:12px;margin-top:20px">We Lodge OS · <a href="${base}/team/profile" style="color:#888">Change how you get these</a></p>
+</div>`;
+  return { text, html };
+}
+
 /** A person's own message — to a hotel, say — as an email: their words, kept as typed. */
 export function plainEmail(body: string) {
   return {

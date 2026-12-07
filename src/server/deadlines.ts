@@ -117,7 +117,7 @@ export async function sendDeadlineReminders(db: PrismaClient) {
 }
 
 /**
- * Every Friday at 7:00 in each person's own time: one email of the payments
+ * Every Friday at 8:00 in each person's own time: one email of the payments
  * overdue on the contracts they manage — not paid, the due date gone.
  * Nothing on a week with none; never twice on the same Friday.
  */

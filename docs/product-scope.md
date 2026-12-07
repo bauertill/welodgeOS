@@ -676,24 +676,23 @@ or its comments, an update or a reply — sends an email **at once**, linking to
 Everything else (a task given to you, comments, replies, status changes, deadlines) is in the bell — **and in the morning summary**. On *My profile* each person chooses
 **Email me when I'm mentioned** (everyone, to start with) or **No email**.
 
-**The morning summary at 7:00 their own time** (the owner, 2026-11-17). Each morning at 7:00
-— in each person's own time zone, as their browser reports it (someone in Los Angeles gets it
-at 7:00 there, someone in Switzerland at 7:00 there; before their browser has said, Swiss
-time) — one email with **what is still unread in their bell since the day before**. Nothing
-is sent on a quiet day, and never twice in a day. A tick on *My profile*, *A morning summary
-at 7:00*, turns it off (on for everyone to start with); it shows the time zone it follows. An email that fails is tried again on
-the next change within the hour; nothing older is ever sent in a pile. (Until 2026-11-17 the
-choice was *At once* / *Daily summary* / *No email*, for every kind of notification.)
+**The morning email at 8:00 their own time** (the owner, 2026-11-17; changed 2026-12-07: "for
+everyone at 8am their local time… not just the things they missed but also all the tasks that
+were assigned to them, make it one email. New tasks should be at the top"). Each morning at 8:00
+— in each person's own time zone, as their browser reports it (before their browser has said,
+Swiss time) — **one email**, in three parts:
+1. **New tasks for you since yesterday** — given to them since the last email, new or handed over later, not done yet.
+2. **Unread in your bell** since the last email (a deadline reminder already emailed is not repeated; a new task listed above is not listed twice).
+3. **Your other open tasks** — everything else they complete that is not done, soonest deadline first, overdue ones marked.
 
-**My new tasks at 14:00** (the owner, 2026-12-07: "Ami to get an email at 2pm daily with all
-the tasks for her that have been added over the previous day"). Each afternoon at 14:00 in the
-person's own time zone, one email listing **the tasks given to them since the last one** — new
-tasks, or ones handed to them later — that are **not done yet**, soonest deadline first, each
-with its deadline, priority, event and who asked (or *Added by Claude*). A task they added for
-themselves is not listed. Nothing is sent on a quiet day, and never twice in a day. A tick on
-*My profile*, *My new tasks at 14:00*; **off for everyone to start with, switched on for Ami**.
+Each task shows its deadline, whether it is in progress, priority, event and who asked (or *Added
+by Claude*). A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
+all three parts are empty, and never twice in a day. A tick on *My profile*, *A morning email at
+8:00*, turns it off (on for everyone). The separate 14:00 tasks email of the same morning
+(2026-12-07, for Ami) was folded into it the same day. The Friday email of overdue payments
+(§7.1) moved to 8:00 with it.
 
-**The scheduled run.** Every hour the system sends the morning summaries and the 14:00 task emails due at that hour.
+**The scheduled run.** Every hour the system sends the morning emails due at that hour.
 Once a day, at 06:00 UTC, it also writes the *due tomorrow* and *overdue* notifications into
 the bell (before the summaries of that hour) and catches up the connected Gmail. Run twice, it
 sends and writes nothing twice.

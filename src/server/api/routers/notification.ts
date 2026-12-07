@@ -43,21 +43,11 @@ export const notificationRouter = createTRPCRouter({
     return me;
   }),
 
-  /** The 14:00 email of tasks given to them since the day before (2026-12-07). */
-  taskDigest: protectedProcedure.query(async ({ ctx }) => {
-    const me = await ctx.db.user.findUniqueOrThrow({ where: { id: ctx.session.user.id }, select: { taskDigest: true } });
-    return me.taskDigest;
-  }),
-
-  setTaskDigest: protectedProcedure.input(z.object({ on: z.boolean() })).mutation(({ ctx, input }) =>
-    ctx.db.user.update({ where: { id: ctx.session.user.id }, data: { taskDigest: input.on }, select: { taskDigest: true } }),
-  ),
-
   setSummary: protectedProcedure.input(z.object({ on: z.boolean() })).mutation(({ ctx, input }) =>
     ctx.db.user.update({ where: { id: ctx.session.user.id }, data: { dailySummary: input.on }, select: { dailySummary: true } }),
   ),
 
-  /** Their browser's time zone, kept so the summary comes at 7:00 their time. */
+  /** Their browser's time zone, kept so the summary comes at 8:00 their time. */
   setTimeZone: protectedProcedure.input(z.object({ timeZone: z.string().min(1).max(64) })).mutation(async ({ ctx, input }) => {
     try {
       new Intl.DateTimeFormat("en", { timeZone: input.timeZone });
