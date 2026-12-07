@@ -123,6 +123,8 @@ model Event {
   projectLead           User?               @relation("EventProjectLead", fields: [projectLeadId], references: [id], onDelete: SetNull)
   projectLeadId         String?
   accommodationManagers User[]              @relation("EventAccommodationManagers")
+  /// Properties whose guest factsheet shows this event's places (doc §3.10).
+  factsheetProperties   Property[]          @relation("PropertyFactsheetEvent")
   /// Named stretches of the event with their own rates, like LA28's Olympics,
   /// the days between and the Paralympics (doc §3.10). Most events have none,
   /// and the event's own dates are then its one period.
@@ -299,6 +301,19 @@ model Property {
   guestLinkMadeBy   User?     @relation("PropertyGuestLinkMadeBy", fields: [guestLinkMadeById], references: [id], onDelete: SetNull)
   /// When the property last sent its guest information through the link.
   guestSubmittedAt  DateTime?
+
+  // Its factsheet for guests (doc §3.10, the owner 2026-12-04): photos, rooms,
+  // amenities and what is nearby, never a rate — one page behind a link, made
+  // from the Media tab, that prints as a PDF.
+  /// The unguessable part of the factsheet's link; empty means not made, or switched off.
+  factsheetToken   String?   @unique
+  factsheetMadeAt  DateTime?
+  /// The event whose places it shows under "Nearby": the one it was made for.
+  factsheetEvent   Event?    @relation("PropertyFactsheetEvent", fields: [factsheetEventId], references: [id], onDelete: SetNull)
+  factsheetEventId String?
+  /// What the team changed on it (src/lib/factsheet.ts): its title, words, the
+  /// photos in each place, room types shown or hidden. Empty: all OS's own.
+  factsheetContent Json?
 
   // Contracting details (doc §3.9): the legal entity a contract is signed
   // with. Visible to every colleague — accepted by the business for now.
@@ -1374,6 +1389,11 @@ model User {
   artifactVersionsMade   ArtifactVersion[]
   /// When their last morning summary went — so it goes once a day.
   summarySentAt          DateTime?
+  /// An email at 14:00 their time with the tasks given to them since the last one
+  /// (the owner, 2026-12-07, for Ami). Off unless chosen on their profile.
+  taskDigest             Boolean              @default(false)
+  /// When that email last went — so it goes once a day.
+  taskDigestSentAt       DateTime?
   /// When the Friday email of overdue payments last went (doc §7.1, 2026-11-20).
   overdueSentAt          DateTime?
   notifications          Notification[]       @relation("NotificationFor")
@@ -2279,6 +2299,9 @@ model Task {
   priority       Priority?
   /// Optional: a calendar day.
   deadline       DateTime?       @db.Date
+  /// Optional: the day it starts — kept off the Tasks board and My work until then (the
+  /// owner, 2026-12-07: "hide a task until a date"). A ticked box shows them.
+  startOn        DateTime?       @db.Date
   /// When it was last moved to Done; cleared when it leaves Done.
   doneAt         DateTime?
   /// A hotel contact task closed because the hotel cannot help (doc §4.11);
@@ -2298,6 +2321,11 @@ model Task {
   /// should be able to reorder tasks"): lowest first. Empty for a new task, or
   /// one just moved to another column without a place — those sit at the top.
   boardOrder     Int?
+  /// Added by Claude through the WeLodge OS connector (the owner, 2026-12-07:
+  /// "add a label… 'Added by Claude' so that i dont get bugged"): shows
+  /// "Added by Claude" as its requester, and nobody is set as requester — so
+  /// whoever was talking to Claude is not told each time it moves.
+  addedByClaude  Boolean         @default(false)
 
   type   TaskType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
   typeId String?
@@ -2443,6 +2471,8 @@ enum NotificationKind {
   PAYMENT_DUE
   /// A cancellation deadline on a contract you manage is coming or today — emailed (doc §7.1, 2026-11-20).
   CANCELLATION_DUE
+  /// An option deadline or a client's deadline on the stock sheet is a month, a week or a day away — emailed to its owner (doc §4.6, 2026-12-04).
+  HOLD_DEADLINE
   /// A client submitted their rooming list (or the team saved a version) — emailed to whoever looks after the property (doc §6.9, 2026-11-24).
   ROOMING_SUBMITTED
   /// Something an inspector suggests adding to a property's checklist — to those who approve it.
@@ -2452,7 +2482,8 @@ enum NotificationKind {
 }
 
 /// Which deadline reminders have gone out (doc §7.1), so none is sent twice:
-/// "pay:<payment id>:<due date>:<days before>" or "cut:<id>:<date>:<days>".
+/// "pay:<payment id>:<due date>:<days before>" or "cut:<id>:<date>:<days>",
+/// and for the stock sheet's deadlines "hold:<event id>:<deadline group>:<days>".
 /// A date that changes is reminded about afresh.
 model DeadlineReminderSent {
   key    String   @id

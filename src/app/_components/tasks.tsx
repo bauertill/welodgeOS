@@ -73,6 +73,9 @@ function PriorityBadge({ priority }: { priority: Priority | null }) {
 }
 
 /** "Due 12 Oct", in red once it has passed and the task is still open. */
+/** A task whose start day has not come yet — kept off the board and My work until then. */
+const startsLater = (task: { startOn: Date | null; status: TaskStatus }) => task.status !== "DONE" && task.startOn !== null && daysUntil(task.startOn) > 0;
+
 function Deadline({ task }: { task: Pick<Task, "deadline" | "status"> }) {
   if (!task.deadline) return <span className="text-ink-400">—</span>;
   const late = task.status !== "DONE" && daysUntil(task.deadline) < 0;
@@ -202,7 +205,11 @@ export function TaskBoard() {
   const events = api.event.list.useQuery();
   const clients = api.clients.list.useQuery();
 
-  const rows = tasks.data ?? [];
+  // Tasks that start later are kept off the board until their day, unless asked for (2026-12-07).
+  const [showLater, setShowLater] = useState(false);
+  const all = tasks.data ?? [];
+  const later = all.filter(startsLater);
+  const rows = showLater ? all : all.filter((task) => !startsLater(task));
   const mine = !own && me.data && filters.assigneeId === me.data.id;
   const filtered = Object.entries(filters).some(([key, value]) => key !== "search" && value) || Boolean(filters.search) || (view === "list" && status);
   const peopleOptions = (people.data ?? []).map((person) => ({ id: person.id, label: person.name ?? person.email ?? "" }));
@@ -325,6 +332,12 @@ export function TaskBoard() {
           >
             Clear
           </button>
+        )}
+        {later.length > 0 && (
+          <label className="text-ink-700 flex cursor-pointer items-center gap-1.5 text-[13px] font-light">
+            <input type="checkbox" className="accent-brand-500 h-3.5 w-3.5" checked={showLater} onChange={(e) => setShowLater(e.target.checked)} />
+            Show {later.length} starting later
+          </label>
         )}
         <span className="text-ink-500 ml-auto text-[13px] font-light">
           {tasks.isLoading ? "Loading…" : `${rows.length} ${rows.length === 1 ? "task" : "tasks"}`}
@@ -542,6 +555,7 @@ function TaskCard({
       <div className="text-ink-500 mt-1 flex items-center gap-x-1.5 overflow-hidden text-[11px] font-light whitespace-nowrap">
         {task.outcome && <span className={`rounded px-1 font-medium ${contactOutcomeStyle}`}>{contactOutcomeLabels[task.outcome]}</span>}
         {task.type && <span className="bg-ink-50 text-ink-700 rounded px-1">{task.type.name}</span>}
+        {startsLater(task) && <span className="text-ink-500 text-[11px] font-light">Starts {formatDate(task.startOn!)}</span>}
         {task.deadline && <Deadline task={task} />}
         {task._count.comments > 0 && <span title={`${task._count.comments} comments`}>💬 {task._count.comments}</span>}
         <span className="ml-auto">
@@ -662,7 +676,7 @@ export function TaskTable({
               <td className={td}>
                 {task.assignees.length ? task.assignees.map(firstName).join(", ") : <span className="text-ink-400">Nobody yet</span>}
               </td>
-              {!compact && <td className={td}>{task.requestedBy ? firstName(task.requestedBy) : <span className="text-ink-400">—</span>}</td>}
+              {!compact && <td className={td}>{task.requestedBy ? firstName(task.requestedBy) : task.addedByClaude ? <span className="text-ink-500">Added by Claude</span> : <span className="text-ink-400">—</span>}</td>}
               <td className={td}>
                 <Deadline task={task} />
               </td>
@@ -742,6 +756,7 @@ type Draft = {
   status: TaskStatus;
   priority: Priority | "";
   deadline: string;
+  startOn: string;
   typeId: string;
   assigneeIds: string[];
   requestedById: string;
@@ -771,6 +786,7 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
     status: task?.status ?? preset?.status ?? "TODO",
     priority: task?.priority ?? "",
     deadline: task?.deadline ? dayKey(task.deadline) : "",
+    startOn: task?.startOn ? dayKey(task.startOn) : "",
     typeId: task?.type?.id ?? "",
     assigneeIds: task?.assignees.map((person) => person.id) ?? preset?.assigneeIds ?? [],
     requestedById: task?.requestedBy?.id ?? "",
@@ -837,6 +853,7 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
           status: draft.status,
           priority: draft.priority || null,
           deadline: draft.deadline,
+          startOn: draft.startOn,
           typeId: draft.typeId || null,
           assigneeIds: draft.assigneeIds,
           requestedById: draft.requestedById || null,
@@ -873,7 +890,7 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
         </div>
         <Field label="Requested by">
           <Select value={draft.requestedById} onChange={(e) => set("requestedById", e.target.value)}>
-            <option value="">Nobody said</option>
+            <option value="">{task?.addedByClaude ? "Added by Claude" : "Nobody said"}</option>
             {peopleList.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name ?? person.email}
@@ -882,9 +899,12 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
           </Select>
         </Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-4">
         <Field label="Deadline — optional">
           <Input type="date" value={draft.deadline} onChange={(e) => set("deadline", e.target.value)} />
+        </Field>
+        <Field label="Starts — off the board until">
+          <Input type="date" value={draft.startOn} onChange={(e) => set("startOn", e.target.value)} />
         </Field>
         <Field label="Status">
           <Select value={draft.status} onChange={(e) => set("status", e.target.value as TaskStatus)}>
@@ -998,8 +1018,9 @@ export function TaskView({ id, onRemoved }: { id: string; onRemoved?: () => void
         </span>
       </AssigneePicker>,
     ],
-    ["Requested by", t.requestedBy ? (t.requestedBy.name ?? t.requestedBy.email) : "—"],
+    ["Requested by", t.requestedBy ? (t.requestedBy.name ?? t.requestedBy.email) : t.addedByClaude ? "Added by Claude" : "—"],
     ["Deadline", <Deadline key="d" task={t} />],
+    ...(t.startOn ? ([["Starts", `${formatDate(t.startOn)}${startsLater(t) ? " — off the board until then" : ""}`]] as [string, React.ReactNode][]) : []),
     ["Priority", t.priority ? <PriorityBadge key="p" priority={t.priority} /> : "—"],
     ["Type", t.type?.name ?? "—"],
     ["About", <About key="a" task={t as Task} />],
@@ -2143,7 +2164,7 @@ export function MyWork() {
   const id = me.data?.id;
   const mine = api.task.list.useQuery({ assigneeId: id, doneWithinDays: 7 }, { enabled: Boolean(id) });
   const asked = api.task.list.useQuery({ requestedById: id, doneWithinDays: 7 }, { enabled: Boolean(id) });
-  const open = (mine.data ?? []).filter((task) => task.status !== "DONE");
+  const open = (mine.data ?? []).filter((task) => task.status !== "DONE" && !startsLater(task));
   const askedOpen = (asked.data ?? []).filter((task) => task.status !== "DONE" && !task.assignees.some((person) => person.id === id));
   return (
     <div className="space-y-6">

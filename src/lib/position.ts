@@ -28,6 +28,23 @@ export const URGENCY_WINDOW_DAYS = 2;
  * remains the two windows above.
  */
 export const LOOKAHEAD_DAYS = 30;
+/**
+ * When the owner of an option deadline or a client's deadline is emailed: a
+ * month, a week and a day before (the owner, "Deadlines reworked": "Owner →
+ * who gets an email — 30d, 7d, 24h before").
+ */
+export const HOLD_REMINDER_DAYS = [30, 7, 1] as const;
+
+/**
+ * The reminder that is due now for a deadline `left` days away: the nearest
+ * of the reminder days already reached — so a deadline added five days before
+ * it falls is reminded about once now, not three times. None once it passed.
+ */
+export function dueReminder(reminderDays: readonly number[], left: number) {
+  if (left < 0) return null;
+  const reached = reminderDays.filter((n) => n >= left);
+  return reached.length ? Math.min(...reached) : null;
+}
 
 export type Severity = 0 | 1 | 2 | 3 | 4;
 

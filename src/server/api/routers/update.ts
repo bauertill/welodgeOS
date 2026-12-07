@@ -5,6 +5,7 @@ import { z } from "zod";
 import { FILE_LINK_MESSAGE, isFileLink } from "~/lib/file-link";
 
 import { parseDay } from "~/lib/dates";
+import { SITE_VISIT_TEAM_TAG } from "~/lib/site-visits";
 import { updateKinds } from "~/lib/update-kinds";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { deliverImmediate, mentionedIn, notify } from "~/server/notify";
@@ -19,6 +20,9 @@ import { deliverImmediate, mentionedIn, notify } from "~/server/notify";
  * replaced; nobody can delete one. A client's feed also shows the updates on
  * its sales requests; a property's, the updates on its chain.
  */
+/** The written-up kinds that tell the @LA team (the owner, 2026-12-07) — not a plain note. */
+const TEAM_TOLD_KINDS: UpdateKind[] = ["MEETING", "CALL", "SITE_INSPECTION"];
+
 const scope = z
   .object({
     propertyId: z.string().optional(),
@@ -264,7 +268,16 @@ export const updateRouter = createTRPCRouter({
       const writer = ctx.session.user.name ?? "A colleague";
       await notify(ctx.db, { to: mentioned, actorId: ctx.session.user.id, kind: "UPDATE_MENTION", title: `${writer} mentioned you on ${where}`, body: short, link });
       await notify(ctx.db, { to: chosen, actorId: ctx.session.user.id, kind: "UPDATE_MENTION", title: `${writer} wants you to see an update on ${where}`, body: short, link });
-      if (mentioned.length || chosen.length) await deliverImmediate(ctx.db);
+      // Meeting feedback, a call summary or site inspection feedback tags the @LA team, as a site
+      // visit report does (the owner, 2026-12-07: "when someone writes a report… send an email to
+      // everyone on @la… a meeting report or call report") — bell and email. A plain note does not.
+      let team: string[] = [];
+      if (TEAM_TOLD_KINDS.includes(input.kind)) {
+        const tag = await ctx.db.teamTag.findFirst({ where: { name: { equals: SITE_VISIT_TEAM_TAG, mode: "insensitive" } }, select: { members: { select: { id: true } } } });
+        team = (tag?.members ?? []).map((member) => member.id).filter((id) => !mentioned.includes(id) && !chosen.includes(id));
+        await notify(ctx.db, { to: team, actorId: ctx.session.user.id, kind: "UPDATE_MENTION", title: `${writer} wrote ${updateKinds[input.kind].label.toLowerCase()} on ${where} (@${SITE_VISIT_TEAM_TAG})`, body: short, link });
+      }
+      if (mentioned.length || chosen.length || team.length) await deliverImmediate(ctx.db);
       return created;
     }),
 

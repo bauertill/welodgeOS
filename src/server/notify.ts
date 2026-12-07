@@ -63,6 +63,8 @@ export const plainMentions = (body: string) => body.replace(MENTION_PATTERN, "@$
  * want to overwhelm the team with an email every time — when they're tagged or
  * mentioned, yes") — and, since 2026-11-20, payment and cancellation deadline
  * reminders to the contract's account manager (doc §7.1) — and, since
+ * 2026-12-04, the stock sheet's option and client deadlines to their owner
+ * (doc §4.6) — and, since
  * 2026-11-24, a client's rooming list submitted (doc §6.9) — and, since
  * 2026-11-27, anything a client (or a hotel) does from their link (the owner:
  * "whenever a client does anything we should get notified"): their needs,
@@ -70,7 +72,7 @@ export const plainMentions = (body: string) => body.replace(MENTION_PATTERN, "@$
  * Everything else stays in the bell.
  */
 export const CLIENT_ACTION_KINDS: NotificationKind[] = ["SALES_NEEDS_SENT", "SALES_CONTRACTING_SENT", "RATE_CARD_ANSWERED", "ROOMING_SUBMITTED", "PROPERTY_CONTRACTING_SENT", "GUEST_ISSUE"];
-export const EMAILED_KINDS: NotificationKind[] = ["TASK_MENTION", "UPDATE_MENTION", "PAYMENT_DUE", "CANCELLATION_DUE", ...CLIENT_ACTION_KINDS];
+export const EMAILED_KINDS: NotificationKind[] = ["TASK_MENTION", "UPDATE_MENTION", "PAYMENT_DUE", "CANCELLATION_DUE", "HOLD_DEADLINE", ...CLIENT_ACTION_KINDS];
 
 /**
  * Email the mentions waiting, at once, to everyone who has not turned email
@@ -133,7 +135,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     const since = person.summarySentAt ?? new Date(at.getTime() - 24 * 60 * 60 * 1000);
     const items = await db.notification.findMany({
       // A deadline reminder already emailed is not sent again in the summary (doc §7.1).
-      where: { userId: person.id, readAt: null, createdAt: { gte: since }, NOT: { kind: { in: ["PAYMENT_DUE", "CANCELLATION_DUE"] }, emailedAt: { not: null } } },
+      where: { userId: person.id, readAt: null, createdAt: { gte: since }, NOT: { kind: { in: ["PAYMENT_DUE", "CANCELLATION_DUE", "HOLD_DEADLINE"] }, emailedAt: { not: null } } },
       orderBy: { createdAt: "asc" },
       take: 40,
     });
@@ -142,6 +144,69 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     if (!items.length) continue;
     const subject = `${items.length} ${items.length === 1 ? "thing" : "things"} for you on We Lodge OS`;
     const { text, html } = layoutEmail(`Good morning${person.name ? `, ${person.name.split(" ")[0]}` : ""} — waiting for you since yesterday:`, items);
+    if (await sendEmail({ to: person.email!, subject, text, html })) sent += 1;
+  }
+  return sent;
+}
+
+export const TASK_DIGEST_HOUR = 14;
+
+/**
+ * The afternoon tasks email (the owner, 2026-12-07: "Ami to get an email at 2pm
+ * daily with all the tasks for her that have been added over the previous day"):
+ * at 14:00 in each chosen person's own time, one email listing the tasks given
+ * to them since the last one — new, or handed to them later — that are not done
+ * yet, nor gone. Run every hour; once a day, and nothing on a quiet day.
+ */
+export async function sendTaskDigests(db: PrismaClient, at = new Date()) {
+  const people = await db.user.findMany({
+    where: { taskDigest: true, email: { not: null } },
+    select: { id: true, email: true, name: true, timeZone: true, taskDigestSentAt: true },
+  });
+  let sent = 0;
+  for (const person of people) {
+    let zone = person.timeZone ?? DEFAULT_TIME_ZONE;
+    try {
+      localNow(zone, at);
+    } catch {
+      zone = DEFAULT_TIME_ZONE;
+    }
+    const now = localNow(zone, at);
+    if (now.hour !== TASK_DIGEST_HOUR) continue;
+    if (person.taskDigestSentAt && localNow(zone, person.taskDigestSentAt).day === now.day) continue;
+    const since = person.taskDigestSentAt ?? new Date(at.getTime() - 24 * 60 * 60 * 1000);
+    // Given to them: the bell's "gave you a task" since the last email — so a task handed over
+    // later counts too, and one they added for themselves does not.
+    const given = await db.notification.findMany({
+      where: { userId: person.id, kind: "TASK_ASSIGNED", createdAt: { gte: since }, taskId: { not: null } },
+      select: { taskId: true },
+    });
+    const ids = [...new Set(given.map((one) => one.taskId!))];
+    const tasks = ids.length
+      ? await db.task.findMany({
+          where: { id: { in: ids }, status: { not: "DONE" }, assignees: { some: { id: person.id } } },
+          select: { id: true, title: true, deadline: true, startOn: true, priority: true, event: { select: { name: true } }, requestedBy: { select: { name: true } }, addedByClaude: true },
+          orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+        })
+      : [];
+    await db.user.update({ where: { id: person.id }, data: { taskDigestSentAt: at } });
+    if (!tasks.length) continue;
+    const subject = `${tasks.length} new ${tasks.length === 1 ? "task" : "tasks"} for you on We Lodge OS`;
+    const items = tasks.map((task) => ({
+      title: task.title,
+      body:
+        [
+          task.deadline ? `Due ${formatDate(task.deadline)}` : null,
+          task.startOn && task.startOn > at ? `Starts ${formatDate(task.startOn)}` : null,
+          task.priority ? `${task.priority[0]}${task.priority.slice(1).toLowerCase()} priority` : null,
+          task.event?.name ?? null,
+          task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? "Added by Claude" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+      link: `/tasks/${task.id}`,
+    }));
+    const { text, html } = layoutEmail(`Hi${person.name ? ` ${person.name.split(" ")[0]}` : ""} — the tasks given to you since yesterday:`, items);
     if (await sendEmail({ to: person.email!, subject, text, html })) sent += 1;
   }
   return sent;

@@ -43,6 +43,16 @@ export const notificationRouter = createTRPCRouter({
     return me;
   }),
 
+  /** The 14:00 email of tasks given to them since the day before (2026-12-07). */
+  taskDigest: protectedProcedure.query(async ({ ctx }) => {
+    const me = await ctx.db.user.findUniqueOrThrow({ where: { id: ctx.session.user.id }, select: { taskDigest: true } });
+    return me.taskDigest;
+  }),
+
+  setTaskDigest: protectedProcedure.input(z.object({ on: z.boolean() })).mutation(({ ctx, input }) =>
+    ctx.db.user.update({ where: { id: ctx.session.user.id }, data: { taskDigest: input.on }, select: { taskDigest: true } }),
+  ),
+
   setSummary: protectedProcedure.input(z.object({ on: z.boolean() })).mutation(({ ctx, input }) =>
     ctx.db.user.update({ where: { id: ctx.session.user.id }, data: { dailySummary: input.on }, select: { dailySummary: true } }),
   ),

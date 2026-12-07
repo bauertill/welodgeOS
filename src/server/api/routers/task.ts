@@ -8,7 +8,7 @@ import { nightsBetween, today } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
 import { contactOutcomeLabels, taskStatusLabels } from "~/lib/tasks";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { diffFields, logAudit } from "~/server/audit";
+import { actingVia, diffFields, logAudit } from "~/server/audit";
 import { settleDefectForTask, settleInspectionForTask } from "~/server/inspections";
 import { deleteStored, storedFile, taskFilePrefix } from "~/server/files";
 import { GET_RATE } from "~/server/get-rate";
@@ -64,6 +64,8 @@ const taskInput = z.object({
   status: z.nativeEnum(TaskStatus).optional(),
   priority: z.nativeEnum(Priority).nullable().optional(),
   deadline: optionalDay.optional(),
+  /** The day it starts: off the board until then (2026-12-07). Empty clears it. */
+  startOn: optionalDay.optional(),
   typeId: z.string().nullable().optional(),
   assigneeIds: z.array(z.string()).max(50).optional(),
   requestedById: z.string().nullable().optional(),
@@ -86,6 +88,7 @@ const readable = (task: Loaded) => ({
   status: taskStatusLabels[task.status],
   priority: task.priority ? priorityLabels[task.priority] : null,
   deadline: task.deadline ? formatDate(task.deadline) : null,
+  startOn: task.startOn ? formatDate(task.startOn) : null,
   type: task.type?.name ?? null,
   assignees: task.assignees.map((user) => user.name ?? user.email).join(", ") || null,
   requestedBy: task.requestedBy ? (task.requestedBy.name ?? task.requestedBy.email) : null,
@@ -101,6 +104,7 @@ const historyFields = [
   { key: "status", label: "Status" },
   { key: "priority", label: "Priority" },
   { key: "deadline", label: "Deadline" },
+  { key: "startOn", label: "Starts" },
   { key: "type", label: "Type" },
   { key: "assignees", label: "To complete" },
   { key: "requestedBy", label: "Requested by" },
@@ -128,6 +132,7 @@ function dataFrom(input: z.infer<typeof taskInput>) {
     ...(input.details !== undefined && { details: blank(input.details) }),
     ...(input.priority !== undefined && { priority: input.priority }),
     ...(input.deadline !== undefined && { deadline: input.deadline ? parseDay(input.deadline) : null }),
+    ...(input.startOn !== undefined && { startOn: input.startOn ? parseDay(input.startOn) : null }),
     ...(input.typeId !== undefined && { typeId: input.typeId }),
     ...(input.requestedById !== undefined && { requestedById: input.requestedById }),
     ...(input.eventId !== undefined && { eventId: input.eventId }),
@@ -473,6 +478,9 @@ export const taskRouter = createTRPCRouter({
   create: protectedProcedure.input(taskInput).mutation(async ({ ctx, input }) => {
     const me = ctx.session.user.id;
     const own = input.private === true;
+    // Added by Claude (the owner, 2026-12-07): marked so, with no requester —
+    // whoever was talking to Claude is not told each time the task moves.
+    const byClaude = !own && actingVia.getStore() !== undefined && input.requestedById === undefined;
     const created = await ctx.db.$transaction(async (tx) => {
       const status = input.status ?? "TODO";
       const task = await tx.task.create({
@@ -483,7 +491,8 @@ export const taskRouter = createTRPCRouter({
           status,
           doneAt: status === "DONE" ? new Date() : null,
           // Whoever adds it asked for it, unless someone else is named.
-          requestedById: own ? me : input.requestedById === undefined ? me : input.requestedById,
+          requestedById: own ? me : byClaude ? null : input.requestedById === undefined ? me : input.requestedById,
+          addedByClaude: byClaude,
           createdById: me,
           // Private: no type, and its maker completes it.
           ...(own && { private: true, typeId: null }),

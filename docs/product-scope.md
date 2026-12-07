@@ -510,8 +510,9 @@ team asks of each other. **Tasks** in the menu opens **one board that everyone s
 | Task | What it is, in a line — *Get photos and a video of Hotel Carmel*. Required |
 | Details | Anything the person doing it needs to know |
 | To complete | The team member or members who do it, from a dropdown of the team to search and tick (2026-10-11). Can be left empty for now |
-| Requested by | Who asked for it — whoever adds it, unless someone else is chosen |
+| Requested by | Who asked for it — whoever adds it, unless someone else is chosen. A task Claude adds through the connector shows **"Added by Claude"** and has no requester, so the person talking to Claude is not told each time it moves (the owner, 2026-12-07); tasks Claude added before were changed the same way |
 | Deadline | Optional, a calendar day. Shown in red as *Overdue* once passed and not done |
+| Starts | Optional, a calendar day (the owner, 2026-12-07: "hide a task until a date"). Until that day the task is **kept off the Tasks board and My work**; a tick, *Show n starting later*, shows them, marked *Starts 3 Jan*. Its deadline reminders and the 14:00 email still count it. Empty: it shows at once |
 | Status | *Backlog* (noted for later), *To do*, *In progress*, *Done*. A new task is *To do* unless chosen otherwise |
 | Priority | High, Medium, Low, or none |
 | Type | Set by the system on the tasks it makes — *Sourcing*, *Hotel contact*, *Get media* — each with its own steps on the task. **Not chosen on the form** (the owner's call, 2026-10-11): a task added by hand has none, and editing a task keeps the type it has. The board can still be filtered by type |
@@ -658,9 +659,11 @@ about what they did themselves.
 | A hotel sends its own form — its details or the guest information (§3.9, §6.8) | Whoever looks after the property on the event — **emailed** since 2026-11-27 |
 | Someone is `@mentioned` in an update or a reply (§2.6, 2026-11-17) | Each person mentioned — **emailed** |
 | A team tag (`@LA`, §2.7) is written in any of the above | Each of its members, as if mentioned by name — **emailed** |
+| Meeting feedback, a call summary or site inspection feedback is posted (§2.6, the owner 2026-12-07), or a site visit report (§3.12) | Every member of the **LA** team tag, apart from whoever wrote it — **emailed**. A plain note tells nobody; an edit tells nobody again |
 | Someone replies to an update (§2.6) | Whoever wrote the update and whoever replied before, apart from those mentioned |
 | A contract's payment is due, or a cancellation deadline comes — 1 month, 1 week and on the day unless changed on the contract (§7.1, 2026-11-20) | The contract's account manager — **emailed** |
 | Friday 7:00, their own time — payments overdue on their contracts (§7.1, 2026-11-20) | Each account manager with any — **one email** |
+| An option deadline or a client's deadline on the stock sheet is 1 month, 1 week or 1 day away (§4.6, 2026-12-04) | The deadline's owner — **emailed**. One email per property, room type, client and date, not per night |
 
 **The bell** in the header shows how many are unread and the latest thirty, newest first;
 opening one marks it read and goes to the task; *Mark all read* clears the count. **Read or unread without opening it** (the owner, 2026-11-27): an unread one has *Mark as read* in its corner, and the dot beside each marks it read — or, on one already read, unread again, to come back to it. It checks
@@ -668,7 +671,7 @@ for new ones every half minute.
 
 **By email: only mentions** (the owner, 2026-11-17: "I don't want to overwhelm the team with
 an email every time — when they're tagged or mentioned, yes") — **and, since 2026-11-20,
-contract deadline reminders and the Friday overdue payments** to the account manager (§7.1) — **and, since 2026-11-24, a client's rooming list submitted** to whoever looks after the property (§6.9). **And, since 2026-11-27, whatever a client — or a hotel — does from their link** (the owner: "whenever a client does anything we should get notified"): needs sent, contracting details sent, a rate card answered, a rooming list submitted, a hotel's own form sent — each emailed at once to the people the bell tells. Being `@mentioned` — in a task
+contract deadline reminders and the Friday overdue payments** to the account manager (§7.1) — **and, since 2026-12-04, the stock sheet's option and client deadlines** to their owner (§4.6) — **and, since 2026-11-24, a client's rooming list submitted** to whoever looks after the property (§6.9). **And, since 2026-11-27, whatever a client — or a hotel — does from their link** (the owner: "whenever a client does anything we should get notified"): needs sent, contracting details sent, a rate card answered, a rooming list submitted, a hotel's own form sent — each emailed at once to the people the bell tells. Being `@mentioned` — in a task
 or its comments, an update or a reply — sends an email **at once**, linking to the page.
 Everything else (a task given to you, comments, replies, status changes, deadlines) is in the bell — **and in the morning summary**. On *My profile* each person chooses
 **Email me when I'm mentioned** (everyone, to start with) or **No email**.
@@ -682,7 +685,15 @@ at 7:00*, turns it off (on for everyone to start with); it shows the time zone i
 the next change within the hour; nothing older is ever sent in a pile. (Until 2026-11-17 the
 choice was *At once* / *Daily summary* / *No email*, for every kind of notification.)
 
-**The scheduled run.** Every hour the system sends the morning summaries due at that hour.
+**My new tasks at 14:00** (the owner, 2026-12-07: "Ami to get an email at 2pm daily with all
+the tasks for her that have been added over the previous day"). Each afternoon at 14:00 in the
+person's own time zone, one email listing **the tasks given to them since the last one** — new
+tasks, or ones handed to them later — that are **not done yet**, soonest deadline first, each
+with its deadline, priority, event and who asked (or *Added by Claude*). A task they added for
+themselves is not listed. Nothing is sent on a quiet day, and never twice in a day. A tick on
+*My profile*, *My new tasks at 14:00*; **off for everyone to start with, switched on for Ami**.
+
+**The scheduled run.** Every hour the system sends the morning summaries and the 14:00 task emails due at that hour.
 Once a day, at 06:00 UTC, it also writes the *due tomorrow* and *overdue* notifications into
 the bell (before the summaries of that hour) and catches up the connected Gmail. Run twice, it
 sends and writes nothing twice.
@@ -728,7 +739,7 @@ via Claude"**, so a change made through Claude is told from one made by hand.
 | Sales requests (filtered by event, account manager, a word, follow-ups due), and one in full | A request's details, follow-up and next step, event, contact, and account manager (hand it over) |
 | An event's properties board, and a property in full | A request's stage, and what it is waiting on (Mark as…) |
 | An event's stock-sheet position (bought, option, sold, blocked, short, warnings) | Add a contact to a client |
-| Tasks on the board; a request's or client's emails | Post an update on a sales request, client or property; create a task, move it, comment on it; put a link (a Google Sheet, Doc, any page) in the Links section of one task or many at once — on creating them, or after (the owner, 2026-11-26: the same sheet on 29 tasks) |
+| Tasks on the board; a request's or client's emails | Post an update on a sales request, client or property; create a task, move it, comment on it; **change one or many at once** — title, details, deadline, start day, priority, who completes it, what it is about (the owner, 2026-12-07); put a link (a Google Sheet, Doc, any page) in the Links section of one task or many at once — on creating them, or after (the owner, 2026-11-26: the same sheet on 29 tasks) |
 | Properties (search by name, city, address); a hotel's quotations for an event | Add a property (with room types and contacts), put it on an event's board, add a room type |
 | Contracts (by event, property, client, contractor or request), and one in full | Record a hotel's quotation; register a contract with its payments and cancellation deadlines; fill in or correct a contract, add a payment or a deadline |
 | Providers (chains, landlords); site visit reports on a property or provider, and one in full | Add a provider, set a property's provider; post a site visit report (§3.12) on the properties visited, or correct one |
@@ -1949,6 +1960,52 @@ stack of cards:
     has no other copy. Uploads are counted in the 60.
   - **Dragging a photo** onto another moves it there (2026-12-01); *Make cover* and ← →
     still work.
+  - **Factsheet for guests** (the owner, 2026-12-04: "a nice pdf or preferably link that
+    we share with the guests … no rates"; then, the same day: "you design it … we should
+    be able to edit the factsheet, change text, swap photos"). *Make the factsheet* at the
+    top of the tab opens the **editor**: the words and photos on the left, the factsheet
+    as guests will see it on the right, changing as you type. *Save and make the link*
+    gives a page anyone with the link can open — no sign-in, not indexed — at
+    `os.welodge.net/factsheet/…`, which reads well on a phone and has **Download PDF**
+    (the browser's print dialog, one landscape 16:9 page per part). Our own design, in
+    We Lodge's colours: every text sits in its page, long lines are cut short rather than
+    running over a photo. **Every photo is shown 16:9**, as photos are taken (the owner,
+    2026-12-04: "most photos are 16:9 ratio so having the long image isn't ideal") — none is
+    cropped tall. Its pages:
+    1. **Cover** — the cover photo across the whole page, with a white card over its lower
+       left: our logo, the city, the title, the line under it, a few words about it, stars,
+       check-in and check-out;
+    2. **Your stay** — three photos side by side across the top; under them the room types
+       with their beds, bedrooms, bathrooms and sleeps (four at most, then "and N more"),
+       and **What's included**, up to 12 lines;
+    3. **A page per room type that has photos** — a band with its name, facts and a line
+       about it, then its one or two photos with their captions under them (a floor plan's
+       *First level*, say);
+    4. **Getting around** — a photo with the last line and our logo under it; the places
+       with the distance and minutes by car from Google, quickest first, asked each time the
+       page opens and never stored; *Open in Google Maps*. **The places are ticked in the
+       editor** (the owner, 2026-12-04: "can we tick places that we want to show"), up to
+       six, from every place of the chosen event (a hotel from research is not one), nearest
+       first; none ticked, the four nearest of those distances are measured to (§3.7). The
+       list follows the event chosen in the editor at once; changing the event clears the
+       ticks.
+    **What the team can change**, each kept on the property: the title, the line under it
+    (OS's: the address, or for apartments their number and the address), *About it* (OS's:
+    the words from its latest rate card, §4.11), *What's included* one per line (OS's: its
+    amenities, then breakfast, cleaning, laundry, gym and public transport as written; *Back
+    to the property's amenities* undoes it), the last line (OS's: *We look forward to
+    welcoming you.*), the cover photo, the three photos beside *Your stay*, the photo beside
+    *Getting around*, and per room type: shown or not, a line about it, its two photos.
+    Photos are picked by clicking among the Media tab's photos (videos are left out — they
+    do not print). **A box left empty keeps OS's own words and follows the property**; a
+    photo taken off the Media tab drops out of the factsheet by itself. Without changes,
+    the first photo is the cover, the next untagged ones go beside *Your stay*, and photos
+    tagged with a room type go on its page. **Never on it:** a rate, a contact, our notes,
+    a client, the guest Wi-Fi or house information (that is the client's property
+    information page, §6.8). The team also chooses **which event's places** it lists (the
+    event the property was opened from, else its latest). The link stays the same when the
+    factsheet is edited, so one already sent keeps working; *Switch off* stops it at once
+    (the changes are kept); making it again gives a new link. One factsheet per property.
 - On the right, one **Details** panel instead of a card per subject: Notes, Where it is,
   Contacts, Amenities, More about the property and Contracting details, each a section
   that folds shut. The last two start shut, saying how many of their fields are filled.
@@ -2442,6 +2499,33 @@ and client, with the value at stake. The summary at its top counts them as **Alr
 passed**, **This week** and **This month** — the pace the work is planned at (2026-10-01; it
 used to be *within 48 hours* and *this week*). Looking a month ahead changes only what is
 listed, not how worrying each one is: that is still the two windows above.
+
+**One word: deadline** (the owner, "Deadlines reworked"). The hotel's date is *our option
+deadline*; the date a client's block runs to is *the client's deadline* — the old *Block
+runs to* is gone. A *due date* recorded on a night before contracts existed shows as
+*Payment due (recorded earlier)*; payments now live on the contract (§7.1). *Watch* and
+*Warning* are explained on the page: Watch is worth knowing with nothing to do yet (3 to 7
+days away); Warning needs action soon (within 2 days or passed).
+
+**Each deadline has an owner, and the owner is emailed** a month, a week and a day before it
+(the owner, "Deadlines reworked": "Owner → who gets an email — 30d, 7d, 24h before"; built
+2026-12-04). The Deadlines page shows the owner in its own column:
+
+- an **option deadline** belongs to the rep named on those nights for the hotel; with nobody
+  named, whoever looks after the property on the event (its account manager, §3.9);
+- a **client's deadline** (and a payment due recorded earlier) belongs to the rep named on
+  those nights for the client; with nobody named, the sales request's account managers,
+  else the client's account manager;
+- failing all of that, the event's accommodation managers — marked *standing in* — so no
+  deadline goes unwatched.
+
+The emails go out with the daily run at 06:00 UTC, **one per row of the Deadlines page** —
+property, room type, client and date — never one per night, and each once: a deadline moved
+to another date is reminded about afresh, and one added late (five days out, say) gets the
+nearest reminder once, not the ones it missed. Nothing is emailed once a deadline has
+passed; it stays on the page, flagged, until someone acts. They are in the bell too. The
+days are fixed for everyone (contracts' payment and cancellation reminders keep their own,
+changeable per contract, §7.1).
 
 **Calendar reminders (carried over).** The add-on's most-used feature is a scheduled job
 that writes option expiries into a shared Google Calendar. Keep it, with its aggregation
@@ -5931,7 +6015,8 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.3 Exclusivity and contention | **Built** | One hard hold per night, enforced; requests are a set, and contention is counted on the stock sheet and per night |
 | §4.4 Position grid and severity | **Built** | One table, used by every screen. Cells the spec left unscored are recorded in §4.4 |
 | §4.5 Invariants | **Built** | 1–4 and 7–9 are enforced on write; 5 is a flag, as specified; 6 is the exposure report |
-| §4.6 Deadline dashboard | **Built** | Everything expiring, soonest first, grouped by property and client, with value at stake |
+| §4.6 Deadline dashboard | **Built** | Everything expiring, soonest first, grouped by property and client, with value at stake. Since 2026-12-04 each row shows its owner |
+| §4.6 Deadline emails to the owner | **Built** (2026-12-04, staging) | Option and client deadlines on the stock sheet: the owner emailed 1 month, 1 week and 1 day before, one email per Deadlines-page row; owner falls back to the property's / request's / client's account manager, then the event's accommodation managers. The days are fixed, not changeable per event |
 | §4.6 Calendar reminders | **Not built** | Needs Google credentials and a scheduled job. The dashboard carries the same aggregation |
 | §4.7 Ledger and ownership | **Built** | One entry per bulk operation, linked to every night it touched; an owner per axis |
 | §4.7 Details in the ledger | **Built** | Each change records what it did to prices, references, dates, managers and notes, field by field, shown under the entry in "What changed" |
@@ -5966,6 +6051,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 / §4.10 Property and provider emails, event Providers tab | **Built** (2026-12-01) | Emails with property and provider contacts brought in from connected Gmail; an *Emails* tab on each property (one contact to choose) and *Emails* on each provider's page; Claude reads them; a *Providers* tab on each event |
 | §3.9 Property and provider pages, 2026-12-01 | **Built** | The page of every provider with *+ Add provider* (out of the menu 2026-12-02); a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
+| §3.10 Factsheet for guests | **Built** (2026-12-04, staging) | From the Media tab: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo and each room type's page editable; empty boxes follow the property. One per property. Not built: a factsheet in another language, choosing which places are listed |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |

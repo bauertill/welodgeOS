@@ -12,7 +12,7 @@ import {
   Th,
 } from "~/app/_components/ui";
 import { formatDate, formatRooms } from "~/lib/format";
-import { LOOKAHEAD_DAYS, REMINDER_WINDOW_DAYS, severityHints, type Severity } from "~/lib/position";
+import { HOLD_REMINDER_DAYS, LOOKAHEAD_DAYS, REMINDER_WINDOW_DAYS, severityHints, type Severity } from "~/lib/position";
 import { api } from "~/trpc/react";
 
 /**
@@ -75,7 +75,7 @@ export function DeadlineDashboard({ eventId }: { eventId: string }) {
       <div>
         <SectionHeading
           title="Deadlines"
-          hint="Soonest first. A deadline that has passed stays here until somebody extends it, converts it or lets it go."
+          hint={`Soonest first. A deadline that has passed stays here until somebody extends it, converts it or lets it go. Its owner is emailed ${HOLD_REMINDER_DAYS.map((days) => (days === 1 ? "a day" : days === 7 ? "a week" : days === 30 ? "a month" : `${days} days`)).join(", ").replace(/, ([^,]*)$/, " and $1")} before.`}
         />
         <Table>
           <thead>
@@ -84,6 +84,7 @@ export function DeadlineDashboard({ eventId }: { eventId: string }) {
               <Th>What</Th>
               <Th>Where</Th>
               <Th>Client</Th>
+              <Th>Owner</Th>
               <Th>Size</Th>
               <Th>At stake</Th>
               <Th>{""}</Th>
@@ -118,6 +119,16 @@ export function DeadlineDashboard({ eventId }: { eventId: string }) {
                   </span>
                 </Td>
                 <Td>{row.clientName ?? "—"}</Td>
+                <Td>
+                  {row.owners.length ? (
+                    <span title={row.ownerNamed ? "Named on these nights" : row.kind === "option" ? "Nobody is named on these nights — whoever looks after the property stands in" : "Nobody is named on these nights — the request's account manager stands in"}>
+                      {row.owners.map((owner) => owner.name).join(", ")}
+                      {!row.ownerNamed && <span className="text-ink-500 block text-xs font-light">standing in</span>}
+                    </span>
+                  ) : (
+                    <span className="text-ink-500 text-xs font-light">Nobody — no email goes</span>
+                  )}
+                </Td>
                 <Td>
                   <span className="whitespace-nowrap">
                     {formatRooms(row.rooms)}

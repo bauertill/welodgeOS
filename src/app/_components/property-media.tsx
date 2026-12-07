@@ -3,6 +3,7 @@
 import { upload } from "@vercel/blob/client";
 import { useRef, useState } from "react";
 
+import { FactsheetBox } from "~/app/_components/factsheet-box";
 import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
 import { Photo } from "~/app/_components/photo";
 import { env } from "~/env";
@@ -96,7 +97,7 @@ function useUploads(propertyId: string, onDone: () => void) {
  * computer and kept in the site's file store (2026-12-01). Dragging a photo
  * moves it; the first is the cover.
  */
-export function PropertyMedia({ propertyId }: { propertyId: string }) {
+export function PropertyMedia({ propertyId, eventId }: { propertyId: string; /** The event it was opened from, for the factsheet's nearby places. */ eventId?: string }) {
   const utils = api.useUtils();
   const media = api.media.forProperty.useQuery({ propertyId });
   const refresh = () => void utils.media.forProperty.invalidate({ propertyId });
@@ -130,6 +131,7 @@ export function PropertyMedia({ propertyId }: { propertyId: string }) {
   return (
     <div className="space-y-6 p-5">
       <MediaLinks propertyId={propertyId} videoUrl={data.videoUrl} photosUrl={data.photosUrl} onSaved={refresh} />
+      <FactsheetBox propertyId={propertyId} eventId={eventId} />
       <section
         className={`-m-2 rounded-xl p-2 transition ${over ? "bg-brand-50 ring-brand-300 ring-2" : ""}`}
         onDragOver={(e) => {
