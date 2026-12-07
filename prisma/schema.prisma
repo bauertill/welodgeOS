@@ -2313,6 +2313,11 @@ model Task {
   /// should be able to reorder tasks"): lowest first. Empty for a new task, or
   /// one just moved to another column without a place — those sit at the top.
   boardOrder     Int?
+  /// Added by Claude through the WeLodge OS connector (the owner, 2026-12-07:
+  /// "add a label… 'Added by Claude' so that i dont get bugged"): shows
+  /// "Added by Claude" as its requester, and nobody is set as requester — so
+  /// whoever was talking to Claude is not told each time it moves.
+  addedByClaude  Boolean         @default(false)
 
   type   TaskType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
   typeId String?

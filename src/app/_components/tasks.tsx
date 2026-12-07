@@ -662,7 +662,7 @@ export function TaskTable({
               <td className={td}>
                 {task.assignees.length ? task.assignees.map(firstName).join(", ") : <span className="text-ink-400">Nobody yet</span>}
               </td>
-              {!compact && <td className={td}>{task.requestedBy ? firstName(task.requestedBy) : <span className="text-ink-400">—</span>}</td>}
+              {!compact && <td className={td}>{task.requestedBy ? firstName(task.requestedBy) : task.addedByClaude ? <span className="text-ink-500">Added by Claude</span> : <span className="text-ink-400">—</span>}</td>}
               <td className={td}>
                 <Deadline task={task} />
               </td>
@@ -873,7 +873,7 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
         </div>
         <Field label="Requested by">
           <Select value={draft.requestedById} onChange={(e) => set("requestedById", e.target.value)}>
-            <option value="">Nobody said</option>
+            <option value="">{task?.addedByClaude ? "Added by Claude" : "Nobody said"}</option>
             {peopleList.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name ?? person.email}
@@ -998,7 +998,7 @@ export function TaskView({ id, onRemoved }: { id: string; onRemoved?: () => void
         </span>
       </AssigneePicker>,
     ],
-    ["Requested by", t.requestedBy ? (t.requestedBy.name ?? t.requestedBy.email) : "—"],
+    ["Requested by", t.requestedBy ? (t.requestedBy.name ?? t.requestedBy.email) : t.addedByClaude ? "Added by Claude" : "—"],
     ["Deadline", <Deadline key="d" task={t} />],
     ["Priority", t.priority ? <PriorityBadge key="p" priority={t.priority} /> : "—"],
     ["Type", t.type?.name ?? "—"],

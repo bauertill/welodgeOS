@@ -8,7 +8,7 @@ import { nightsBetween, today } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
 import { contactOutcomeLabels, taskStatusLabels } from "~/lib/tasks";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { diffFields, logAudit } from "~/server/audit";
+import { actingVia, diffFields, logAudit } from "~/server/audit";
 import { settleDefectForTask, settleInspectionForTask } from "~/server/inspections";
 import { deleteStored, storedFile, taskFilePrefix } from "~/server/files";
 import { GET_RATE } from "~/server/get-rate";
@@ -473,6 +473,9 @@ export const taskRouter = createTRPCRouter({
   create: protectedProcedure.input(taskInput).mutation(async ({ ctx, input }) => {
     const me = ctx.session.user.id;
     const own = input.private === true;
+    // Added by Claude (the owner, 2026-12-07): marked so, with no requester —
+    // whoever was talking to Claude is not told each time the task moves.
+    const byClaude = !own && actingVia.getStore() !== undefined && input.requestedById === undefined;
     const created = await ctx.db.$transaction(async (tx) => {
       const status = input.status ?? "TODO";
       const task = await tx.task.create({
@@ -483,7 +486,8 @@ export const taskRouter = createTRPCRouter({
           status,
           doneAt: status === "DONE" ? new Date() : null,
           // Whoever adds it asked for it, unless someone else is named.
-          requestedById: own ? me : input.requestedById === undefined ? me : input.requestedById,
+          requestedById: own ? me : byClaude ? null : input.requestedById === undefined ? me : input.requestedById,
+          addedByClaude: byClaude,
           createdById: me,
           // Private: no type, and its maker completes it.
           ...(own && { private: true, typeId: null }),

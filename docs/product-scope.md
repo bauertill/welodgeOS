@@ -510,7 +510,7 @@ team asks of each other. **Tasks** in the menu opens **one board that everyone s
 | Task | What it is, in a line — *Get photos and a video of Hotel Carmel*. Required |
 | Details | Anything the person doing it needs to know |
 | To complete | The team member or members who do it, from a dropdown of the team to search and tick (2026-10-11). Can be left empty for now |
-| Requested by | Who asked for it — whoever adds it, unless someone else is chosen |
+| Requested by | Who asked for it — whoever adds it, unless someone else is chosen. A task Claude adds through the connector shows **"Added by Claude"** and has no requester, so the person talking to Claude is not told each time it moves (the owner, 2026-12-07); tasks Claude added before were changed the same way |
 | Deadline | Optional, a calendar day. Shown in red as *Overdue* once passed and not done |
 | Status | *Backlog* (noted for later), *To do*, *In progress*, *Done*. A new task is *To do* unless chosen otherwise |
 | Priority | High, Medium, Low, or none |
