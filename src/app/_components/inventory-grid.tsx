@@ -8,7 +8,7 @@ import { Combobox } from "~/app/_components/combobox";
 import { Input } from "~/app/_components/form";
 import { InventorySidePanel, type SelectedCell } from "~/app/_components/inventory-side-panel";
 import { EmptyState, SectionHeading, SeverityBadge } from "~/app/_components/ui";
-import { addDays, dayKey, parseDay } from "~/lib/dates";
+import { addDays, dayKey, nightsBetween, parseDay } from "~/lib/dates";
 import { periodColour, periodOfNight } from "~/lib/event-periods";
 import { formatDay, formatMoney } from "~/lib/format";
 import { acquisitionLabels, salesLabels } from "~/lib/inventory";
@@ -257,6 +257,50 @@ export function InventoryGrid({
       if (to > checkOut) setCheckOut(to);
     }
   }, [restored, extent.data, checkIn, checkOut]);
+  // Zoom (the owner, 2026-12-07: "the ability to zoom out on the inventory… hold CMD and scroll"):
+  // the whole sheet drawn smaller or larger, kept in this browser. ⌘ or Ctrl + scroll, a trackpad
+  // pinch, or the − / + buttons; the date under the pointer stays put.
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const kept = Number(window.localStorage.getItem(ZOOM_KEY));
+    if (kept >= MIN_ZOOM && kept <= MAX_ZOOM) setZoom(kept);
+  }, []);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const zoomTo = (next: number, anchorX?: number) => {
+    const box = scroller.current;
+    const from = zoomRef.current;
+    const to = Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next)) * 100) / 100;
+    if (to === from) return;
+    // Keep what is under the pointer (or the middle) where it is.
+    const x = anchorX ?? (box ? box.clientWidth / 2 : 0);
+    const left = box ? ((box.scrollLeft + x) * to) / from - x : 0;
+    const top = box ? (box.scrollTop * to) / from : 0;
+    zoomRef.current = to;
+    setZoom(to);
+    window.localStorage.setItem(ZOOM_KEY, String(to));
+    requestAnimationFrame(() => {
+      if (!box) return;
+      box.scrollLeft = Math.max(0, left);
+      box.scrollTop = Math.max(0, top);
+    });
+  };
+  const zoomToRef = useRef(zoomTo);
+  zoomToRef.current = zoomTo;
+  const hasSheet = Boolean(grid.data);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    // Not React's onWheel: that one cannot stop the browser zooming the whole page.
+    const onWheel = (event: WheelEvent) => {
+      if (!event.metaKey && !event.ctrlKey) return;
+      event.preventDefault();
+      const rect = box.getBoundingClientRect();
+      zoomToRef.current(zoomRef.current * Math.exp(-event.deltaY * 0.004), event.clientX - rect.left);
+    };
+    box.addEventListener("wheel", onWheel, { passive: false });
+    return () => box.removeEventListener("wheel", onWheel);
+  }, [hasSheet]);
   const growing = useRef<"left" | "right" | null>(null);
   const columnWidth = useRef(36);
   const firstShown = useRef<string | null>(null);
@@ -282,6 +326,7 @@ export function InventoryGrid({
   // At either end there is nothing left to scroll, so no scroll happens: a sideways swipe there grows the sheet too.
   const onSheetWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const box = scroller.current;
+    if (event.metaKey || event.ctrlKey) return; // Zooming, not scrolling.
     const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
     if (!box || sideways === 0 || growing.current || grid.isFetching) return;
     if (sideways < 0 && box.scrollLeft <= 0) {
@@ -294,6 +339,17 @@ export function InventoryGrid({
       setCheckOut(dayKey(addDays(parseDay(checkOut), STEP)));
     }
   };
+
+  // Zoomed out, the sheet may no longer fill the box: add days on the right until it does, as
+  // scrolling to the end would (2026-12-07).
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || zoom >= 1 || growing.current || grid.isFetching || !grid.data) return;
+    if (box.scrollWidth > box.clientWidth + 1) return;
+    if (nightsBetween(parseDay(checkIn), parseDay(checkOut)) > 730) return;
+    growing.current = "right";
+    setCheckOut(dayKey(addDays(parseDay(checkOut), STEP)));
+  }, [zoom, grid.data, grid.isFetching, checkIn, checkOut]);
 
   // Days added on the left push the sheet right: keep what was in view where it was.
   const firstDate = grid.data?.dates[0] ? dayKey(grid.data.dates[0]) : null;
@@ -880,6 +936,17 @@ export function InventoryGrid({
         <RememberFilters page="sheet" />
 
         <div className="ml-auto flex items-center gap-2">
+          <div className="border-ink-200 mr-2 flex items-center rounded-full border bg-white text-[13px] print:hidden" title="Zoom — or hold ⌘ (Ctrl on Windows) and scroll over the sheet">
+            <button type="button" onClick={() => zoomTo(zoom - 0.1)} disabled={zoom <= MIN_ZOOM} className="text-ink-700 hover:text-brand-700 px-3 py-1.5 disabled:opacity-30" aria-label="Zoom out">
+              −
+            </button>
+            <button type="button" onClick={() => zoomTo(1)} className="text-ink-700 hover:text-brand-700 w-12 py-1.5 text-center font-light tabular-nums" aria-label="Back to 100%">
+              {Math.round(zoom * 100)}%
+            </button>
+            <button type="button" onClick={() => zoomTo(zoom + 0.1)} disabled={zoom >= MAX_ZOOM} className="text-ink-700 hover:text-brand-700 px-3 py-1.5 disabled:opacity-30" aria-label="Zoom in">
+              +
+            </button>
+          </div>
           {!isEventWindow && (
             <button
               type="button"
@@ -970,6 +1037,8 @@ export function InventoryGrid({
           onWheel={onSheetWheel}
           className="border-ink-200/60 max-h-[calc(100vh-7rem)] overflow-auto overscroll-contain rounded-xl border bg-white"
         >
+          {/* Zoomed as a whole: sizes shrink or grow, the box stays full width. */}
+          <div style={zoom === 1 ? undefined : { zoom }}>
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr>
@@ -1309,6 +1378,7 @@ export function InventoryGrid({
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
@@ -1604,6 +1674,10 @@ function BlockLabel({
 }
 
 /** A cell of the sheet, in pixels — the stripes line up across a whole booking by it. */
+const ZOOM_KEY = "stockSheetZoom";
+const MIN_ZOOM = 0.3;
+const MAX_ZOOM = 1.5;
+
 const CELL_WIDTH = 36;
 const CELL_HEIGHT = 32;
 

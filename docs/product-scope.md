@@ -2972,7 +2972,10 @@ be held by hand on the stock sheet for the request.
   landed one room over and looked like 11 rooms instead of 10); then bought ones, then the
   lowest room numbers. The
   message afterwards names them (*"Blocked 4 rooms (#1, #2, #3, #4) — 32 room-nights"*). A
-  room this client already holds on any of those nights is not picked again. If not enough
+  room this client already holds **or has already requested** on any of those nights is not
+  picked again — so an offer's lines, requested one after the other, each get their own rooms
+  (fixed 2026-12-07: Paramount's seven lines, 16 rooms at peak, were all requested onto rooms
+  #1–#6, and blocking them blocked only 228 of the 516 room-nights). If not enough
   are free, nothing is done, and it says how many are.
 - **Each row of the card** is one room category in one state — requested, blocked, sold or
   cancelled — with how many rooms and room-nights, the stay from first check-in to last
@@ -4576,6 +4579,14 @@ either edge adds two more weeks there**, as often as wanted: the dates stay pinn
 top, what was in view stays in view, and the From and Until boxes follow. Scrolling down the
 rooms never changes the dates. The boxes, the period chips and *Back to event dates* still set
 the window directly.
+
+**Zoom** (the owner, 2026-12-07: "the ability to zoom out on the inventory… hold CMD and scroll
+to zoom out"). Holding **⌘** (Ctrl on Windows) and scrolling over the sheet — or pinching on a
+trackpad — draws the whole sheet smaller or larger, from 30% to 150%; the date under the pointer
+stays where it is, and the browser's own page zoom is left alone. **− / 100% / +** beside the
+dates do the same, and *100%* puts it back. Zoomed out, the sheet adds days on the right until
+it fills the width (up to two years). Selecting, dragging and the side panel work the same at
+any zoom. The zoom is remembered in this browser.
 
 **Changing the dates.** A new date takes effect once it has stopped changing for half a
 second and is a whole date, and the sheet stays on screen while it reloads. So the
