@@ -104,7 +104,7 @@ export default async function WelcomeGuidePage() {
               </tr>
               <tr>
                 <td className="px-4 py-3">A task is given to you, commented on, changes status, is due tomorrow or is overdue</td>
-                <td className="px-4 py-3">The bell, and your 7:00 morning summary</td>
+                <td className="px-4 py-3">The bell, and your 8:00 morning email</td>
               </tr>
               <tr>
                 <td className="px-4 py-3">An option or client deadline you own is a month, a week or a day away (the Owner column on an event&apos;s Deadlines tab)</td>
@@ -114,13 +114,13 @@ export default async function WelcomeGuidePage() {
               </tr>
               <tr>
                 <td className="px-4 py-3">A client answers a rate card</td>
-                <td className="px-4 py-3">The bell, and your 7:00 morning summary</td>
+                <td className="px-4 py-3">The bell, and your 8:00 morning email</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
-          <strong className="text-ink-900 font-medium">The morning summary:</strong> at 7:00 your local time, OS emails you whatever is still unread in your bell.
+          <strong className="text-ink-900 font-medium">The morning email:</strong> at 8:00 your local time, OS emails you the tasks given to you since the day before, whatever is still unread in your bell, and your other open tasks.
           Nothing is sent on a quiet day. You can change both emails on{" "}
           <Link href="/team/profile" className="text-brand-700 hover:underline">
             My profile

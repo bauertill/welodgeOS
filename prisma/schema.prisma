@@ -1314,6 +1314,11 @@ model User {
   email         String?   @unique
   emailVerified DateTime?
   image         String?
+  /// May add and remove team members and make others admins (the owner, 2026-12-07).
+  admin         Boolean   @default(false)
+  /// Removed from the team by an admin: cannot sign in, off the team lists and pickers, no emails.
+  /// What they did stays, in their name. Cleared when an admin brings them back.
+  removedAt     DateTime?
   accounts      Account[]
   sessions      Session[]
 
@@ -1389,11 +1394,6 @@ model User {
   artifactVersionsMade   ArtifactVersion[]
   /// When their last morning summary went — so it goes once a day.
   summarySentAt          DateTime?
-  /// An email at 14:00 their time with the tasks given to them since the last one
-  /// (the owner, 2026-12-07, for Ami). Off unless chosen on their profile.
-  taskDigest             Boolean              @default(false)
-  /// When that email last went — so it goes once a day.
-  taskDigestSentAt       DateTime?
   /// When the Friday email of overdue payments last went (doc §7.1, 2026-11-20).
   overdueSentAt          DateTime?
   notifications          Notification[]       @relation("NotificationFor")

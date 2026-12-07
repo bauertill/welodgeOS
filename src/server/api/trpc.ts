@@ -131,3 +131,10 @@ export const protectedProcedure = t.procedure
       },
     });
   });
+
+/** Only for admins (the owner, 2026-12-07): adding and removing team members, making admins. */
+export const adminProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const me = await ctx.db.user.findUnique({ where: { id: ctx.session.user.id }, select: { admin: true } });
+  if (!me?.admin) throw new TRPCError({ code: "FORBIDDEN", message: "Only an admin can do that." });
+  return next();
+});

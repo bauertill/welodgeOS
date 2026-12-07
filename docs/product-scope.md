@@ -144,6 +144,18 @@ did stays in their name. Before the list existed, any address could have used th
 so anyone outside welodge.net who had already signed in was put on the list when it was made,
 to be reviewed there. Every addition and removal is in the history.
 
+**Admins** (the owner, 2026-12-07: "give me, Ami and Volki admin access. We should be able to
+delete and add team members"). Only an admin adds someone from outside, sends their welcome or
+sign-in link, or takes them off; everyone else sees the list with *Only an admin can add someone
+or take them off*. On the Team page each colleague's card shows **Admin** for admins, and to an
+admin also **Make admin** / **Not an admin** and **Remove from team**. Removing someone — a
+@welodge.net colleague included — signs them out at once, stops them signing in again, stops
+their Claude connection, takes them out of the team tags, the team page and every picker, and
+sends them no more emails; their tasks, updates and history stay in their name. They are listed
+under **Removed from the team**, where an admin can **Bring back** them. Nobody can remove
+themselves or take away their own admin, so there is always an admin left. The first admins:
+Brandon, Ami and Volki. Every change is in the history.
+
 **Someone who is not signed in sees only the sign-in screen.** Any address on the site —
 the front page included — sends them there, and it shows the We Lodge logo, a *Continue
 with Google* button and nothing else: no menu, no description of what the system does or
@@ -662,7 +674,7 @@ about what they did themselves.
 | Meeting feedback, a call summary or site inspection feedback is posted (§2.6, the owner 2026-12-07), or a site visit report (§3.12) | Every member of the **LA** team tag, apart from whoever wrote it — **emailed**. A plain note tells nobody; an edit tells nobody again |
 | Someone replies to an update (§2.6) | Whoever wrote the update and whoever replied before, apart from those mentioned |
 | A contract's payment is due, or a cancellation deadline comes — 1 month, 1 week and on the day unless changed on the contract (§7.1, 2026-11-20) | The contract's account manager — **emailed** |
-| Friday 7:00, their own time — payments overdue on their contracts (§7.1, 2026-11-20) | Each account manager with any — **one email** |
+| Friday 8:00, their own time — payments overdue on their contracts (§7.1, 2026-11-20) | Each account manager with any — **one email** |
 | An option deadline or a client's deadline on the stock sheet is 1 month, 1 week or 1 day away (§4.6, 2026-12-04) | The deadline's owner — **emailed**. One email per property, room type, client and date, not per night |
 
 **The bell** in the header shows how many are unread and the latest thirty, newest first;
@@ -673,27 +685,26 @@ for new ones every half minute.
 an email every time — when they're tagged or mentioned, yes") — **and, since 2026-11-20,
 contract deadline reminders and the Friday overdue payments** to the account manager (§7.1) — **and, since 2026-12-04, the stock sheet's option and client deadlines** to their owner (§4.6) — **and, since 2026-11-24, a client's rooming list submitted** to whoever looks after the property (§6.9). **And, since 2026-11-27, whatever a client — or a hotel — does from their link** (the owner: "whenever a client does anything we should get notified"): needs sent, contracting details sent, a rate card answered, a rooming list submitted, a hotel's own form sent — each emailed at once to the people the bell tells. Being `@mentioned` — in a task
 or its comments, an update or a reply — sends an email **at once**, linking to the page.
-Everything else (a task given to you, comments, replies, status changes, deadlines) is in the bell — **and in the morning summary**. On *My profile* each person chooses
+Everything else (a task given to you, comments, replies, status changes, deadlines) is in the bell — **and in the 8:00 morning email**. On *My profile* each person chooses
 **Email me when I'm mentioned** (everyone, to start with) or **No email**.
 
-**The morning summary at 7:00 their own time** (the owner, 2026-11-17). Each morning at 7:00
-— in each person's own time zone, as their browser reports it (someone in Los Angeles gets it
-at 7:00 there, someone in Switzerland at 7:00 there; before their browser has said, Swiss
-time) — one email with **what is still unread in their bell since the day before**. Nothing
-is sent on a quiet day, and never twice in a day. A tick on *My profile*, *A morning summary
-at 7:00*, turns it off (on for everyone to start with); it shows the time zone it follows. An email that fails is tried again on
-the next change within the hour; nothing older is ever sent in a pile. (Until 2026-11-17 the
-choice was *At once* / *Daily summary* / *No email*, for every kind of notification.)
+**The morning email at 8:00 their own time** (the owner, 2026-11-17; changed 2026-12-07: "for
+everyone at 8am their local time… not just the things they missed but also all the tasks that
+were assigned to them, make it one email. New tasks should be at the top"). Each morning at 8:00
+— in each person's own time zone, as their browser reports it (before their browser has said,
+Swiss time) — **one email**, in three parts:
+1. **New tasks for you since yesterday** — given to them since the last email, new or handed over later, not done yet.
+2. **Unread in your bell** since the last email (a deadline reminder already emailed is not repeated; a new task listed above is not listed twice).
+3. **Your other open tasks** — everything else they complete that is not done, soonest deadline first, overdue ones marked.
 
-**My new tasks at 14:00** (the owner, 2026-12-07: "Ami to get an email at 2pm daily with all
-the tasks for her that have been added over the previous day"). Each afternoon at 14:00 in the
-person's own time zone, one email listing **the tasks given to them since the last one** — new
-tasks, or ones handed to them later — that are **not done yet**, soonest deadline first, each
-with its deadline, priority, event and who asked (or *Added by Claude*). A task they added for
-themselves is not listed. Nothing is sent on a quiet day, and never twice in a day. A tick on
-*My profile*, *My new tasks at 14:00*; **off for everyone to start with, switched on for Ami**.
+Each task shows its deadline, whether it is in progress, priority, event and who asked (or *Added
+by Claude*). A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
+all three parts are empty, and never twice in a day. A tick on *My profile*, *A morning email at
+8:00*, turns it off (on for everyone). The separate 14:00 tasks email of the same morning
+(2026-12-07, for Ami) was folded into it the same day. The Friday email of overdue payments
+(§7.1) moved to 8:00 with it.
 
-**The scheduled run.** Every hour the system sends the morning summaries and the 14:00 task emails due at that hour.
+**The scheduled run.** Every hour the system sends the morning emails due at that hour.
 Once a day, at 06:00 UTC, it also writes the *due tomorrow* and *overdue* notifications into
 the bell (before the summaries of that hour) and catches up the connected Gmail. Run twice, it
 sends and writes nothing twice.
@@ -838,7 +849,7 @@ of several) — and *How this works* on the Sales requests page goes straight to
   **a full import from monday.com** (every client and contact, and all the LA28 work), so it
   should all be found in OS; the daily habit (the
   bell, my tasks, the Updates feed); how people are told (an email at once only when
-  `@mentioned`, everything else in the bell and the 7:00 morning summary, §2.9); where things
+  `@mentioned`, everything else in the bell and the 8:00 morning email, §2.9); where things
   live, menu by menu (contractors on each event's Contractors tab); team tags; five house rules;
   the onboarding call (no presenter named — it is for a large team); and that
   this is the first launch — notifications and more still being worked through — so problems
@@ -5589,7 +5600,7 @@ and on the day* — or, in red, that nobody gets them while it has no account ma
 reminder goes once (into the bell, and by email at once, but not again in the morning
 summary); a deadline added late gets only the nearest reminder reached (a payment due in
 five days: one email now, then on the day); a date that changes is reminded about afresh.
-They are written once a day at 06:00 UTC. **Every Friday at 7:00** in their own time, each
+They are written once a day at 06:00 UTC. **Every Friday at 8:00** in their own time, each
 account manager also gets **one email of the payments overdue** on their contracts — not
 paid, the due date gone — with the amount, how late and the status; nothing on a week with
 none. *No email* on *My profile* stops both.
@@ -6026,7 +6037,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.8 Rate periods | **Built** | A pre rate, the event rate and a post rate in one change — on the stock sheet and in a sales request's Add rooms; all or nothing, one ledger entry per period |
 | §4.11 Editing an offer | **Built** (2026-11-18) | *Edit the offer* on an open offer: rooms, dates, rates, hold date and terms; changed rooms released and re-blocked in one all-or-nothing step; a hand-edited agreement flagged to check |
 | §3.10 / §4.11 Cancellation by rooms, terms in words | **Built** (2026-11-18) | A cut-off can be a number of rooms (with an optional room type) that may be cancelled until a date, free or for a fee; or a term in words with or without a date; on quotations and offers, written into the agreement, carried to the contract (words without a date as notes) |
-| §7.1 Deadline reminders | **Built** (2026-11-20) | The contract's account manager is emailed 1 month, 1 week and on the day of each payment due date and cancellation deadline until paid or handled — the days changeable per contract under Edit (ticks + other days), the manager changeable; every Friday at 7:00 their time, one email of their overdue payments. Since 2026-11-24 (staging) each carries the contract's invoice and payment instructions — where the invoice goes — which also show under each payment on the Payments sheet |
+| §7.1 Deadline reminders | **Built** (2026-11-20) | The contract's account manager is emailed 1 month, 1 week and on the day of each payment due date and cancellation deadline until paid or handled — the days changeable per contract under Edit (ticks + other days), the manager changeable; every Friday at 8:00 their time (7:00 until 2026-12-07), one email of their overdue payments. Since 2026-11-24 (staging) each carries the contract's invoice and payment instructions — where the invoice goes — which also show under each payment on the Payments sheet |
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
 | §7.1 Buying and selling under a contract | **Built** | Buy offers the hotel's supplier contract and Sell the client's contract, both optional since 2026-10-02, on the stock sheet and from a sales request; new ones added on the spot; nights carry their contracts in the panel, ledger and undo |

@@ -16,7 +16,7 @@ export function NotificationBell() {
   const router = useRouter();
   const utils = api.useUtils();
   const mine = api.notification.mine.useQuery(undefined, { refetchInterval: 30_000 });
-  // Keep their time zone as the browser reports it, so the morning summary comes at 7:00 their time.
+  // Keep their time zone as the browser reports it, so the morning summary comes at 8:00 their time.
   const summary = api.notification.summary.useQuery(undefined, { staleTime: 10 * 60_000 });
   const setZone = api.notification.setTimeZone.useMutation();
   useEffect(() => {
@@ -183,36 +183,11 @@ export function EmailPreferenceCard() {
         })}
       </div>
       <SummaryChoice />
-      <TaskDigestChoice />
     </div>
   );
 }
 
-/** The 14:00 email of new tasks given to them (the owner, 2026-12-07). */
-function TaskDigestChoice() {
-  const utils = api.useUtils();
-  const digest = api.notification.taskDigest.useQuery();
-  const save = api.notification.setTaskDigest.useMutation({ onSuccess: () => void utils.notification.taskDigest.invalidate() });
-  return (
-    <label className="border-ink-200/60 mt-4 flex cursor-pointer items-start gap-3 border-t pt-4">
-      <input
-        type="checkbox"
-        className="accent-brand-500 mt-0.5 h-4 w-4"
-        checked={digest.data ?? false}
-        disabled={digest.data === undefined || save.isPending}
-        onChange={(e) => save.mutate({ on: e.target.checked })}
-      />
-      <span>
-        <span className="text-ink-900 block text-[13px] font-medium">My new tasks at 14:00</span>
-        <span className="text-ink-500 block text-xs font-light">
-          One email each afternoon listing the tasks given to you since the day before that are not done yet — nothing on a quiet day. At 14:00 your time.
-        </span>
-      </span>
-    </label>
-  );
-}
-
-/** The morning summary at 7:00 their own time (the owner, 2026-11-17). */
+/** The morning email at 8:00 their own time (the owner, 2026-11-17; 8:00 and with their tasks since 2026-12-07). */
 function SummaryChoice() {
   const utils = api.useUtils();
   const summary = api.notification.summary.useQuery();
@@ -228,9 +203,9 @@ function SummaryChoice() {
         onChange={(e) => save.mutate({ on: e.target.checked })}
       />
       <span>
-        <span className="text-ink-900 block text-[13px] font-medium">A morning summary at 7:00</span>
+        <span className="text-ink-900 block text-[13px] font-medium">A morning email at 8:00</span>
         <span className="text-ink-500 block text-xs font-light">
-          One email each morning with what is still unread in your bell since the day before — nothing on a quiet day. At 7:00 your time ({zone.replace(/_/g, " ")}).
+          One email each morning: the tasks given to you since the day before at the top, then what is still unread in your bell, then your other open tasks. At 8:00 your time ({zone.replace(/_/g, " ")}).
         </span>
       </span>
     </label>

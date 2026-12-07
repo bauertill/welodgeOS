@@ -13,6 +13,16 @@ import { api } from "~/trpc/react";
 export function TeamDirectory({ myId }: { myId: string }) {
   const router = useRouter();
   const people = api.user.directory.useQuery(undefined, { refetchInterval: presencePollMs });
+  const utils = api.useUtils();
+  // Admins add and remove team members and make others admins (the owner, 2026-12-07).
+  const amAdmin = people.data?.find((person) => person.id === myId)?.admin ?? false;
+  const refresh = () => {
+    void utils.user.directory.invalidate();
+    void utils.user.removedMembers.invalidate();
+    void utils.user.list.invalidate();
+  };
+  const remove = api.user.removeMember.useMutation({ onSuccess: refresh, onError: (error) => window.alert(error.message) });
+  const setAdmin = api.user.setAdmin.useMutation({ onSuccess: refresh, onError: (error) => window.alert(error.message) });
   const openDirect = api.chat.openDirect.useMutation({
     onSuccess: ({ id }) => router.push(`/messages/${id}`),
   });
@@ -32,6 +42,7 @@ export function TeamDirectory({ myId }: { myId: string }) {
               <p className="text-ink-900 font-medium">
                 {personName(person)}
                 {person.id === myId && <span className="text-ink-500 font-light"> (you)</span>}
+                {person.admin && <span className="bg-brand-50 text-brand-700 ml-2 rounded-full px-2 py-0.5 align-middle text-[10px] font-medium">Admin</span>}
               </p>
               <p className="text-ink-500 text-xs font-light">
                 {presenceLabels[person.presence]}
@@ -72,7 +83,7 @@ export function TeamDirectory({ myId }: { myId: string }) {
           </dl>
 
           {person.id !== myId && (
-            <div className="mt-auto pt-4">
+            <div className="mt-auto flex flex-wrap items-center gap-3 pt-4">
               <Button
                 type="button"
                 variant="secondary"
@@ -81,6 +92,29 @@ export function TeamDirectory({ myId }: { myId: string }) {
               >
                 Message
               </Button>
+              {amAdmin && (
+                <>
+                  <button
+                    type="button"
+                    disabled={setAdmin.isPending}
+                    onClick={() => setAdmin.mutate({ userId: person.id, on: !person.admin })}
+                    className="text-brand-700 text-xs hover:underline disabled:opacity-50"
+                  >
+                    {person.admin ? "Not an admin" : "Make admin"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={remove.isPending}
+                    onClick={() =>
+                      window.confirm(`Remove ${personName(person)} from the team? They are signed out now and cannot sign in again, Claude can no longer work for them, and they get no more emails. Their tasks and history stay.`) &&
+                      remove.mutate({ userId: person.id })
+                    }
+                    className="text-xs text-[#c03654] hover:underline disabled:opacity-50"
+                  >
+                    Remove from team
+                  </button>
+                </>
+              )}
             </div>
           )}
         </Card>
