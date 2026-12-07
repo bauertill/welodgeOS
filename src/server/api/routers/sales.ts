@@ -403,7 +403,7 @@ async function roomsFor(
       slotNumber: true,
       roomNights: {
         where: { eventId: input.eventId, date: { gte: input.checkIn, lt: input.checkOut } },
-        select: { salesState: true, clientId: true, acquisitionState: true },
+        select: { salesState: true, clientId: true, acquisitionState: true, requests: { where: { clientId: input.clientId }, select: { id: true } } },
       },
     },
   });
@@ -426,7 +426,10 @@ async function roomsFor(
   return slots.filter((slot) => slot.slotNumber <= category.unitCount || slot.roomNights.length > 0).map((slot) => {
     const present = slot.roomNights.length === nightCount;
     const heldByOther = slot.roomNights.some((night) => hard(night.salesState) && night.clientId !== input.clientId);
-    const theirs = slot.roomNights.some((night) => hard(night.salesState) && night.clientId === input.clientId);
+    // The client's own: held by them, or already requested for them — so the lines of one offer
+    // land on different rooms, not all on the same few (2026-12-07: Paramount's 16 rooms were
+    // requested line by line onto rooms #1–#6, and blocking them blocked only those six).
+    const theirs = slot.roomNights.some((night) => (hard(night.salesState) && night.clientId === input.clientId) || night.requests.length > 0);
     return {
       slotId: slot.id,
       slotNumber: slot.slotNumber,

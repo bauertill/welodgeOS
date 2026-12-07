@@ -2972,7 +2972,10 @@ be held by hand on the stock sheet for the request.
   landed one room over and looked like 11 rooms instead of 10); then bought ones, then the
   lowest room numbers. The
   message afterwards names them (*"Blocked 4 rooms (#1, #2, #3, #4) — 32 room-nights"*). A
-  room this client already holds on any of those nights is not picked again. If not enough
+  room this client already holds **or has already requested** on any of those nights is not
+  picked again — so an offer's lines, requested one after the other, each get their own rooms
+  (fixed 2026-12-07: Paramount's seven lines, 16 rooms at peak, were all requested onto rooms
+  #1–#6, and blocking them blocked only 228 of the 516 room-nights). If not enough
   are free, nothing is done, and it says how many are.
 - **Each row of the card** is one room category in one state — requested, blocked, sold or
   cancelled — with how many rooms and room-nights, the stay from first check-in to last
