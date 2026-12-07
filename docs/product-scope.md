@@ -4652,7 +4652,14 @@ leave that day.
 them yet, or nights past the end of a stay. Any change — sell, block, buy, take an option —
 applies to the whole selection, blank cells included, as **one step, all or nothing**: if
 the change is refused for any night (a night already sold to someone else, a block to
-extend that is not there), nothing changes anywhere (§3.6). Only rooms of properties on the
+extend that is not there), nothing changes anywhere (§3.6). **Except when lifting or
+extending** (the owner, 2026-12-07: "when i highlight an entire booking, even if it has
+different dates… If im releasing of course its only that which we have blocked"): *Release the
+client's hold*, *Cancel the sale*, *Extend the block* and *Extend the option* act on the nights
+in the selection that have that hold, sale, block or option, and **leave the empty nights
+around them alone** — so one rectangle over a booking with ragged dates releases it in one go.
+The message counts only the rooms and nights changed. Only when none of the selected nights has
+it is the change refused, with the reason. Only rooms of properties on the
 event's list can be used. Extending a sale into nights we
 have not yet bought from the hotel is allowed — it is a real situation — and those nights
 carry the red *needs attention* mark until they are bought. A
