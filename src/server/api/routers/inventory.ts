@@ -107,6 +107,14 @@ function refuse(problems: Problem[]): never {
   });
 }
 
+/** Actions that only touch the nights that have the thing they act on; the rest of a selection is skipped. */
+const skipsEmpty: Partial<Record<string, (night: { salesState: string; acquisitionState: string }) => boolean>> = {
+  RELEASE_HOLD: (night) => night.salesState !== "NONE",
+  CANCEL_SALE: (night) => night.salesState === "SOLD",
+  EXTEND_BLOCK: (night) => night.salesState === "BLOCKED",
+  EXTEND_OPTION: (night) => night.acquisitionState === "OPTION",
+};
+
 /** One night, one reason it cannot be changed. */
 type Problem = { room: string; date: Date; reason: string };
 
@@ -317,11 +325,19 @@ export async function applyInventoryChange(tx: Prisma.TransactionClient, actorId
         });
       }
 
-      const nights = await tx.roomNight.findMany({
+      const loaded = await tx.roomNight.findMany({
         where: inRange,
         include: nightInclude,
         orderBy: [{ slotId: "asc" }, { date: "asc" }],
       });
+      // Releasing, cancelling or extending acts on what is there (the owner, 2026-12-07: "when i
+      // highlight an entire booking, even if it has different dates… If im releasing of course its
+      // only that which we have blocked"): the empty nights a rectangle takes in around a booking
+      // with ragged dates are left out, not refused. Only when none of them has it is it refused.
+      const onlyThose = skipsEmpty[action];
+      const relevant = onlyThose ? loaded.filter(onlyThose) : loaded;
+      const nights = relevant.length ? relevant : loaded;
+      const skipped = loaded.length - nights.length;
 
       const problems: Problem[] = [];
       const client = input.clientId
@@ -566,7 +582,8 @@ export async function applyInventoryChange(tx: Prisma.TransactionClient, actorId
 
       const data = buildUpdate(action, input);
       const period = `${formatDay(checkIn)} – ${formatDay(checkOut)}`;
-      const rooms = `${slotIds.length} ${slotIds.length === 1 ? "room" : "rooms"}`;
+      const roomCount = new Set(nights.map((night) => night.slotId)).size;
+      const rooms = `${roomCount} ${roomCount === 1 ? "room" : "rooms"}`;
 
       // A request is a claim on a *different* table (`RoomNightRequest`), not
       // a field on the night itself — nothing here to snapshot, so undo isn't
@@ -676,7 +693,7 @@ export async function applyInventoryChange(tx: Prisma.TransactionClient, actorId
         await settleAcquireTasks(tx, { eventId, propertyIds: [...new Set(touched.map((slot) => slot.category.propertyId))], actorId });
       }
 
-      return { nights: ids.length, rooms: slotIds.length, added };
+      return { nights: ids.length, rooms: roomCount, added, skipped };
 }
 
 type Period = { checkIn: Date; checkOut: Date; priceCents: number; currency: string };
