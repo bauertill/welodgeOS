@@ -658,6 +658,7 @@ about what they did themselves.
 | A hotel sends its own form — its details or the guest information (§3.9, §6.8) | Whoever looks after the property on the event — **emailed** since 2026-11-27 |
 | Someone is `@mentioned` in an update or a reply (§2.6, 2026-11-17) | Each person mentioned — **emailed** |
 | A team tag (`@LA`, §2.7) is written in any of the above | Each of its members, as if mentioned by name — **emailed** |
+| Meeting feedback, a call summary or site inspection feedback is posted (§2.6, the owner 2026-12-07), or a site visit report (§3.12) | Every member of the **LA** team tag, apart from whoever wrote it — **emailed**. A plain note tells nobody; an edit tells nobody again |
 | Someone replies to an update (§2.6) | Whoever wrote the update and whoever replied before, apart from those mentioned |
 | A contract's payment is due, or a cancellation deadline comes — 1 month, 1 week and on the day unless changed on the contract (§7.1, 2026-11-20) | The contract's account manager — **emailed** |
 | Friday 7:00, their own time — payments overdue on their contracts (§7.1, 2026-11-20) | Each account manager with any — **one email** |

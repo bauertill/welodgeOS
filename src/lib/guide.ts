@@ -284,7 +284,7 @@ export const guideSections: GuideSection[] = [
     points: [
       "**Follow-ups** due today or overdue are red; the note above the list counts them and can show only those.",
       "After every contact, set the **next follow-up date** and the **next step** in words: \"Send the rate card on Friday\".",
-      "Write an **Update** after every meeting or call (*+ Meeting feedback*, *+ Call summary*). It shows on the client's page too.",
+      "Write an **Update** after every meeting or call (*+ Meeting feedback*, *+ Call summary*). It shows on the client's page too, and the **@LA** team gets an email.",
       "Read the **Emails** tab before calling a client. *Sync now* fetches the newest.",
       "**Hand a request over**: in the list, click the manager's initials (like **VB**) and pick a colleague. Nobody is notified — tell them.",
       "**Close** a request with *Mark as… → Lost/Declined* and the reason: *Not interested*, *Declined*, *No reply* or *Released* — or click **Not interested** at the end of its row in the list. *Reopen* brings it back.",
