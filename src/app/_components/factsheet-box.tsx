@@ -66,9 +66,9 @@ export function FactsheetList({ propertyId, openedFrom }: { propertyId?: string;
       {sheets.data && sheets.data.length > 0 && shown.length === 0 && <p className="text-ink-500 text-xs font-light">No factsheet matches “{search.trim()}”.</p>}
       {shown.length > 0 && (
         <ul className="divide-ink-200/50 divide-y overflow-hidden rounded-xl border border-ink-200/60 bg-white">
-          {shown.map((sheet) => (
-            <FactsheetRow key={sheet.id} sheet={sheet} showProperty={!propertyId} onEdit={() => setEditing(sheet.id)} />
-          ))}
+          {propertyId
+            ? shown.map((sheet) => <FactsheetRow key={sheet.id} sheet={sheet} onEdit={() => setEditing(sheet.id)} />)
+            : byProperty(shown).map((group) => <PropertyFactsheets key={group[0]!.property.id} sheets={group} onEdit={setEditing} />)}
         </ul>
       )}
       {making && (
@@ -84,7 +84,52 @@ export function FactsheetList({ propertyId, openedFrom }: { propertyId?: string;
   );
 }
 
-function FactsheetRow({ sheet, showProperty, onEdit }: { sheet: Listed; showProperty: boolean; onEdit: () => void }) {
+/** The factsheets by property, in the order the first of each comes (last changed first). */
+function byProperty(sheets: Listed[]) {
+  const groups = new Map<string, Listed[]>();
+  for (const sheet of sheets) groups.set(sheet.property.id, [...(groups.get(sheet.property.id) ?? []), sheet]);
+  return [...groups.values()];
+}
+
+const whoFor = (sheet: Listed) => (sheet.client ? sheet.client.name : "General");
+
+/**
+ * Marketing's row for one property (the owner, 2026-12-07: "the property name as the bold, …
+ * a dropdown from here with the different clients, or the general"): the dropdown picks which
+ * of its factsheets the row's link and buttons are for.
+ */
+function PropertyFactsheets({ sheets: unsorted, onEdit }: { sheets: Listed[]; onEdit: (id: string) => void }) {
+  // The general one first, then by client.
+  const sheets = [...unsorted].sort((a, b) => Number(Boolean(a.client)) - Number(Boolean(b.client)) || whoFor(a).localeCompare(whoFor(b)));
+  const [pickedId, setPicked] = useState(sheets[0]!.id);
+  const sheet = sheets.find((one) => one.id === pickedId) ?? sheets[0]!;
+  const heading = (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="text-ink-900 text-[14px] font-semibold">{sheet.property.name}</span>
+      {sheet.property.city && <span className="text-ink-500 text-xs font-light">{sheet.property.city}</span>}
+      {sheets.length > 1 ? (
+        <select
+          value={sheet.id}
+          onChange={(e) => setPicked(e.target.value)}
+          aria-label="Which factsheet"
+          className="border-ink-200 text-ink-900 rounded-full border bg-white px-3 py-1 text-xs"
+        >
+          {sheets.map((one) => (
+            <option key={one.id} value={one.id}>
+              {whoFor(one)}
+              {one.name !== whoFor(one) && one.name !== `For ${whoFor(one)}` ? ` — ${one.name}` : ""}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="bg-ink-100 text-ink-700 rounded-full px-3 py-1 text-xs">{whoFor(sheet)}</span>
+      )}
+    </div>
+  );
+  return <FactsheetRow sheet={sheet} heading={heading} onEdit={() => onEdit(sheet.id)} />;
+}
+
+function FactsheetRow({ sheet, heading, onEdit }: { sheet: Listed; heading?: React.ReactNode; onEdit: () => void }) {
   const utils = api.useUtils();
   const changed = () => (void utils.factsheet.list.invalidate(), void utils.audit.invalidate());
   const off = api.factsheet.switchOff.useMutation({ onSuccess: changed });
@@ -98,18 +143,16 @@ function FactsheetRow({ sheet, showProperty, onEdit }: { sheet: Listed; showProp
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <div className="min-w-0">
-          <button type="button" onClick={onEdit} className="text-ink-900 hover:text-brand-700 text-[14px] font-medium hover:underline">
-            {sheet.name}
-          </button>
-          <span className="text-ink-500 ml-2 text-xs font-light">
-            {[showProperty ? [sheet.property.name, sheet.property.city].filter(Boolean).join(", ") : null, sheet.client ? `for ${sheet.client.name}` : "general", sheet.event?.name]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </div>
+        {heading ?? (
+          <div className="min-w-0">
+            <button type="button" onClick={onEdit} className="text-ink-900 hover:text-brand-700 text-[14px] font-medium hover:underline">
+              {sheet.name}
+            </button>
+            <span className="text-ink-500 ml-2 text-xs font-light">{[sheet.client ? `for ${sheet.client.name}` : "general", sheet.event?.name].filter(Boolean).join(" · ")}</span>
+          </div>
+        )}
         <span className="text-ink-500 text-xs font-light">
-          {url ? `Link made ${formatDate(sheet.madeAt!)}` : "No link yet"} · changed {formatDate(sheet.updatedAt)}
+          {[heading ? sheet.event?.name : null, url ? `Link made ${formatDate(sheet.madeAt!)}` : "No link yet", `changed ${formatDate(sheet.updatedAt)}`].filter(Boolean).join(" · ")}
         </span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

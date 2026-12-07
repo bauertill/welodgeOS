@@ -919,10 +919,12 @@ factsheets for different clients. The same property but different pics maybe, or
 Getting Around." **Marketing** in the menu opens a panel, as Events, Sales and Finances do (the
 owner, 2026-12-07: "can it rather have a panel like this with the 2 options"), with two pages:
 
-- **Factsheets** — every factsheet (§3.10), last changed first: its name, the property and city,
-  the client it is for or *general*, the event whose places it lists, whether its link is made,
-  and *Copy link*, *Open*, *Edit*, *Switch the link off* and *Delete* (after a yes; its link stops
-  working). A search box narrows it by property, client or name. **+ New factsheet** asks for the
+- **Factsheets** — **one row per property**, the property's name in bold (the owner, 2026-12-07:
+  "the property name as the bold, … a dropdown from here with the different clients, or the
+  general"), last changed first. Beside it, **a dropdown of its factsheets** — *General* first, then
+  each client's — picks which one the row is about: the event whose places it lists, whether its
+  link is made, and *Copy link*, *Open*, *Edit*, *Switch the link off* and *Delete* (after a yes;
+  its link stops working). A property with one factsheet shows which it is instead of a dropdown. A search box narrows it by property, client or name. **+ New factsheet** asks for the
   **property** (type to find it), the **client** it is for (none: a general one) and a **name**
   for the team (empty: *For <client>* or *General*); if the property has factsheets already, it
   can **start as a copy** of one of them. Then the editor opens.
