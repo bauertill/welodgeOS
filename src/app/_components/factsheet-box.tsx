@@ -428,9 +428,6 @@ function Editor({ data, openedFrom, onClose }: { data: Loaded; openedFrom?: stri
                 Back to the property&apos;s amenities
               </button>
             )}
-            <Field label="Last line">
-              <Input value={content.closing ?? ""} onChange={(e) => set({ closing: e.target.value })} placeholder={DEFAULT_CLOSING} maxLength={120} />
-            </Field>
           </Section>
 
           <Section title="Cover photo">
@@ -481,7 +478,8 @@ function Editor({ data, openedFrom, onClose }: { data: Loaded; openedFrom?: stri
             ) : (
               <>
               <Input value={placeSearch} onChange={(e) => setPlaceSearch(e.target.value)} placeholder="Search places — a venue, a station, a beach…" />
-              <div className="border-ink-200/60 max-h-64 overflow-y-auto rounded-lg border bg-white">
+              {/* Four places in view, the rest a scroll away (the owner, 2026-12-07). */}
+              <div className="border-ink-200/60 max-h-[132px] overflow-y-auto rounded-lg border bg-white">
                 {shownPlaces.length === 0 && <p className="text-ink-500 px-3 py-2 text-xs font-light">No place matches “{placeSearch.trim()}”.</p>}
                 {shownPlaces
                   .map((place) => {
@@ -507,6 +505,10 @@ function Editor({ data, openedFrom, onClose }: { data: Loaded; openedFrom?: stri
               </div>
               </>
             )}
+          </Section>
+
+          <Section title="Last line" hint="Under the photo beside Getting around, at the end of the factsheet.">
+            <Input value={content.closing ?? ""} onChange={(e) => set({ closing: e.target.value })} placeholder={DEFAULT_CLOSING} maxLength={120} aria-label="Last line" />
           </Section>
 
           <div className="bg-white/95 sticky bottom-0 flex items-center gap-3 py-3">

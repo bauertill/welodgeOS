@@ -2029,7 +2029,9 @@ stack of cards:
        list follows the event chosen in the editor at once; changing the event clears the
        ticks. **A search box above the list** (the owner, 2026-12-07: "can we search here")
        narrows it to the places whose name has every word typed; the ticked ones stay in
-       view whatever is typed.
+       view whatever is typed. The list shows four places at a time and scrolls; the
+       editor's *Last line* box comes after it, at the end, where the line is printed
+       (the owner, 2026-12-07).
     **What the team can change**, each kept on the property: the title, the line under it
     (OS's: the address, or for apartments their number and the address), *About it* (OS's:
     the words from its latest rate card, §4.11), *What's included* one per line (OS's: its
