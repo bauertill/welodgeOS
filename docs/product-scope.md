@@ -4580,6 +4580,14 @@ top, what was in view stays in view, and the From and Until boxes follow. Scroll
 rooms never changes the dates. The boxes, the period chips and *Back to event dates* still set
 the window directly.
 
+**Zoom** (the owner, 2026-12-07: "the ability to zoom out on the inventory… hold CMD and scroll
+to zoom out"). Holding **⌘** (Ctrl on Windows) and scrolling over the sheet — or pinching on a
+trackpad — draws the whole sheet smaller or larger, from 30% to 150%; the date under the pointer
+stays where it is, and the browser's own page zoom is left alone. **− / 100% / +** beside the
+dates do the same, and *100%* puts it back. Zoomed out, the sheet adds days on the right until
+it fills the width (up to two years). Selecting, dragging and the side panel work the same at
+any zoom. The zoom is remembered in this browser.
+
 **Changing the dates.** A new date takes effect once it has stopped changing for half a
 second and is a whole date, and the sheet stays on screen while it reloads. So the
 browser's calendar can be used as it is meant to: its month arrows move a month at a time
