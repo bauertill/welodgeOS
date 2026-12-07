@@ -2289,6 +2289,30 @@ each property it covers.
 quick note; the report is the full record.* A "✨ Write it with Claude" button inside OS waits
 for an Anthropic key on the live site.
 
+### 3.13 Reports
+
+> **Built** (2026-12-07). The owner: "we need to have a space where we store reports. Sometimes
+> we go explore areas and have feedback reports. This is on the Event, can we make a space for
+> this please."
+
+An event's **Reports** tab (between Operations and Event details) holds the team's **feedback
+reports** — mostly from exploring an area: the neighbourhoods, transport, food, safety, how
+far things are. Unlike a site visit report (§3.12) it is not about particular properties, so it
+belongs to the event, not to a property.
+
+A report has a **title**, the **day** it was explored, the **area** in words ("Santa Monica,
+Venice Beach"), **who went** in words (left empty, its author is shown), the **report** itself
+as free text — a web address in it opens as a link, a Dropbox one as *Dropbox folder ↗* — and
+any number of **files and links**: a file uploaded (up to 100 MB, kept in the site's private
+file store, §2.8, opened by someone signed in) or a link pasted (Dropbox, Google Drive…).
+
+The tab lists the reports, the latest day first, each with its first lines and its files;
+a search box finds a report by any word in it. A click opens it in full in a popup, with
+*Edit*. **+ New report** opens the form in a popup; *Delete* is inside *Edit*, with a confirm.
+Anyone signed in can add, change and delete a report; each of those is in the event's Log.
+
+*Not built yet: posting a report through Claude, as site visit reports are (§2.10).*
+
 ## 4. Phase 2 — Acquisition & Sales
 
 ### 4.1 The acquisition axis (supply)
@@ -5990,6 +6014,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.5 Staging | **Built** | https://staging.welodge.net, from the `staging` branch, on a branch of the live database that is reset to the live data every night at midnight UTC |
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |
 | §3.11 Contractors | **Built** (2026-11-19) | A Contractors tab per event — each contractor belongs to one event (no menu item since the same day); each with what it does, contacts, contracting details, properties it serves among the event's (shown on the property too), supplier contracts and payments, tasks and updates (board's Other providers tab); quotes (accepted → its contract) and files and links (2026-11-26); Claude can add and fill in contractors, their quotes and links (2026-11-26) |
+| §3.13 Reports | **Built** (2026-12-07) | A Reports tab per event: feedback reports from exploring an area — title, day, area, who went, the report, files uploaded and links; listed latest first with a search, read in a popup, added and edited in a popup, in the event's Log. Not yet through Claude |
 | §3.12 Site visit reports | **Built** (2026-11-26) | One visit to one or several properties: verdict per place, at a glance, room by room, issues and needs with video times, videos; a Site visits tab on each property and the provider, full-size report in Alex's layout, printable; verdict badge on the properties board; written on the site or posted by Claude. In-OS Claude writer waits on the AI key |
 | §2.6 Updates board | **Built** (2026-11-17) | Menu item with a red count; tabs Client · Accommodation · Other providers · For the team; one update shown on the board and on each page it is about, as links; several at once; hotel-chain updates (also on its properties, *via*); other providers by name; filters from existing records and text search, kept; *New* since last looked; *Notify* (emailed); Google Drive link as the file. File uploads **not built** |
 | §2.6 Update kinds and templates | **Built** | Note, Meeting feedback, Call summary, Site inspection feedback (properties only); date it took place; template headings drafted — to be replaced by the monday.com ones. Emails from contacts in the feed not built (needs the Gmail link) |

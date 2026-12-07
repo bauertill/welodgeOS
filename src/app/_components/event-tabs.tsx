@@ -27,6 +27,8 @@ const tabs = [
   { slug: "contractors", label: "Contractors", hint: "The furniture, cleaning and other companies working on it" },
   // Getting apartments ready for check-in: inspections and defects (doc §6.10, 2026-11-26).
   { slug: "operations", label: "Operations", hint: "Apartments to get ready: inspections and defects" },
+  // Feedback from exploring the event's areas (doc §3.13, the owner 2026-12-07).
+  { slug: "reports", label: "Reports", hint: "Feedback reports from exploring its areas" },
   // Last since 2026-10-13: set up once, rarely read.
   { slug: "details", label: "Event details", hint: "The event, its team and its places of interest" },
 ] as const;

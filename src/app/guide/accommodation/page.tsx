@@ -198,6 +198,7 @@ const work: [string, string, string][] = [
   ["Find a property worth a look", "Properties → Scout a new property (it lands in Prospect)", "“Add this hotel to LA28 as a prospect: [link]”"],
   ["Contact it, wait to hear back", "Drag it to Reached out", "On the board, by hand"],
   ["Visit it", "Property → Site visits → + New site visit report", "Paste your notes and video links; Claude posts the report"],
+  ["Explore an area", "The event's Reports tab → + New report: the area, who went, what you saw, files and links", "—"],
   ["Photos and videos", "Property → Media: drop them in, or pick from the Dropbox folder", "—"],
   ["Meet a provider or landlord", "The event's Providers tab → their page → Updates (shown on each of its properties too)", "“Post a call summary on the provider [name]…”"],
   ["Share news or an insight", "Property → Updates, tagging @Name or @LA", "“Post an update on [property] and tag @LA”"],
