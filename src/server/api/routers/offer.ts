@@ -285,6 +285,29 @@ async function blockOfferRooms(
   return blocked;
 }
 
+/**
+ * An offer's room types that hold fewer room-nights for the client than its
+ * lines ask for — released or withdrawn on the stock sheet since it was made.
+ */
+async function shortOf(
+  db: Prisma.TransactionClient | PrismaClient,
+  offer: { salesRequestId: string; lines: { categoryId: string; rooms: number; checkIn: Date; checkOut: Date; category: { name: string } }[] },
+) {
+  const wanted = new Map<string, { name: string; nights: number }>();
+  for (const line of offer.lines) {
+    const now = wanted.get(line.categoryId) ?? { name: line.category.name, nights: 0 };
+    now.nights += line.rooms * nightsBetween(line.checkIn, line.checkOut);
+    wanted.set(line.categoryId, now);
+  }
+  const short: { categoryId: string; name: string }[] = [];
+  for (const [categoryId, { name, nights }] of wanted) {
+    const blocked = await db.roomNight.count({ where: { salesRequestId: offer.salesRequestId, salesState: "BLOCKED", slot: { categoryId } } });
+    const requested = await db.roomNightRequest.count({ where: { salesRequestId: offer.salesRequestId, roomNight: { slot: { categoryId } } } });
+    if (blocked + requested < nights) short.push({ categoryId, name });
+  }
+  return short;
+}
+
 /** The offer's rooms let go, however they are held: blocks released, requests withdrawn. */
 async function letGo(tx: Prisma.TransactionClient, actorId: string, salesRequestId: string, categoryIds: Iterable<string>) {
   for (const categoryId of new Set(categoryIds)) {
@@ -554,7 +577,7 @@ export const offerRouter = createTRPCRouter({
         (one) => one.roomNight.slot.categoryId,
       ),
     );
-    return offers.map((offer) => ({
+    return Promise.all(offers.map(async (offer) => ({
       ...offer,
       totalCents: offerTotal(offer.lines, offer.extras),
       /** Options the client chooses between, each with its own total — none once chosen. */
@@ -563,8 +586,61 @@ export const offerRouter = createTRPCRouter({
         : null,
       runOut: offer.status === "OPEN" && offer.validUntil < now,
       roomsRequested: offer.status === "OPEN" && offer.lines.some((line) => requested.has(line.categoryId)),
-    }));
+      /** Room types whose rooms are no longer all held for the client — released or withdrawn on the stock sheet (2026-12-07). */
+      roomsLetGo: offer.status === "OPEN" && !offer.options ? await shortOf(ctx.db, offer) : [],
+    })));
   }),
+
+  /**
+   * Take an open offer's rooms again after some were let go on the stock sheet
+   * (the owner, 2026-12-07): what is left of each short room type is let go and
+   * the offer's lines taken afresh — blocked when the agreement has gone or the
+   * rest of the offer is blocked, requested otherwise. All or nothing.
+   */
+  retake: protectedProcedure.input(z.object({ id: z.string() })).mutation(({ ctx, input }) =>
+    ctx.db.$transaction(
+      async (tx) => {
+        const actorId = ctx.session.user.id;
+        const offer = await tx.offer.findUniqueOrThrow({
+          where: { id: input.id },
+          include: { lines: { orderBy: { position: "asc" }, include: { category: { select: { name: true, property: { select: { name: true } } } } } } },
+        });
+        if (offer.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "Only an open offer's rooms can be taken again." });
+        choiceFirst(offer);
+        const short = await shortOf(tx, offer);
+        if (!short.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing to take — all of this offer's rooms are still held." });
+        let firm = Boolean(offer.agreementSentOn);
+        for (const categoryId of new Set(offer.lines.map((line) => line.categoryId)))
+          if (!short.some((one) => one.categoryId === categoryId) && (await heldAs(tx, offer.salesRequestId, categoryId)) === "BLOCKED") firm = true;
+        await letGo(tx, actorId, offer.salesRequestId, short.map((one) => one.categoryId));
+        try {
+          await takeRooms(
+            tx,
+            actorId,
+            offer.salesRequestId,
+            offer.lines
+              .filter((line) => short.some((one) => one.categoryId === line.categoryId))
+              .map((line) => ({ categoryId: line.categoryId, rooms: line.rooms, checkIn: dayKey(line.checkIn), checkOut: dayKey(line.checkOut), rateCents: line.rateCents })),
+            offer.currency,
+            dayKey(offer.validUntil),
+            firm,
+          );
+        } catch (error) {
+          const why = (error instanceof Error ? error.message : "").replace(/^Nothing was changed\.\s*/, "").replace(/\.$/, "");
+          throw new TRPCError({ code: "BAD_REQUEST", message: `Nothing was changed — the rooms could not be taken again: ${why || "they are no longer free"}. Edit the offer to fit what is free.` });
+        }
+        if (firm) await tx.salesRequest.update({ where: { id: offer.salesRequestId }, data: { blockedUntil: offer.validUntil } });
+        await logAudit(tx, {
+          actorId,
+          entity: "SalesRequest",
+          entityId: offer.salesRequestId,
+          summary: `Offer's rooms taken again (${short.map((one) => one.name).join(", ")}) — ${firm ? `blocked until ${formatDate(offer.validUntil)}` : "requested"}`,
+        });
+        return { firm, roomTypes: short.map((one) => one.name) };
+      },
+      { timeout: 60_000 },
+    ),
+  ),
 
   /**
    * Make an offer: its rooms are requested for the client — blocked only once

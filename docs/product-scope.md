@@ -3770,7 +3770,16 @@ follow-up and the signing come next and are not built yet (§12).
   same way *Mark as sent* would — the agreement need not have gone. It is not shown once they are
   blocked. Signed, or vouched for by trust guarantee, before the agreement was marked sent: the
   requested rooms are sold all the same. An offer made before 2026-11-20 had its rooms blocked
-  already, and keeps them so.
+  already, and keeps them so. **Rooms let go on the stock sheet** (the owner, 2026-12-07): when a
+  room type holds fewer room-nights for the client — blocked plus requested — than the offer's lines
+  ask for, because someone released the block or withdrew the request on the sheet, the offer
+  says so in red (*Open — Run of house no longer held for the client …*) instead of its usual
+  line, and shows **Take the rooms again**: after a yes, what is left of that room type is let go
+  and the offer's lines are taken afresh, each line on its own rooms — **blocked** until the offer
+  holds when the agreement has gone or the offer's other room types are blocked, **requested**
+  otherwise (then *Block the rooms now* follows). If any room is no longer free, nothing changes
+  and it says why; edit the offer to fit what is free. An offer whose client is still choosing
+  between properties is not checked.
 - **Offers** on the request lists each one: rooms, total, who made it and when, its lines and
   terms, and where it stands — *Open — rooms held until …*; *Ran out on … — extend or
   withdraw*, in red; *Withdrawn — rooms released*. An open offer says whether its rooms are
@@ -4657,7 +4666,8 @@ extending** (the owner, 2026-12-07: "when i highlight an entire booking, even if
 different dates… If im releasing of course its only that which we have blocked"): *Release the
 client's hold*, *Cancel the sale*, *Extend the block* and *Extend the option* act on the nights
 in the selection that have that hold, sale, block or option, and **leave the empty nights
-around them alone** — so one rectangle over a booking with ragged dates releases it in one go.
+around them alone** (for a release, nights that are only requested or whose sale was cancelled
+count as empty too — there is no hold on them to lift) — so one rectangle over a booking with ragged dates releases it in one go.
 The message counts only the rooms and nights changed. Only when none of the selected nights has
 it is the change refused, with the reason. Only rooms of properties on the
 event's list can be used. Extending a sale into nights we

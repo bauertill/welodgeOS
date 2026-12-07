@@ -109,7 +109,7 @@ function refuse(problems: Problem[]): never {
 
 /** Actions that only touch the nights that have the thing they act on; the rest of a selection is skipped. */
 const skipsEmpty: Partial<Record<string, (night: { salesState: string; acquisitionState: string }) => boolean>> = {
-  RELEASE_HOLD: (night) => night.salesState !== "NONE",
+  RELEASE_HOLD: (night) => night.salesState === "BLOCKED" || night.salesState === "SOLD",
   CANCEL_SALE: (night) => night.salesState === "SOLD",
   EXTEND_BLOCK: (night) => night.salesState === "BLOCKED",
   EXTEND_OPTION: (night) => night.acquisitionState === "OPTION",

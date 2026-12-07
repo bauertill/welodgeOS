@@ -507,6 +507,37 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
 }
 
 /**
+ * Take the offer's rooms again after some were released or withdrawn on the stock sheet
+ * (the owner, 2026-12-07): blocked if the agreement has gone or the rest of the offer is blocked.
+ */
+function RetakeRooms({ offer, onDone }: { offer: Offer; onDone: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const retake = api.offer.retake.useMutation({ onSuccess: () => (setAsking(false), onDone()) });
+  if (!offer.roomsLetGo.length) return null;
+  const names = offer.roomsLetGo.map((one) => one.name).join(", ");
+  if (!asking)
+    return (
+      <button type="button" onClick={() => setAsking(true)} className="text-brand-700 font-medium hover:underline" title="Hold this offer's rooms for the client again">
+        Take the rooms again
+      </button>
+    );
+  return (
+    <span className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-[#f3eefc] px-3 py-2">
+      <span className="text-ink-900">
+        Take the offer&rsquo;s {names} rooms again, line by line as offered, until {formatDate(offer.validUntil)}? If any are no longer free, nothing changes.
+      </span>
+      <Button type="button" onClick={() => retake.mutate({ id: offer.id })} disabled={retake.isPending}>
+        {retake.isPending ? "Taking them…" : "Take them"}
+      </Button>
+      <button type="button" onClick={() => setAsking(false)} className="text-ink-500 hover:underline">
+        Cancel
+      </button>
+      {retake.error && <FormError message={friendlyError(retake.error)} />}
+    </span>
+  );
+}
+
+/**
  * Block the offer's rooms now (the owner, 2026-12-01: "a button somewhere that allows us to block it at
  * the offer level if we like"): its requested rooms become a block for the client until the offer
  * holds — otherwise that happens when the agreement is marked sent.
@@ -589,6 +620,8 @@ const offerState = (offer: Offer) =>
       ? { label: "Signed", style: "bg-[#e3f8ee] text-[#0a7a47]" }
       : offer.status === "TRUSTED"
         ? { label: "Trusted — will sign", style: "bg-[#e3f8ee] text-[#0a7a47]" }
+        : offer.roomsLetGo.length
+          ? { label: `Open — ${offer.roomsLetGo.map((one) => one.name).join(", ")} no longer held for the client (let go on the stock sheet) — take the rooms again or edit the offer`, style: "bg-[#fde8ec] text-[#c03654]" }
         : offer.runOut
           ? { label: `Ran out on ${formatDate(offer.validUntil)} — extend or withdraw`, style: "bg-[#fde8ec] text-[#c03654]" }
           : offer.agreementSentOn
@@ -782,6 +815,7 @@ function OfferItem({ offer }: { offer: Offer }) {
                 Extend the hold
               </button>
               {!offer.choices && <BlockNow offer={offer} onDone={done} />}
+              <RetakeRooms offer={offer} onDone={done} />
               <button type="button" onClick={() => setWithdrawing(true)} className="text-[#c03654] hover:underline">
                 Withdraw
               </button>
@@ -844,6 +878,7 @@ function OfferItem({ offer }: { offer: Offer }) {
                 Extend the hold
               </button>
               <BlockNow offer={offer} onDone={done} />
+              <RetakeRooms offer={offer} onDone={done} />
               <button type="button" onClick={() => setWithdrawing(true)} className="text-[#c03654] hover:underline">
                 Withdraw
               </button>
