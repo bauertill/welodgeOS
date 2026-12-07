@@ -1983,6 +1983,19 @@ stack of cards:
     card; the first is the **Cover**, *Make cover* and ← → change the order; *Remove*
     takes it off here and off any rate card showing it, never out of Dropbox. Photos are
     shown web-sized, however large the file.
+  - **Filled from Dropbox in one go** (the owner, 2026-12-07: "go through the whole LA folder
+    and add all the links for the properties that are on dropbox onto their property media
+    tab"): `scripts/dropbox-photos.ts`, run by hand with a Dropbox token. Given a list of
+    Dropbox folders and the property each belongs to (matched by hand, by name), it puts
+    the folder's link in an empty *Photos folder*, then adds photos from the folder and its
+    subfolders until the property has 20 — taken in turn from each subfolder, so every room
+    gets some, and tagged with a room category where a subfolder is named like one. Without
+    a list it does the same for every property that already has a *Photos folder*. Links it
+    makes are Dropbox links anyone can open, so clients see the photos without signing in.
+    Videos and iPhone HEIC photos stay in Dropbox; nothing already picked is added twice or
+    removed. The Log shows each addition. Run for LA28 on 2026-12-07: 81 properties got their
+    Dropbox folder and 949 photos went onto 87 properties; folders with no clear match
+    in OS (Helio, ESA Torrance Blvd., FOUND Hotel, the USC houses and others) were left out.
   - **Uploaded from the computer** (the owner, 2026-12-01: "allow for dragging and dropping
     photos, they can be stored in Vercel"): photos and videos dropped anywhere on *Photos &
     videos for clients*, or chosen with **Upload from computer** — several at once, up to
