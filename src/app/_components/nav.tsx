@@ -20,6 +20,8 @@ export const navItems = [
   { href: "/tasks", label: "Tasks" },
   // What the whole team should see (doc §2.6, the team 2026-11-17).
   { href: "/updates", label: "Updates" },
+  // Factsheets and videos, for guests and clients (doc §2.12, the owner 2026-12-07).
+  { href: "/marketing", label: "Marketing" },
 ] as const;
 
 /**

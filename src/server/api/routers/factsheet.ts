@@ -25,12 +25,12 @@ const number = (value: number) => String(value).replace(".", ",");
  */
 async function loadFactsheet(
   db: PrismaClient,
-  where: Prisma.PropertyWhereUniqueInput,
+  sheet: { propertyId: string; eventId: string | null; content: Prisma.JsonValue },
   /** The event to measure from — the editor's choice before it is saved; else the saved one, else its latest. */
   eventId?: string | null,
 ) {
   const property = await db.property.findUnique({
-    where,
+    where: { id: sheet.propertyId },
     select: {
       id: true,
       name: true,
@@ -49,10 +49,6 @@ async function loadFactsheet(
       laundry: true,
       gym: true,
       publicTransport: true,
-      factsheetToken: true,
-      factsheetMadeAt: true,
-      factsheetEventId: true,
-      factsheetContent: true,
       amenities: { select: { label: true }, orderBy: { sortOrder: "asc" } },
       categories: {
         orderBy: { sortOrder: "asc" },
@@ -67,11 +63,11 @@ async function loadFactsheet(
   if (!property) return null;
 
   const from = property.latitude !== null && property.longitude !== null ? { latitude: property.latitude, longitude: property.longitude } : null;
-  const parsed = factsheetContent.safeParse(property.factsheetContent ?? {});
+  const parsed = factsheetContent.safeParse(sheet.content ?? {});
   const content = parsed.success ? parsed.data : ({} as FactsheetContent);
   // Every place of the event the team can tick (2026-12-04) — a hotel from research is not one — nearest first.
   const latest = [...property.scoutingEntries].sort((a, b) => b.event.startDate.getTime() - a.event.startDate.getTime())[0]?.event.id ?? null;
-  const measuredFrom = eventId !== undefined ? eventId : (property.factsheetEventId ?? latest);
+  const measuredFrom = eventId !== undefined ? eventId : (sheet.eventId ?? latest);
   const all = measuredFrom
     ? await db.placeOfInterest.findMany({
         where: { eventId: measuredFrom },
@@ -141,67 +137,180 @@ async function loadFactsheet(
   return { property, base, content };
 }
 
+const listSelect = {
+  id: true,
+  name: true,
+  token: true,
+  madeAt: true,
+  updatedAt: true,
+  property: { select: { id: true, name: true, city: true } },
+  client: { select: { id: true, name: true } },
+  event: { select: { id: true, name: true } },
+  createdBy: { select: { name: true } },
+} satisfies Prisma.FactsheetSelect;
+
+async function sheetOrThrow(db: PrismaClient, id: string) {
+  const sheet = await db.factsheet.findUnique({ where: { id }, select: { id: true, propertyId: true, eventId: true, content: true, token: true, madeAt: true, name: true, clientId: true } });
+  if (!sheet) throw new TRPCError({ code: "NOT_FOUND", message: "This factsheet no longer exists." });
+  return sheet;
+}
+
 /**
- * A property's factsheet for guests (doc §3.10, the owner 2026-12-04): a page
- * behind a link, and its PDF, made and edited from the Media tab — the team
- * can change its words and swap its photos; the rest is read from the property
- * each time, so it never goes stale.
+ * Factsheets for guests (doc §3.10): pages behind a link, and their PDF, made
+ * from Marketing or a property's Media tab — a property can have several, one
+ * per client say, each with its own words, photos and places (the owner,
+ * 2026-12-07); the rest is read from the property each time, so it never goes stale.
  */
 export const factsheetRouter = createTRPCRouter({
-  /** The Media tab's factsheet box and its editor: the link, the events, what OS has and what the team changed. */
-  forProperty: protectedProcedure.input(z.object({ propertyId: z.string(), eventId: z.string().optional() })).query(async ({ ctx, input }) => {
-    const loaded = await loadFactsheet(ctx.db, { id: input.propertyId }, input.eventId);
+  /** Every factsheet — Marketing's list — or one property's, for its Media tab. */
+  list: protectedProcedure.input(z.object({ propertyId: z.string().optional() }).default({})).query(({ ctx, input }) =>
+    ctx.db.factsheet.findMany({
+      where: input.propertyId ? { propertyId: input.propertyId } : {},
+      orderBy: input.propertyId ? [{ createdAt: "asc" }] : [{ updatedAt: "desc" }],
+      select: listSelect,
+    }),
+  ),
+
+  /** The editor: the link, the events, what OS has and what the team changed. */
+  get: protectedProcedure.input(z.object({ id: z.string(), eventId: z.string().optional() })).query(async ({ ctx, input }) => {
+    const sheet = await sheetOrThrow(ctx.db, input.id);
+    const loaded = await loadFactsheet(ctx.db, sheet, input.eventId);
     if (!loaded) throw new TRPCError({ code: "NOT_FOUND", message: "This property no longer exists." });
     const { property, base, content } = loaded;
     return {
-      token: property.factsheetToken,
-      madeAt: property.factsheetMadeAt,
-      eventId: property.factsheetEventId,
+      id: sheet.id,
+      name: sheet.name,
+      client: sheet.clientId ? await ctx.db.client.findUnique({ where: { id: sheet.clientId }, select: { id: true, name: true } }) : null,
+      propertyId: property.id,
+      token: sheet.token,
+      madeAt: sheet.madeAt,
+      eventId: sheet.eventId,
       events: property.scoutingEntries.map((entry) => entry.event).sort((a, b) => b.startDate.getTime() - a.startDate.getTime()),
       base,
       content,
     };
   }),
 
+  /** Properties and clients to choose from when making one: the first few that match. */
+  choices: protectedProcedure.input(z.object({ q: z.string().max(200) })).query(async ({ ctx, input }) => {
+    const q = input.q.trim();
+    const [properties, clients] = await Promise.all([
+      ctx.db.property.findMany({
+        where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }] } : {},
+        orderBy: { name: "asc" },
+        take: 20,
+        select: { id: true, name: true, city: true },
+      }),
+      ctx.db.client.findMany({
+        where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { shortName: { contains: q, mode: "insensitive" } }] } : {},
+        orderBy: { name: "asc" },
+        take: 20,
+        select: { id: true, name: true },
+      }),
+    ]);
+    return { properties, clients };
+  }),
+
   /**
-   * Make the link, or save the team's changes and which event's places it
-   * lists. The link stays the same once made, so one already sent keeps working.
+   * Make a factsheet for a property — general, or for a client — starting from
+   * OS's own words and photos, or as a copy of another of its factsheets.
+   */
+  create: protectedProcedure
+    .input(z.object({ propertyId: z.string(), clientId: z.string().nullable(), name: z.string().trim().max(120), copyFromId: z.string().nullable() }))
+    .mutation(async ({ ctx, input }) => {
+      const property = await ctx.db.property.findUnique({ where: { id: input.propertyId }, select: { id: true } });
+      if (!property) throw new TRPCError({ code: "NOT_FOUND", message: "This property no longer exists." });
+      const client = input.clientId ? await ctx.db.client.findUnique({ where: { id: input.clientId }, select: { name: true } }) : null;
+      if (input.clientId && !client) throw new TRPCError({ code: "NOT_FOUND", message: "That client no longer exists." });
+      const from = input.copyFromId ? await sheetOrThrow(ctx.db, input.copyFromId) : null;
+      if (from && from.propertyId !== input.propertyId) throw new TRPCError({ code: "BAD_REQUEST", message: "Copy a factsheet of the same property." });
+      const name = input.name || (client ? `For ${client.name}` : "General");
+      const sheet = await ctx.db.factsheet.create({
+        data: {
+          propertyId: input.propertyId,
+          clientId: input.clientId,
+          name,
+          eventId: from?.eventId ?? null,
+          content: (from?.content ?? undefined) as Prisma.InputJsonValue | undefined,
+          createdById: ctx.session.user.id,
+        },
+        select: { id: true },
+      });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: `Factsheet added: ${name}${from ? ` (a copy of ${from.name})` : ""}` });
+      return sheet;
+    }),
+
+  /**
+   * Make the link, or save the team's changes, its name and client and which
+   * event's places it lists. The link stays the same once made, so one already
+   * sent keeps working.
    */
   save: protectedProcedure
-    .input(z.object({ propertyId: z.string(), eventId: z.string().nullable(), content: factsheetContent }))
+    .input(z.object({ id: z.string(), name: z.string().trim().min(1, "Give the factsheet a name").max(120), clientId: z.string().nullable(), eventId: z.string().nullable(), content: factsheetContent }))
     .mutation(async ({ ctx, input }) => {
-      const before = await ctx.db.property.findUnique({
-        where: { id: input.propertyId },
-        select: { factsheetToken: true, scoutingEntries: { select: { eventId: true } } },
-      });
-      if (!before) throw new TRPCError({ code: "NOT_FOUND", message: "This property no longer exists." });
-      if (input.eventId && !before.scoutingEntries.some((entry) => entry.eventId === input.eventId)) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "This property is not on that event." });
+      const before = await sheetOrThrow(ctx.db, input.id);
+      if (input.eventId) {
+        const on = await ctx.db.scoutingEntry.findFirst({ where: { propertyId: before.propertyId, eventId: input.eventId }, select: { id: true } });
+        if (!on) throw new TRPCError({ code: "BAD_REQUEST", message: "This property is not on that event." });
       }
-      const made = !before.factsheetToken;
-      const updated = await ctx.db.property.update({
-        where: { id: input.propertyId },
+      const made = !before.token;
+      const updated = await ctx.db.factsheet.update({
+        where: { id: input.id },
         data: {
-          ...(made ? { factsheetToken: randomBytes(24).toString("base64url"), factsheetMadeAt: new Date() } : {}),
-          factsheetEventId: input.eventId,
-          factsheetContent: input.content as Prisma.InputJsonValue,
+          ...(made ? { token: randomBytes(24).toString("base64url"), madeAt: new Date() } : {}),
+          name: input.name,
+          clientId: input.clientId,
+          eventId: input.eventId,
+          content: input.content as Prisma.InputJsonValue,
         },
-        select: { factsheetToken: true },
+        select: { token: true },
       });
-      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: made ? "Factsheet link made" : "Factsheet changed" });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: before.propertyId, summary: made ? `Factsheet link made: ${input.name}` : `Factsheet changed: ${input.name}` });
       return updated;
     }),
 
   /** Switch the link off: the page stops showing at once. Making it again gives a new link; the changes are kept. */
-  switchOff: protectedProcedure.input(z.object({ propertyId: z.string() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.property.update({ where: { id: input.propertyId }, data: { factsheetToken: null, factsheetMadeAt: null } });
-    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: "Factsheet link switched off" });
+  switchOff: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const sheet = await sheetOrThrow(ctx.db, input.id);
+    await ctx.db.factsheet.update({ where: { id: input.id }, data: { token: null, madeAt: null } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: sheet.propertyId, summary: `Factsheet link switched off: ${sheet.name}` });
     return { ok: true };
+  }),
+
+  /** Delete one: its link stops working at once. */
+  remove: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const sheet = await sheetOrThrow(ctx.db, input.id);
+    await ctx.db.factsheet.delete({ where: { id: input.id } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: sheet.propertyId, summary: `Factsheet deleted: ${sheet.name}` });
+    return { ok: true };
+  }),
+
+  /**
+   * Marketing's videos: every video on a property's Media tab — uploaded or
+   * from Dropbox — and each property's YouTube video, newest first.
+   */
+  videos: protectedProcedure.query(async ({ ctx }) => {
+    const [files, tubes] = await Promise.all([
+      ctx.db.propertyPhoto.findMany({
+        orderBy: { createdAt: "desc" },
+        select: { id: true, url: true, name: true, caption: true, createdAt: true, property: { select: { id: true, name: true, city: true } } },
+      }),
+      ctx.db.property.findMany({ where: { videoUrl: { not: null } }, orderBy: { updatedAt: "desc" }, select: { id: true, name: true, city: true, videoUrl: true, updatedAt: true } }),
+    ]);
+    return [
+      ...files
+        .filter((file) => isVideo(file.url))
+        .map((file) => ({ id: file.id, kind: "FILE" as const, url: file.url, src: photoSrc(file.url), title: file.caption ?? file.name ?? "Video", at: file.createdAt, property: file.property })),
+      ...tubes
+        .filter((one) => one.videoUrl!.trim())
+        .map((one) => ({ id: `yt-${one.id}`, kind: "YOUTUBE" as const, url: one.videoUrl!, src: one.videoUrl!, title: "YouTube video", at: one.updatedAt, property: { id: one.id, name: one.name, city: one.city } })),
+    ].sort((a, b) => b.at.getTime() - a.at.getTime());
   }),
 
   /** PUBLIC: the factsheet behind its link — no sign-in; the link's code is the only key. */
   shared: publicProcedure.input(z.object({ token: z.string().min(20).max(100) })).query(async ({ ctx, input }) => {
-    const loaded = await loadFactsheet(ctx.db, { factsheetToken: input.token });
+    const sheet = await ctx.db.factsheet.findUnique({ where: { token: input.token }, select: { propertyId: true, eventId: true, content: true } });
+    const loaded = sheet ? await loadFactsheet(ctx.db, sheet) : null;
     if (!loaded) throw new TRPCError({ code: "NOT_FOUND", message: "This factsheet is not shared any more." });
     return resolveFactsheet(loaded.base, loaded.content);
   }),

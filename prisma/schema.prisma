@@ -123,8 +123,8 @@ model Event {
   projectLead           User?               @relation("EventProjectLead", fields: [projectLeadId], references: [id], onDelete: SetNull)
   projectLeadId         String?
   accommodationManagers User[]              @relation("EventAccommodationManagers")
-  /// Properties whose guest factsheet shows this event's places (doc §3.10).
-  factsheetProperties   Property[]          @relation("PropertyFactsheetEvent")
+  /// Factsheets that show this event's places (doc §3.10).
+  factsheets            Factsheet[]
   /// Named stretches of the event with their own rates, like LA28's Olympics,
   /// the days between and the Paralympics (doc §3.10). Most events have none,
   /// and the event's own dates are then its one period.
@@ -302,18 +302,8 @@ model Property {
   /// When the property last sent its guest information through the link.
   guestSubmittedAt  DateTime?
 
-  // Its factsheet for guests (doc §3.10, the owner 2026-12-04): photos, rooms,
-  // amenities and what is nearby, never a rate — one page behind a link, made
-  // from the Media tab, that prints as a PDF.
-  /// The unguessable part of the factsheet's link; empty means not made, or switched off.
-  factsheetToken   String?   @unique
-  factsheetMadeAt  DateTime?
-  /// The event whose places it shows under "Nearby": the one it was made for.
-  factsheetEvent   Event?    @relation("PropertyFactsheetEvent", fields: [factsheetEventId], references: [id], onDelete: SetNull)
-  factsheetEventId String?
-  /// What the team changed on it (src/lib/factsheet.ts): its title, words, the
-  /// photos in each place, room types shown or hidden. Empty: all OS's own.
-  factsheetContent Json?
+  // Its factsheets for guests (doc §3.10): one or more, each for a client or general (2026-12-07).
+  factsheets       Factsheet[]
 
   // Contracting details (doc §3.9): the legal entity a contract is signed
   // with. Visible to every colleague — accepted by the business for now.
@@ -1427,6 +1417,7 @@ model User {
   guestRoomInfoUpdated        GuestRoomInfo[]       @relation("GuestRoomInfoUpdatedBy")
   checkoutDecisions           CheckoutDecision[]    @relation("CheckoutDecidedBy")
   roomingListChecks           RoomingListCheck[]    @relation("RoomingListCheckedBy")
+  factsheetsMade Factsheet[] @relation("FactsheetMadeBy")
 }
 
 // --- The team: profiles and internal chat (doc §2.7) --------------------------
@@ -1719,6 +1710,8 @@ model Client {
   updates            Update[]
   contacts           ClientContact[]
   salesRequests      SalesRequest[]
+  /// Factsheets made for this client (doc §3.10, 2026-12-07).
+  factsheets         Factsheet[]
   rateCards          RateCard[]
   contracts          Contract[]
   tasks              Task[]
@@ -3555,4 +3548,35 @@ model Defect {
 
   @@index([eventId, status])
   @@index([slotId])
+}
+
+/// A factsheet for guests (doc §3.10): photos, rooms, amenities and what is
+/// nearby, never a rate — one page behind a link that prints as a PDF. A
+/// property can have several, one per client say, each with its own photos
+/// and places (the owner, 2026-12-07). Found under Marketing and on the
+/// property's Media tab.
+model Factsheet {
+  id          String    @id @default(cuid())
+  property    Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId  String
+  /// What the team calls it, e.g. "For Paramount" or "General".
+  name        String
+  /// The client it is made for; none means general.
+  client      Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId    String?
+  /// The unguessable part of its link; empty means not made yet, or switched off.
+  token       String?   @unique
+  madeAt      DateTime?
+  /// The event whose places it shows under "Getting around".
+  event       Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  eventId     String?
+  /// What the team changed on it (src/lib/factsheet.ts). Empty: all OS's own.
+  content     Json?
+  createdBy   User?     @relation("FactsheetMadeBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([propertyId])
+  @@index([clientId])
 }

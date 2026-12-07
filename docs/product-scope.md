@@ -910,6 +910,26 @@ shows its usual link to where it belongs instead (a property to its event, a req
 requests). The pages are remembered per browser tab, only while it is open; a page is named by
 its title, with the view's name beside it where the title alone does not say (an event's tabs).
 The *← Back* buttons on inspections and reports (§6.10) do the same.
+
+### 2.14 Marketing (2026-12-07)
+
+The owner: "a marketing section on the left side bar. Here we should be able to find our videos
+& factsheets, we should also be able to create a factsheet from here … We will have different
+factsheets for different clients. The same property but different pics maybe, or different
+Getting Around." **Marketing** in the menu opens one page with two tabs:
+
+- **Factsheets** — every factsheet (§3.10), last changed first: its name, the property and city,
+  the client it is for or *general*, the event whose places it lists, whether its link is made,
+  and *Copy link*, *Open*, *Edit*, *Switch the link off* and *Delete* (after a yes; its link stops
+  working). A search box narrows it by property, client or name. **+ New factsheet** asks for the
+  **property** (type to find it), the **client** it is for (none: a general one) and a **name**
+  for the team (empty: *For <client>* or *General*); if the property has factsheets already, it
+  can **start as a copy** of one of them. Then the editor opens.
+- **Videos** — every video on a property's Media tab (uploaded or from Dropbox) and each
+  property's YouTube video, newest first, with the property (a link to it), and *Open or
+  download*. Uploaded ones play in the page. A search box narrows them by property or city.
+  Videos are added and removed on the property's Media tab, not here.
+
 ### 3.1 Property
 
 **The same property twice is refused, as far as it can be told.** While a property is
@@ -1971,10 +1991,15 @@ stack of cards:
     has no other copy. Uploads are counted in the 60.
   - **Dragging a photo** onto another moves it there (2026-12-01); *Make cover* and ← →
     still work.
-  - **Factsheet for guests** (the owner, 2026-12-04: "a nice pdf or preferably link that
+  - **Factsheets for guests** (the owner, 2026-12-04: "a nice pdf or preferably link that
     we share with the guests … no rates"; then, the same day: "you design it … we should
-    be able to edit the factsheet, change text, swap photos"). *Make the factsheet* at the
-    top of the tab opens the **editor**: the words and photos on the left, the factsheet
+    be able to edit the factsheet, change text, swap photos"). **A property can have
+    several** (the owner, 2026-12-07: "different factsheets for different clients. The same
+    property but different pics maybe, or different Getting Around"): each has a name for
+    the team, a client it is for or none (*general*), and its own words, photos, places
+    and link — the client is never shown on it. The box at the top of the tab lists the
+    property's factsheets, as Marketing does (§2.14), with **+ New factsheet**. The
+    **editor** opens on a new one or on *Edit*: its name and client at the top, then the words and photos on the left, the factsheet
     as guests will see it on the right, changing as you type. *Save and make the link*
     gives a page anyone with the link can open — no sign-in, not indexed — at
     `os.welodge.net/factsheet/…`, which reads well on a phone and has **Download PDF**
@@ -2017,8 +2042,9 @@ stack of cards:
     a client, the guest Wi-Fi or house information (that is the client's property
     information page, §6.8). The team also chooses **which event's places** it lists (the
     event the property was opened from, else its latest). The link stays the same when the
-    factsheet is edited, so one already sent keeps working; *Switch off* stops it at once
-    (the changes are kept); making it again gives a new link. One factsheet per property.
+    factsheet is edited, so one already sent keeps working; *Switch the link off* stops it
+    at once (the changes are kept); making it again gives a new link. The factsheet each
+    property had before 2026-12-07 became its *General* one, with the same link.
 - On the right, one **Details** panel instead of a card per subject: Notes, Where it is,
   Contacts, Amenities, More about the property and Contracting details, each a section
   that folds shut. The last two start shut, saying how many of their fields are filled.
@@ -6092,7 +6118,8 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 / §4.10 Property and provider emails, event Providers tab | **Built** (2026-12-01) | Emails with property and provider contacts brought in from connected Gmail; an *Emails* tab on each property (one contact to choose) and *Emails* on each provider's page; Claude reads them; a *Providers* tab on each event |
 | §3.9 Property and provider pages, 2026-12-01 | **Built** | The page of every provider with *+ Add provider* (out of the menu 2026-12-02); a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
-| §3.10 Factsheet for guests | **Built** (2026-12-04, staging) | From the Media tab: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo and each room type's page editable; empty boxes follow the property. One per property. Not built: a factsheet in another language, choosing which places are listed |
+| §3.10 Factsheet for guests | **Built** (2026-12-04; several per property 2026-12-07) | From the Media tab or Marketing: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo, each room type's page and the places listed editable; empty boxes follow the property. Several per property, each general or for a client, one can start as a copy of another. Not built: a factsheet in another language |
+| §2.14 Marketing | **Built** (2026-12-07) | A menu item: every factsheet (search, make, edit, copy link, switch off, delete) and every property video (search, play, open). Not built: videos made or edited here |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
