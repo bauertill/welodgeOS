@@ -24,6 +24,7 @@ export function Videos() {
   const videos = api.factsheet.videos.useQuery();
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = (videos.data ?? []).filter((video) => {
     const text = [video.title, video.property.name, video.property.city].filter(Boolean).join(" ").toLowerCase();
@@ -68,9 +69,22 @@ export function Videos() {
                 <p className="text-ink-500 truncate text-xs font-light">
                   {[video.title, video.property.city, formatDate(video.at)].filter(Boolean).join(" · ")}
                 </p>
-                <a href={video.url} target="_blank" rel="noreferrer" className="text-brand-700 text-xs hover:underline">
-                  Open or download ↗
-                </a>
+                <div className="mt-0.5 flex items-center gap-3 text-xs">
+                  <a href={video.url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                    Open ↗
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard
+                        .writeText(new URL(video.url, window.location.origin).toString())
+                        .then(() => (setCopied(video.id), setTimeout(() => setCopied((now) => (now === video.id ? null : now)), 2000)))
+                    }
+                    className="text-brand-700 font-medium hover:underline"
+                  >
+                    {copied === video.id ? "Copied" : "Copy link"}
+                  </button>
+                </div>
               </div>
             </li>
           );

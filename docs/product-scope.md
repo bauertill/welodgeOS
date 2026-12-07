@@ -929,8 +929,8 @@ owner, 2026-12-07: "can it rather have a panel like this with the 2 options"), w
   for the team (empty: *For <client>* or *General*); if the property has factsheets already, it
   can **start as a copy** of one of them. Then the editor opens.
 - **Videos** — every video on a property's Media tab (uploaded or from Dropbox) and each
-  property's YouTube video, newest first, with the property (a link to it), and *Open or
-  download*. Uploaded ones play in the page. A search box narrows them by property or city.
+  property's YouTube video, newest first, with the property (a link to it), *Open* and
+  *Copy link* (the owner, 2026-12-07). Uploaded ones play in the page. A search box narrows them by property or city.
   Videos are added and removed on the property's Media tab, not here.
 
 ### 3.1 Property
