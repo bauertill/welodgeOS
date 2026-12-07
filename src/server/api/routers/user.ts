@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { customStatusMaxLength, customStatusOf, presenceOf } from "~/lib/team";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { adminProcedure, createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
 import { isTeamAddress, normaliseEmail } from "~/server/auth/approved";
 import { makeSignInLink, SIGN_IN_LINK_HOURS } from "~/server/auth/sign-in-link";
@@ -35,6 +35,7 @@ function withStatus<
 
 const profileSelect = {
   id: true,
+  admin: true,
   name: true,
   email: true,
   image: true,
@@ -86,7 +87,7 @@ export const userRouter = createTRPCRouter({
   }),
 
   /** Let someone outside We Lodge sign in with their own address (the owner 2026-12-03). */
-  approveSignIn: protectedProcedure
+  approveSignIn: adminProcedure
     .input(
       z.object({
         email: z.string().trim().email("That is not an email address."),
@@ -98,6 +99,8 @@ export const userRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const email = normaliseEmail(input.email);
       if (isTeamAddress(email)) {
+        const removed = await ctx.db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" }, removedAt: { not: null } }, select: { id: true, name: true } });
+        if (removed) throw new TRPCError({ code: "BAD_REQUEST", message: `${removed.name ?? email} was removed from the team — bring them back under Removed from the team.` });
         throw new TRPCError({ code: "BAD_REQUEST", message: "A @welodge.net address can always sign in; it does not need adding." });
       }
       const existing = await ctx.db.approvedSignIn.findUnique({ where: { email } });
@@ -122,7 +125,7 @@ export const userRouter = createTRPCRouter({
    * A one-time sign-in link to send by hand (text, WhatsApp) when their sign-in emails do not
    * arrive (the owner 2026-12-03). Only for someone on the list; it works once, for a day.
    */
-  makeSignInLink: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+  makeSignInLink: adminProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const approved = await ctx.db.approvedSignIn.findUnique({ where: { id: input.id } });
     if (!approved) throw new TRPCError({ code: "NOT_FOUND", message: "They are no longer on the list." });
     const url = await makeSignInLink(approved.email);
@@ -136,7 +139,7 @@ export const userRouter = createTRPCRouter({
   }),
 
   /** Send "Welcome to We Lodge OS" (again) to someone on the list. */
-  sendWelcome: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+  sendWelcome: adminProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const sent = await sendWelcome(ctx.db, input.id, ctx.session.user.id);
     if (!sent.ok) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `The welcome email was not sent. ${sent.reason ?? ""}`.trim() });
     return { ok: true };
@@ -146,7 +149,7 @@ export const userRouter = createTRPCRouter({
    * Take someone off the list: they cannot sign in again, they are signed out everywhere now, and
    * Claude can no longer work in OS for them. What they did stays, in their name.
    */
-  removeSignIn: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+  removeSignIn: adminProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const approved = await ctx.db.approvedSignIn.findUnique({ where: { id: input.id } });
     if (!approved) throw new TRPCError({ code: "NOT_FOUND", message: "Already taken off the list." });
     return ctx.db.$transaction(async (tx) => {
@@ -188,6 +191,7 @@ export const userRouter = createTRPCRouter({
   /** The We Lodge reps, for the owner pickers on both axes (doc §4.7). */
   list: protectedProcedure.query(({ ctx }) =>
     ctx.db.user.findMany({
+      where: { removedAt: null },
       orderBy: [{ name: "asc" }, { email: "asc" }],
       select: { id: true, name: true, email: true },
     }),
@@ -196,11 +200,60 @@ export const userRouter = createTRPCRouter({
   /** The team directory: everyone's contact details (doc §2.7). */
   directory: protectedProcedure.query(async ({ ctx }) => {
     const people = await ctx.db.user.findMany({
+      where: { removedAt: null },
       orderBy: [{ name: "asc" }, { email: "asc" }],
       select: profileSelect,
     });
     return people.map(withStatus);
   }),
+
+  /** Removed from the team (2026-12-07), newest first — for an admin to bring back. */
+  removedMembers: protectedProcedure.query(({ ctx }) =>
+    ctx.db.user.findMany({ where: { removedAt: { not: null } }, orderBy: { removedAt: "desc" }, select: { id: true, name: true, email: true, removedAt: true } }),
+  ),
+
+  /**
+   * Remove someone from the team (the owner, 2026-12-07: "we should be able to delete and add team
+   * members"): they cannot sign in again — a @welodge.net address included — are signed out
+   * everywhere now, Claude can no longer work in OS for them, and they leave the team lists, the
+   * pickers, the team tags and every email. Their tasks, updates and history stay, in their name.
+   */
+  removeMember: adminProcedure.input(z.object({ userId: z.string() })).mutation(async ({ ctx, input }) => {
+    if (input.userId === ctx.session.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "You cannot remove yourself." });
+    const user = await ctx.db.user.findUnique({ where: { id: input.userId }, select: { id: true, name: true, email: true, removedAt: true } });
+    if (!user || user.removedAt) throw new TRPCError({ code: "NOT_FOUND", message: "Already removed." });
+    return ctx.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { removedAt: new Date(), admin: false, teamTags: { set: [] } } });
+      await tx.session.deleteMany({ where: { userId: user.id } });
+      await tx.mcpToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (user.email) await tx.approvedSignIn.deleteMany({ where: { email: normaliseEmail(user.email) } });
+      await logAudit(tx, { actorId: ctx.session.user.id, entity: "User", entityId: user.id, summary: `${user.name ?? user.email} removed from the team, and signed out` });
+      return { ok: true };
+    });
+  }),
+
+  /** Bring a removed colleague back: they can sign in again (someone from outside goes back on the list). */
+  restoreMember: adminProcedure.input(z.object({ userId: z.string() })).mutation(async ({ ctx, input }) => {
+    const user = await ctx.db.user.findUnique({ where: { id: input.userId }, select: { id: true, name: true, email: true, removedAt: true } });
+    if (!user?.removedAt) throw new TRPCError({ code: "NOT_FOUND", message: "They are on the team." });
+    return ctx.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { removedAt: null } });
+      if (user.email && !isTeamAddress(user.email)) {
+        await tx.approvedSignIn.upsert({ where: { email: normaliseEmail(user.email) }, create: { email: normaliseEmail(user.email), addedById: ctx.session.user.id }, update: {} });
+      }
+      await logAudit(tx, { actorId: ctx.session.user.id, entity: "User", entityId: user.id, summary: `${user.name ?? user.email} back on the team` });
+      return { ok: true };
+    });
+  }),
+
+  /** Make a colleague an admin, or not (2026-12-07). Not yourself — so the last admin cannot lock everyone out. */
+  setAdmin: adminProcedure.input(z.object({ userId: z.string(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
+    if (input.userId === ctx.session.user.id) throw new TRPCError({ code: "BAD_REQUEST", message: "Another admin has to change that for you." });
+    const user = await ctx.db.user.update({ where: { id: input.userId, removedAt: null }, data: { admin: input.on }, select: { name: true, email: true } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "User", entityId: input.userId, summary: `${user.name ?? user.email} ${input.on ? "is now an admin" : "is no longer an admin"}` });
+    return { ok: true };
+  }),
+
 
   /** The signed-in person's own profile. */
   me: protectedProcedure.query(async ({ ctx }) => {

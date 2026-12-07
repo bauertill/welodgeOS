@@ -1314,6 +1314,11 @@ model User {
   email         String?   @unique
   emailVerified DateTime?
   image         String?
+  /// May add and remove team members and make others admins (the owner, 2026-12-07).
+  admin         Boolean   @default(false)
+  /// Removed from the team by an admin: cannot sign in, off the team lists and pickers, no emails.
+  /// What they did stays, in their name. Cleared when an admin brings them back.
+  removedAt     DateTime?
   accounts      Account[]
   sessions      Session[]
 

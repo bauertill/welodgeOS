@@ -84,7 +84,7 @@ export async function deliverImmediate(db: PrismaClient) {
     where: {
       emailedAt: null,
       kind: { in: EMAILED_KINDS },
-      user: { emailNotifications: { not: "NONE" } },
+      user: { emailNotifications: { not: "NONE" }, removedAt: null },
       createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
     },
     include: { user: { select: { email: true } } },
@@ -120,7 +120,7 @@ export function localNow(timeZone: string, at = new Date()) {
  */
 export async function sendSummaries(db: PrismaClient, at = new Date()) {
   const people = await db.user.findMany({
-    where: { dailySummary: true, email: { not: null } },
+    where: { dailySummary: true, email: { not: null }, removedAt: null },
     select: { id: true, email: true, name: true, timeZone: true, summarySentAt: true },
   });
   let sent = 0;

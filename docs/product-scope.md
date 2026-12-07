@@ -144,6 +144,18 @@ did stays in their name. Before the list existed, any address could have used th
 so anyone outside welodge.net who had already signed in was put on the list when it was made,
 to be reviewed there. Every addition and removal is in the history.
 
+**Admins** (the owner, 2026-12-07: "give me, Ami and Volki admin access. We should be able to
+delete and add team members"). Only an admin adds someone from outside, sends their welcome or
+sign-in link, or takes them off; everyone else sees the list with *Only an admin can add someone
+or take them off*. On the Team page each colleague's card shows **Admin** for admins, and to an
+admin also **Make admin** / **Not an admin** and **Remove from team**. Removing someone — a
+@welodge.net colleague included — signs them out at once, stops them signing in again, stops
+their Claude connection, takes them out of the team tags, the team page and every picker, and
+sends them no more emails; their tasks, updates and history stay in their name. They are listed
+under **Removed from the team**, where an admin can **Bring back** them. Nobody can remove
+themselves or take away their own admin, so there is always an admin left. The first admins:
+Brandon, Ami and Volki. Every change is in the history.
+
 **Someone who is not signed in sees only the sign-in screen.** Any address on the site —
 the front page included — sends them there, and it shows the We Lodge logo, a *Continue
 with Google* button and nothing else: no menu, no description of what the system does or

@@ -13,6 +13,17 @@ import { api } from "~/trpc/react";
 export function ApprovedSignIns() {
   const utils = api.useUtils();
   const list = api.user.approvedSignIns.useQuery();
+  // Only admins add and take off (the owner, 2026-12-07); everyone sees who is on the list.
+  const me = api.user.me.useQuery();
+  const admin = me.data?.admin ?? false;
+  const removed = api.user.removedMembers.useQuery();
+  const restore = api.user.restoreMember.useMutation({
+    onSuccess: () => {
+      void removed.refetch();
+      void utils.user.directory.invalidate();
+      void utils.user.approvedSignIns.invalidate();
+    },
+  });
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [welcome, setWelcome] = useState(true);
@@ -65,7 +76,9 @@ export function ApprovedSignIns() {
         Anyone with a @welodge.net address can sign in. Anyone else can only once their email is added here. They then sign in at os.welodge.net with{" "}
         <em>Email me a sign-in link</em>, and see everything the team sees.
       </p>
+      {!admin && me.data && <p className="text-ink-500 mt-2 text-[13px] font-light">Only an admin can add someone or take them off.</p>}
       <form
+        hidden={!admin}
         className="mt-4 flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -86,7 +99,7 @@ export function ApprovedSignIns() {
           Email them a welcome: where to sign in, and what to do first
         </label>
       </form>
-      <FormError message={friendlyError(approve.error) ?? friendlyError(remove.error) ?? friendlyError(resend.error) ?? friendlyError(link.error)} />
+      <FormError message={friendlyError(approve.error) ?? friendlyError(remove.error) ?? friendlyError(resend.error) ?? friendlyError(link.error) ?? friendlyError(restore.error)} />
       {outcome && (
         <p className={`mt-3 rounded-lg px-3 py-2 text-[13px] font-light ${outcome.ok ? "bg-[#e8f6ee] text-[#1f7a4a]" : "bg-[#db4b68]/10 text-[#c03654]"}`}>{outcome.text}</p>
       )}
@@ -106,6 +119,7 @@ export function ApprovedSignIns() {
                 {one.addedBy && ` · added by ${one.addedBy.name ?? one.addedBy.email}`}
                 {one.welcomeSentAt && ` · welcome email sent ${one.welcomeSentAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
               </span>
+              {admin && (<>
               <button
                 type="button"
                 disabled={link.isPending}
@@ -133,9 +147,30 @@ export function ApprovedSignIns() {
               >
                 Take off
               </button>
+              </>)}
             </li>
           ))}
         </ul>
+      )}
+      {(removed.data?.length ?? 0) > 0 && (
+        <div className="border-ink-200/60 mt-5 border-t pt-4">
+          <h3 className="text-ink-900 text-[13px] font-medium">Removed from the team</h3>
+          <p className="text-ink-500 mt-0.5 text-xs font-light">They cannot sign in, and get no emails. What they did stays, in their name.</p>
+          <ul className="divide-ink-200/60 mt-2 divide-y">
+            {removed.data!.map((one) => (
+              <li key={one.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-[13px]">
+                <span className="text-ink-900 font-medium">{one.name ?? one.email}</span>
+                {one.name && <span className="text-ink-500 font-light">{one.email}</span>}
+                <span className="text-ink-500 min-w-0 flex-1 text-xs font-light">removed {one.removedAt!.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+                {admin && (
+                  <button type="button" disabled={restore.isPending} onClick={() => restore.mutate({ userId: one.id })} className="text-brand-700 text-xs hover:underline disabled:opacity-50">
+                    Bring back
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Card>
   );
