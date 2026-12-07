@@ -125,6 +125,8 @@ model Event {
   accommodationManagers User[]              @relation("EventAccommodationManagers")
   /// Factsheets that show this event's places (doc §3.10).
   factsheets            Factsheet[]
+  /// Feedback reports from exploring its areas (doc §3.13).
+  reports               EventReport[]
   /// Named stretches of the event with their own rates, like LA28's Olympics,
   /// the days between and the Paralympics (doc §3.10). Most events have none,
   /// and the event's own dates are then its one period.
@@ -303,7 +305,7 @@ model Property {
   guestSubmittedAt  DateTime?
 
   // Its factsheets for guests (doc §3.10): one or more, each for a client or general (2026-12-07).
-  factsheets       Factsheet[]
+  factsheets Factsheet[]
 
   // Contracting details (doc §3.9): the legal entity a contract is signed
   // with. Visible to every colleague — accepted by the business for now.
@@ -674,6 +676,32 @@ model SiteVisit {
 
   @@index([eventId])
   @@index([providerId])
+}
+
+/// A feedback report on an event (doc §3.13, the owner 2026-12-07: "Sometimes we go explore areas
+/// and have feedback reports"): what was seen, in words, with any files or links that go with it.
+model EventReport {
+  id         String   @id @default(cuid())
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId    String
+  /// "Exploring Santa Monica and Venice".
+  title      String
+  /// The area or places it is about, in words: "Santa Monica, Venice Beach".
+  area       String?
+  /// The day it was explored.
+  reportedOn DateTime @db.Date
+  /// Who went, in words, when not only its author: "Alex and Eric".
+  people     String?
+  /// The feedback itself.
+  body       String?
+  /// Files uploaded with it and links pasted in (the site's file store, Dropbox, Drive…), in order.
+  files      String[] @default([])
+  author     User?    @relation("EventReportAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  authorId   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([eventId, reportedOn])
 }
 
 /// One property (or unit) in a site visit report.
@@ -1417,7 +1445,8 @@ model User {
   guestRoomInfoUpdated        GuestRoomInfo[]       @relation("GuestRoomInfoUpdatedBy")
   checkoutDecisions           CheckoutDecision[]    @relation("CheckoutDecidedBy")
   roomingListChecks           RoomingListCheck[]    @relation("RoomingListCheckedBy")
-  factsheetsMade Factsheet[] @relation("FactsheetMadeBy")
+  factsheetsMade              Factsheet[]           @relation("FactsheetMadeBy")
+  eventReports                EventReport[]         @relation("EventReportAuthor")
 }
 
 // --- The team: profiles and internal chat (doc §2.7) --------------------------

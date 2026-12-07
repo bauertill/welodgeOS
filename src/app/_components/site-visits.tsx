@@ -46,7 +46,7 @@ export function VerdictBadge({ verdict, note }: { verdict: SiteVisitVerdict | nu
  * Links in the report's text open (the owner, 2026-12-03: "add the dropbox link here instead of
  * telling us where to find it") — a Dropbox one says so, any other its site.
  */
-function withLinks(text: string) {
+export function withLinks(text: string) {
   return text.split(/(https?:\/\/[^\s)]+)/g).map((part, i) => {
     if (!/^https?:\/\//.test(part)) return part;
     const url = part.replace(/[.,;:]+$/, "");

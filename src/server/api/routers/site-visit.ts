@@ -78,9 +78,12 @@ export const siteVisitRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const rows = await ctx.db.siteVisit.findMany({
         where: {
-          ...(input.propertyId && { units: { some: { propertyId: input.propertyId } } }),
-          ...(input.providerId && { OR: [{ providerId: input.providerId }, { units: { some: { property: { providerId: input.providerId } } } }] }),
-          ...(input.eventId && { eventId: input.eventId }),
+          AND: [
+            ...(input.propertyId ? [{ units: { some: { propertyId: input.propertyId } } }] : []),
+            ...(input.providerId ? [{ OR: [{ providerId: input.providerId }, { units: { some: { property: { providerId: input.providerId } } } }] }] : []),
+            // An event's: written for it, or of a property on its board (its Reports tab, doc §3.13).
+            ...(input.eventId ? [{ OR: [{ eventId: input.eventId }, { units: { some: { property: { scoutingEntries: { some: { eventId: input.eventId } } } } } }] }] : []),
+          ],
         },
         orderBy: [{ visitedOn: "desc" }, { createdAt: "desc" }],
         include,
