@@ -1,17 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { FileField } from "~/app/_components/file-field";
 import { Button, Field, FormError, friendlyError, Input, Textarea } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
-import { withLinks } from "~/app/_components/site-visits";
+import { SiteVisitReportView, withLinks } from "~/app/_components/site-visits";
 import { linkKind } from "~/app/_components/task-files";
 import { EmptyState } from "~/app/_components/ui";
 import { dayKey } from "~/lib/dates";
 import { storedName } from "~/lib/file-link";
 import { formatDate } from "~/lib/format";
+import { updateKinds } from "~/lib/update-kinds";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 /**
@@ -64,9 +66,62 @@ function Files({ files }: { files: string[] }) {
 const byline = (report: Report) =>
   [formatDate(report.reportedOn), report.area, report.people ? `by ${report.people}` : report.author?.name ? `by ${report.author.name}` : null].filter(Boolean).join(" · ");
 
+type Visit = RouterOutputs["siteVisit"]["list"][number];
+type Meeting = RouterOutputs["eventReport"]["meetings"][number];
+
+/** Everything on the tab, in one list: our own reports, site visits and meeting reports. */
+type Item =
+  | { type: "area"; id: string; day: Date; report: Report }
+  | { type: "visit"; id: string; day: Date; visit: Visit }
+  | { type: "meeting"; id: string; day: Date; meeting: Meeting };
+
+const filters = [
+  { key: "all", label: "All" },
+  { key: "area", label: "Area reports" },
+  { key: "visit", label: "Site visits" },
+  { key: "meeting", label: "Meetings & calls" },
+  { key: "inspection", label: "Site inspection feedback" },
+] as const;
+type Filter = (typeof filters)[number]["key"];
+
+const fits = (item: Item, filter: Filter) =>
+  filter === "all" ||
+  (filter === "area" && item.type === "area") ||
+  (filter === "visit" && item.type === "visit") ||
+  (item.type === "meeting" && (filter === "inspection" ? item.meeting.kind === "SITE_INSPECTION" : filter === "meeting" && item.meeting.kind !== "SITE_INSPECTION"));
+
+/** What a meeting report is about: its property, provider, contractor or client — with its page. */
+const aboutOf = (meeting: Meeting) =>
+  meeting.property
+    ? { name: meeting.property.name, href: `/properties/${meeting.property.id}?tab=updates` }
+    : meeting.provider
+      ? { name: meeting.provider.name, href: `/providers/${meeting.provider.id}` }
+      : meeting.contractor
+        ? { name: meeting.contractor.name, href: `/contractors/${meeting.contractor.id}` }
+        : meeting.salesRequest
+          ? { name: meeting.salesRequest.client.name, href: `/sales/${meeting.salesRequest.id}` }
+          : null;
+
+const badges = {
+  area: { label: "Area report", style: "bg-brand-50 text-brand-700" },
+  visit: { label: "Site visit", style: "bg-[#eef9c7] text-[#4d6100]" },
+} as const;
+
+function Badge({ item }: { item: Item }) {
+  const { label, style } = item.type === "meeting" ? { label: updateKinds[item.meeting.kind].label, style: updateKinds[item.meeting.kind].badge } : badges[item.type];
+  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wide whitespace-nowrap uppercase ${style}`}>{label}</span>;
+}
+
+const visitByline = (visit: Visit) =>
+  [formatDate(visit.visitedOn), [...new Set(visit.units.map((unit) => unit.property?.name ?? unit.label))].join(", "), visit.visitors ? `by ${visit.visitors}` : null].filter(Boolean).join(" · ");
+const meetingByline = (meeting: Meeting) => [formatDate(meeting.happenedOn ?? meeting.createdAt), meeting.author?.name ? `by ${meeting.author.name}` : null].filter(Boolean).join(" · ");
+
 export function EventReports({ eventId }: { eventId: string }) {
   const reports = api.eventReport.list.useQuery({ eventId });
+  const visits = api.siteVisit.list.useQuery({ eventId });
+  const meetings = api.eventReport.meetings.useQuery({ eventId });
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   // A link to one report (?report=…, as Claude gives it after posting) opens it.
   const params = useSearchParams();
   const router = useRouter();
@@ -78,51 +133,97 @@ export function EventReports({ eventId }: { eventId: string }) {
   };
   const [editing, setEditing] = useState<Report | "new" | null>(null);
 
-  const rows = reports.data ?? [];
+  const items = useMemo<Item[]>(
+    () =>
+      [
+        ...(reports.data ?? []).map((report): Item => ({ type: "area", id: report.id, day: report.reportedOn, report })),
+        ...(visits.data ?? []).map((visit): Item => ({ type: "visit", id: visit.id, day: visit.visitedOn, visit })),
+        ...(meetings.data ?? []).map((meeting): Item => ({ type: "meeting", id: meeting.id, day: meeting.happenedOn ?? meeting.createdAt, meeting })),
+      ].sort((a, b) => b.day.getTime() - a.day.getTime()),
+    [reports.data, visits.data, meetings.data],
+  );
   const shown = useMemo(() => {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return rows;
-    return rows.filter((report) => {
-      const text = [report.title, report.area, report.people, report.author?.name, report.body].join(" ").toLowerCase();
+    return items.filter((item) => {
+      if (!fits(item, filter)) return false;
+      if (!words.length) return true;
+      const text = (
+        item.type === "area"
+          ? [item.report.title, item.report.area, item.report.people, item.report.author?.name, item.report.body]
+          : item.type === "visit"
+            ? [item.visit.title, item.visit.visitors, item.visit.summary, ...item.visit.units.map((unit) => `${unit.property?.name ?? ""} ${unit.label} ${unit.conclusion ?? ""}`)]
+            : [aboutOf(item.meeting)?.name, item.meeting.author?.name, item.meeting.body, updateKinds[item.meeting.kind].label]
+      )
+        .join(" ")
+        .toLowerCase();
       return words.every((word) => text.includes(word));
     });
-  }, [rows, search]);
-  const opened = rows.find((report) => report.id === open) ?? null;
+  }, [items, filter, search]);
+  const opened = items.find((item) => item.id === open) ?? null;
+  const loading = reports.isLoading || visits.isLoading || meetings.isLoading;
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        {rows.length > 0 && <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search the reports…" className="w-72" aria-label="Search the reports" />}
+        {items.length > 0 && <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search the reports…" className="w-72" aria-label="Search the reports" />}
+        {items.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {filters.map((one) => {
+              const count = items.filter((item) => fits(item, one.key)).length;
+              if (one.key !== "all" && !count) return null;
+              return (
+                <button
+                  key={one.key}
+                  type="button"
+                  onClick={() => setFilter(one.key)}
+                  className={`rounded-full border px-3 py-1 text-xs ${filter === one.key ? "border-brand-400 bg-brand-50 text-brand-700 font-medium" : "border-ink-200 text-ink-600 hover:border-brand-300 bg-white font-light"}`}
+                >
+                  {one.label} <span className="text-ink-400">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <Button type="button" onClick={() => setEditing("new")} className="ml-auto">
           + New report
         </Button>
       </div>
 
-      {reports.isLoading ? (
+      {loading ? (
         <p className="text-ink-500 text-sm font-light">Loading…</p>
-      ) : !rows.length ? (
+      ) : !items.length ? (
         <EmptyState
           title="No reports yet"
-          description="When the team explores an area — the neighbourhoods, the transport, what is around the properties — write up the feedback here, with any photos, files or links."
+          description="When the team explores an area — the neighbourhoods, the transport, what is around the properties — write up the feedback here, with any photos, files or links. Site visit reports, meeting feedback and call summaries on the event's properties show here too."
           action={<Button onClick={() => setEditing("new")}>+ New report</Button>}
         />
       ) : !shown.length ? (
-        <p className="text-ink-500 text-sm font-light">No report mentions “{search}”.</p>
+        <p className="text-ink-500 text-sm font-light">{search ? `No report mentions “${search}”.` : "None of these yet."}</p>
       ) : (
         <ul className="space-y-3">
-          {shown.map((report) => (
-            <li key={report.id}>
+          {shown.map((item) => (
+            <li key={`${item.type}-${item.id}`}>
               <button
                 type="button"
-                onClick={() => setOpen(report.id)}
+                onClick={() => setOpen(item.id)}
                 className="border-ink-200/60 hover:border-brand-300 block w-full rounded-xl border bg-white p-5 text-left transition-colors"
               >
-                <p className="text-ink-900 font-semibold">{report.title}</p>
-                <p className="text-ink-500 mt-0.5 text-xs font-light">{byline(report)}</p>
-                {report.body && <p className="text-ink-700 mt-2 line-clamp-3 text-[13px] leading-relaxed font-light whitespace-pre-line">{report.body}</p>}
-                {report.files.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge item={item} />
+                  <p className="text-ink-900 font-semibold">
+                    {item.type === "area" ? item.report.title : item.type === "visit" ? item.visit.title : (aboutOf(item.meeting)?.name ?? "The team")}
+                  </p>
+                </div>
+                <p className="text-ink-500 mt-0.5 text-xs font-light">
+                  {item.type === "area" ? byline(item.report) : item.type === "visit" ? visitByline(item.visit) : meetingByline(item.meeting)}
+                </p>
+                {(() => {
+                  const text = item.type === "area" ? item.report.body : item.type === "visit" ? item.visit.summary : item.meeting.body;
+                  return text ? <p className="text-ink-700 mt-2 line-clamp-3 text-[13px] leading-relaxed font-light whitespace-pre-line">{text}</p> : null;
+                })()}
+                {item.type === "area" && item.report.files.length > 0 && (
                   <div className="mt-3">
-                    <Files files={report.files} />
+                    <Files files={item.report.files} />
                   </div>
                 )}
               </button>
@@ -131,15 +232,15 @@ export function EventReports({ eventId }: { eventId: string }) {
         </ul>
       )}
 
-      {opened && (
+      {opened?.type === "area" && (
         <Popup
-          title={opened.title}
-          subtitle={byline(opened)}
+          title={opened.report.title}
+          subtitle={byline(opened.report)}
           aside={
             <Button
               variant="secondary"
               onClick={() => {
-                setEditing(opened);
+                setEditing(opened.report);
                 setOpen(null);
               }}
             >
@@ -149,21 +250,60 @@ export function EventReports({ eventId }: { eventId: string }) {
           onClose={() => setOpen(null)}
         >
           <div className="space-y-5 rounded-xl bg-white p-6">
-            {opened.body ? (
-              <p className="text-ink-900 text-[14px] leading-relaxed font-light whitespace-pre-line">{withLinks(opened.body)}</p>
+            {opened.report.body ? (
+              <p className="text-ink-900 text-[14px] leading-relaxed font-light whitespace-pre-line">{withLinks(opened.report.body)}</p>
             ) : (
               <p className="text-ink-500 text-sm font-light">Nothing written yet.</p>
             )}
-            {opened.files.length > 0 && (
+            {opened.report.files.length > 0 && (
               <div>
                 <p className="text-ink-700 mb-2 text-[13px] font-medium">Files and links</p>
-                <Files files={opened.files} />
+                <Files files={opened.report.files} />
               </div>
             )}
             <p className="text-ink-400 text-xs font-light">
-              Added by {opened.author?.name ?? "someone"}
-              {opened.updatedAt.getTime() - opened.createdAt.getTime() > 60_000 ? ` · changed ${formatDate(opened.updatedAt)}` : ""}
+              Added by {opened.report.author?.name ?? "someone"}
+              {opened.report.updatedAt.getTime() - opened.report.createdAt.getTime() > 60_000 ? ` · changed ${formatDate(opened.report.updatedAt)}` : ""}
             </p>
+          </div>
+        </Popup>
+      )}
+
+      {opened?.type === "visit" && (
+        <Popup
+          title={opened.visit.title}
+          subtitle={visitByline(opened.visit)}
+          aside={
+            <Link href={`/site-visits/${opened.visit.id}`} className="text-brand-700 text-[13px] font-medium hover:underline">
+              Full page, to change or print →
+            </Link>
+          }
+          onClose={() => setOpen(null)}
+        >
+          <div className="rounded-xl bg-white p-6 md:p-10">
+            <SiteVisitReportView report={opened.visit} />
+          </div>
+        </Popup>
+      )}
+
+      {opened?.type === "meeting" && (
+        <Popup
+          title={`${updateKinds[opened.meeting.kind].label}${aboutOf(opened.meeting) ? ` — ${aboutOf(opened.meeting)!.name}` : ""}`}
+          subtitle={meetingByline(opened.meeting)}
+          aside={
+            aboutOf(opened.meeting) && (
+              <Link href={aboutOf(opened.meeting)!.href} className="text-brand-700 text-[13px] font-medium hover:underline">
+                Open {aboutOf(opened.meeting)!.name} →
+              </Link>
+            )
+          }
+          size="medium"
+          onClose={() => setOpen(null)}
+        >
+          <div className="space-y-4 rounded-xl bg-white p-6">
+            <p className="text-ink-900 text-[14px] leading-relaxed font-light whitespace-pre-line">{withLinks(opened.meeting.body)}</p>
+            {opened.meeting.fileUrl && <Files files={[opened.meeting.fileUrl]} />}
+            <p className="text-ink-400 text-xs font-light">Written on its page; change it there.</p>
           </div>
         </Popup>
       )}

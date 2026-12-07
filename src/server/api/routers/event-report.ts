@@ -47,7 +47,43 @@ const select = {
   author: { select: { id: true, name: true } },
 } as const;
 
+/** The kinds of update that are a report of a meeting, a call or an inspection (doc §2.6). */
+const REPORT_KINDS = ["MEETING", "CALL", "SITE_INSPECTION"] as const;
+
 export const eventReportRouter = createTRPCRouter({
+  /**
+   * Meeting feedback, call summaries and site inspection feedback about the event (the owner,
+   * 2026-12-07: "We should also house sites inspection and meeting reports here, for easy
+   * access. Keep them on the property page but show them here as well"): those on a property
+   * on its board, a provider of one, one of its contractors or one of its sales requests —
+   * written there, shown here too. The latest first.
+   */
+  meetings: protectedProcedure.input(z.object({ eventId: z.string() })).query(({ ctx, input }) => {
+    const onEvent = { scoutingEntries: { some: { eventId: input.eventId } } };
+    return ctx.db.update.findMany({
+      where: {
+        kind: { in: [...REPORT_KINDS] },
+        parentId: null,
+        OR: [{ property: onEvent }, { provider: { properties: { some: onEvent } } }, { contractor: { eventId: input.eventId } }, { salesRequest: { eventId: input.eventId } }],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 300,
+      select: {
+        id: true,
+        kind: true,
+        body: true,
+        happenedOn: true,
+        createdAt: true,
+        fileUrl: true,
+        author: { select: { id: true, name: true } },
+        property: { select: { id: true, name: true } },
+        provider: { select: { id: true, name: true } },
+        contractor: { select: { id: true, name: true } },
+        salesRequest: { select: { id: true, client: { select: { name: true } } } },
+      },
+    });
+  }),
+
   /** An event's reports, the latest day first. */
   list: protectedProcedure.input(z.object({ eventId: z.string() })).query(({ ctx, input }) =>
     ctx.db.eventReport.findMany({ where: { eventId: input.eventId }, orderBy: [{ reportedOn: "desc" }, { createdAt: "desc" }], select }),
