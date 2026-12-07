@@ -188,7 +188,7 @@ export const operationsSections: GuideSection[] = [
       "**Wi-Fi**: **Run the speed test ↗**, type the **download** and **upload** in Mbps, and add **a screenshot** of the result.",
       "Anything not on the list — a bad smell, a scratch — add it as a defect with its area.",
       "For every defect choose **how serious**: Fix before check-in, Must fix, Just document, or Not sure.",
-      "Write a **memo** if needed and click **Finish the inspection**. Your task is done, and the **@LA** team gets an email with the result.",
+      "Write a **memo** if needed and click **Finish the inspection**. Your task is done.",
     ],
     points: [
       "Everything saves as you go. Close the page and come back — it is where you left it.",
@@ -322,7 +322,7 @@ export const operationsSections: GuideSection[] = [
       "Click **Inspect →**. The check-out inspection opens with the room's last checklist.",
       "Walk it as usual. Beside each item you see **how it was at check-in** — *✓ worked*, *4 there*, *N/A*.",
       "Note anything new — a wine stain on the sofa — as a defect with photos.",
-      "**Finish the inspection**. The guests are marked **checked out**, and the **@LA** team gets an email with the result.",
+      "**Finish the inspection**. The guests are marked **checked out**.",
       "Tick **Key returned** where a key was handed over (the top counts keys still out).",
     ],
     points: [
