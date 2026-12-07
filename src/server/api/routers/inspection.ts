@@ -4,12 +4,13 @@ import { z } from "zod";
 
 import { dayKey, parseDay } from "~/lib/dates";
 import { formatDate } from "~/lib/format";
-import { blocksCheckIn, checklistInput, compareCheckout, compareUnits, defectHeadline, newId, type SheetAnswer, readChecklist, readinessOf, standardChecklist, withItem, type ChecklistSection } from "~/lib/inspections";
+import { blocksCheckIn, checklistInput, compareCheckout, compareUnits, defectHeadline, newId, type SheetAnswer, readChecklist, readinessLabels, readinessOf, severityLabels, standardChecklist, withItem, type ChecklistSection } from "~/lib/inspections";
 import { isApartmentLike } from "~/lib/scouting";
+import { SITE_VISIT_TEAM_TAG } from "~/lib/site-visits";
 import { taskRouter } from "~/server/api/routers/task";
 import { createCallerFactory, createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
-import { notify } from "~/server/notify";
+import { deliverImmediate, notify } from "~/server/notify";
 
 /**
  * Apartment inspections and defects (doc §6.10, Phase 3 step 3): the standard
@@ -771,7 +772,27 @@ export const inspectionRouter = createTRPCRouter({
     if (row.kind === "CHECK_OUT" && row.stayId) await ctx.db.roomingStay.updateMany({ where: { id: row.stayId, checkedOutAt: null }, data: { checkedOutAt: new Date() } });
     const defects = await ctx.db.defect.findMany({ where: { eventId: row.eventId, slotId: row.slotId }, select: { severity: true, status: true } });
     await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: row.slot.category.property.id, summary: `Inspection done: ${unitName(row.slot)}` });
-    return { readiness: readinessOf(row, defects), kind: row.kind };
+    const readiness = readinessOf(row, defects);
+    // A finished inspection tags the @LA team, as a new site visit report does (the owner, 2026-12-07:
+    // "when someone writes a report or a site inspection… send an email to everyone on @la") — bell and email.
+    const tag = await ctx.db.teamTag.findFirst({ where: { name: { equals: SITE_VISIT_TEAM_TAG, mode: "insensitive" } }, select: { members: { select: { id: true } } } });
+    if (tag?.members.length) {
+      const open = defects.filter((defect) => defect.status === "OPEN");
+      const bySeverity = (Object.keys(severityLabels) as (keyof typeof severityLabels)[])
+        .map((severity) => [severityLabels[severity], open.filter((defect) => defect.severity === severity).length] as const)
+        .filter(([, count]) => count > 0)
+        .map(([label, count]) => `${count} × ${label}`);
+      await notify(ctx.db, {
+        to: tag.members.map((member) => member.id),
+        actorId: ctx.session.user.id,
+        kind: "UPDATE_MENTION",
+        title: `${row.kind === "CHECK_OUT" ? "Check-out inspection" : "Inspection"} done: ${unitName(row.slot)} (@${SITE_VISIT_TEAM_TAG})`,
+        body: [readinessLabels[readiness], open.length ? `Open defects: ${bySeverity.join(", ")}` : "No open defects", row.memo].filter(Boolean).join("\n"),
+        link: `/inspections/${row.id}`,
+      });
+      await deliverImmediate(ctx.db);
+    }
+    return { readiness, kind: row.kind };
   }),
 
   /** Back to walking it — something was missed. */

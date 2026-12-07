@@ -658,6 +658,7 @@ about what they did themselves.
 | A hotel sends its own form — its details or the guest information (§3.9, §6.8) | Whoever looks after the property on the event — **emailed** since 2026-11-27 |
 | Someone is `@mentioned` in an update or a reply (§2.6, 2026-11-17) | Each person mentioned — **emailed** |
 | A team tag (`@LA`, §2.7) is written in any of the above | Each of its members, as if mentioned by name — **emailed** |
+| A site visit report is posted (§3.12), or an inspection is finished (§6.10, 2026-12-07) | Every member of the **LA** team tag — **emailed** |
 | Someone replies to an update (§2.6) | Whoever wrote the update and whoever replied before, apart from those mentioned |
 | A contract's payment is due, or a cancellation deadline comes — 1 month, 1 week and on the day unless changed on the contract (§7.1, 2026-11-20) | The contract's account manager — **emailed** |
 | Friday 7:00, their own time — payments overdue on their contracts (§7.1, 2026-11-20) | Each account manager with any — **one email** |
@@ -5266,6 +5267,12 @@ site**: **Fix before check-in** (broken shower, bad smell, cleaning needed), **M
 but guests can move in), **Just document** (a scratch, a chip — on record only), or **Not sure**
 — the office decides. A defect added by mistake can be removed while nobody is fixing it. A
 memo, then *Finish the inspection*: the inspector's task is done. Reopened, it can be changed.
+**The @LA team is told when an inspection is finished** (the owner, 2026-12-07: "when someone
+writes a report or a site inspection please send an email to everyone on @la"), as for a new site
+visit report (§3.12): every member of the **LA** team tag gets it in the bell and **by email at
+once** — the apartment, whether it is ready for check-in, the open defects by how serious, the
+memo, and a link. Check-out inspections too. Finishing it again after reopening tells them again;
+whoever finished it is not told. With no LA tag, or nobody in it, nobody is told.
 
 **Ready for check-in** — once the inspection is finished and **no defect that stops a check-in
 is left**: one marked *Fix before check-in* or *Not sure* stops it until it is checked as fixed;
