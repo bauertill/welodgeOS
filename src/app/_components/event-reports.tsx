@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { FileField } from "~/app/_components/file-field";
@@ -66,7 +67,15 @@ const byline = (report: Report) =>
 export function EventReports({ eventId }: { eventId: string }) {
   const reports = api.eventReport.list.useQuery({ eventId });
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  // A link to one report (?report=…, as Claude gives it after posting) opens it.
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpenState] = useState<string | null>(params.get("report"));
+  const setOpen = (id: string | null) => {
+    setOpenState(id);
+    if (!id && params.get("report")) router.replace(pathname, { scroll: false });
+  };
   const [editing, setEditing] = useState<Report | "new" | null>(null);
 
   const rows = reports.data ?? [];

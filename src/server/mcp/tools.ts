@@ -48,6 +48,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "You cannot delete anything or buy rooms — point the person to the site for those. You can request or block rooms for a sales request (room_availability, then block_rooms), sell rooms to its client (request_rooms and room_availability, then sell_rooms), and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before any of these, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds, which contract a sale is under — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
         "A signed client contract with rooms sold in it: find the client and their sales request at the event, register the contract (list_contracts first, then create_contract with the salesRequestId), check what the request already holds (request_rooms) — rooms the client has blocked or requested are sold from there (sell_rooms from BLOCKED or REQUESTED), anything more from the free rooms (sell_rooms from FREE, after room_availability) — all under that contract's id, at the contract's rates. Show the whole plan, room type by room type, before selling.",
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
+        "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
         "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. In We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
         "Rooming lists: when the person shares a client's rooming list (Excel, CSV, PDF, an email), find the client's sales request at the event, read the file stay by stay — guests sharing a room together, with their dates, hotel, room type and room number as the file gives them — and run check_rooming_list. Show the person what would be added, changed, not placed (and why), missing from the file, and any problems; only after their yes run update_rooming_list, which saves it as the client's next version and says what changed since the last. Take guests out (takeOutMissing) only when the person says the file is the whole list.",
@@ -602,6 +603,52 @@ export function welodgeServer(person: Person, headers: Headers) {
     async ({ id, ...report }) => {
       const saved = id ? await caller.siteVisit.update({ id, ...report }) : await caller.siteVisit.create(report);
       return { id: saved.id, link: `/site-visits/${saved.id}`, places: saved.units.map((unit) => unit.property?.name ?? unit.label) };
+    },
+  );
+
+  // --- Reports on an event (doc §3.13): feedback from exploring an area ---------------
+
+  tool(
+    "list_event_reports",
+    "An event's reports — feedback from exploring an area — the latest day first, in full: title, day, area, who went, the report, its files and links.",
+    { eventId: z.string() },
+    read,
+    async ({ eventId }) =>
+      (await caller.eventReport.list({ eventId })).map((report) => ({
+        id: report.id,
+        title: report.title,
+        reportedOn: report.reportedOn,
+        area: report.area,
+        people: report.people,
+        author: report.author?.name,
+        body: report.body,
+        files: report.files,
+        link: `/events/${eventId}/reports?report=${report.id}`,
+      })),
+  );
+
+  tool(
+    "save_event_report",
+    [
+      "Post a report on an event's Reports tab — feedback from exploring an area (neighbourhoods, transport, food, safety, distances…), for the whole team to read.",
+      "Give the eventId (list_events), a short title ('Exploring Santa Monica and Venice'), the day explored (reportedOn), the area in words, who went in words (leave out if only the person themselves), and the report as plain text in paragraphs — a blank line between them, '- ' for a list; a web address in it shows as a link.",
+      "files: links to go with it — a Dropbox folder of photos, a Google Doc or Drive file — each the whole address starting with https://. A file the person attached to the chat cannot be uploaded from here: say they can add it on the site with Edit.",
+      "Keep the person's facts and words; do not invent what was not seen. Show them what you will post and wait for a yes. Pass id to replace an existing report with a corrected one — give every field again (list_event_reports first).",
+    ].join(" "),
+    {
+      id: z.string().optional(),
+      eventId: z.string(),
+      title: z.string().min(1).max(200),
+      reportedOn: day,
+      area: z.string().max(300).optional(),
+      people: z.string().max(300).optional(),
+      body: z.string().max(100_000).optional(),
+      files: z.array(z.string().url().max(2000)).max(50).optional(),
+    },
+    write,
+    async ({ id, eventId, files = [], ...report }) => {
+      const saved = id ? await caller.eventReport.update({ id, files, ...report }) : await caller.eventReport.create({ eventId, files, ...report });
+      return { id: saved.id, title: saved.title, link: `/events/${saved.eventId}/reports?report=${saved.id}` };
     },
   );
 
