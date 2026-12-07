@@ -1999,7 +1999,9 @@ stack of cards:
        six, from every place of the chosen event (a hotel from research is not one), nearest
        first; none ticked, the four nearest of those distances are measured to (§3.7). The
        list follows the event chosen in the editor at once; changing the event clears the
-       ticks.
+       ticks. **A search box above the list** (the owner, 2026-12-07: "can we search here")
+       narrows it to the places whose name has every word typed; the ticked ones stay in
+       view whatever is typed.
     **What the team can change**, each kept on the property: the title, the line under it
     (OS's: the address, or for apartments their number and the address), *About it* (OS's:
     the words from its latest rate card, §4.11), *What's included* one per line (OS's: its

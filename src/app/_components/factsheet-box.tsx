@@ -129,6 +129,7 @@ function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId
   });
   const [content, setContent] = useState<FactsheetContent>(data.content);
   const [eventId, setEventId] = useState(data.eventId ?? data.events.find((event) => event.id === openedFrom)?.id ?? data.events[0]?.id ?? "");
+  const [placeSearch, setPlaceSearch] = useState("");
   const set = (change: Partial<FactsheetContent>) => setContent((now) => ({ ...now, ...change }));
   const setRoom = (id: string, change: NonNullable<FactsheetContent["rooms"]>[string]) =>
     setContent((now) => ({ ...now, rooms: { ...now.rooms, [id]: { ...now.rooms?.[id], ...change } } }));
@@ -136,6 +137,11 @@ function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId
   // The places, and so the preview, follow the event chosen here at once.
   const measured = api.factsheet.forProperty.useQuery({ propertyId, eventId: eventId || undefined }, { placeholderData: (previous) => previous });
   const base = measured.data?.base ?? data.base;
+  // Ticked places always stay in view, so a search never hides what is chosen (2026-12-07).
+  const placeWords = placeSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shownPlaces = base.places.filter(
+    (place) => content.nearbyPlaceIds?.includes(place.id) || placeWords.every((word) => place.name.toLowerCase().includes(word)),
+  );
   const resolved = useMemo(() => resolveFactsheet(base, content), [base, content]);
   const ownHighlights = defaultHighlights(base);
   const highlightsText = (content.highlights ?? ownHighlights).join("\n");
@@ -222,8 +228,12 @@ function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId
             {base.places.length === 0 ? (
               <p className="text-ink-500 text-xs font-light">No places to show — the property needs its map location, and the event its places.</p>
             ) : (
+              <>
+              <Input value={placeSearch} onChange={(e) => setPlaceSearch(e.target.value)} placeholder="Search places — a venue, a station, a beach…" />
               <div className="border-ink-200/60 max-h-64 overflow-y-auto rounded-lg border bg-white">
-                {base.places.map((place) => {
+                {shownPlaces.length === 0 && <p className="text-ink-500 px-3 py-2 text-xs font-light">No place matches “{placeSearch.trim()}”.</p>}
+                {shownPlaces
+                  .map((place) => {
                   const ticked = content.nearbyPlaceIds?.includes(place.id) ?? false;
                   const full = (content.nearbyPlaceIds?.length ?? 0) >= MAX_PLACES;
                   return (
@@ -244,6 +254,7 @@ function FactsheetEditor({ propertyId, data, openedFrom, onClose }: { propertyId
                   );
                 })}
               </div>
+              </>
             )}
           </Section>
 
