@@ -149,6 +149,68 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
   return sent;
 }
 
+export const TASK_DIGEST_HOUR = 14;
+
+/**
+ * The afternoon tasks email (the owner, 2026-12-07: "Ami to get an email at 2pm
+ * daily with all the tasks for her that have been added over the previous day"):
+ * at 14:00 in each chosen person's own time, one email listing the tasks given
+ * to them since the last one — new, or handed to them later — that are not done
+ * yet, nor gone. Run every hour; once a day, and nothing on a quiet day.
+ */
+export async function sendTaskDigests(db: PrismaClient, at = new Date()) {
+  const people = await db.user.findMany({
+    where: { taskDigest: true, email: { not: null } },
+    select: { id: true, email: true, name: true, timeZone: true, taskDigestSentAt: true },
+  });
+  let sent = 0;
+  for (const person of people) {
+    let zone = person.timeZone ?? DEFAULT_TIME_ZONE;
+    try {
+      localNow(zone, at);
+    } catch {
+      zone = DEFAULT_TIME_ZONE;
+    }
+    const now = localNow(zone, at);
+    if (now.hour !== TASK_DIGEST_HOUR) continue;
+    if (person.taskDigestSentAt && localNow(zone, person.taskDigestSentAt).day === now.day) continue;
+    const since = person.taskDigestSentAt ?? new Date(at.getTime() - 24 * 60 * 60 * 1000);
+    // Given to them: the bell's "gave you a task" since the last email — so a task handed over
+    // later counts too, and one they added for themselves does not.
+    const given = await db.notification.findMany({
+      where: { userId: person.id, kind: "TASK_ASSIGNED", createdAt: { gte: since }, taskId: { not: null } },
+      select: { taskId: true },
+    });
+    const ids = [...new Set(given.map((one) => one.taskId!))];
+    const tasks = ids.length
+      ? await db.task.findMany({
+          where: { id: { in: ids }, status: { not: "DONE" }, assignees: { some: { id: person.id } } },
+          select: { id: true, title: true, deadline: true, priority: true, event: { select: { name: true } }, requestedBy: { select: { name: true } }, addedByClaude: true },
+          orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+        })
+      : [];
+    await db.user.update({ where: { id: person.id }, data: { taskDigestSentAt: at } });
+    if (!tasks.length) continue;
+    const subject = `${tasks.length} new ${tasks.length === 1 ? "task" : "tasks"} for you on We Lodge OS`;
+    const items = tasks.map((task) => ({
+      title: task.title,
+      body:
+        [
+          task.deadline ? `Due ${formatDate(task.deadline)}` : null,
+          task.priority ? `${task.priority[0]}${task.priority.slice(1).toLowerCase()} priority` : null,
+          task.event?.name ?? null,
+          task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? "Added by Claude" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+      link: `/tasks/${task.id}`,
+    }));
+    const { text, html } = layoutEmail(`Hi${person.name ? ` ${person.name.split(" ")[0]}` : ""} — the tasks given to you since yesterday:`, items);
+    if (await sendEmail({ to: person.email!, subject, text, html })) sent += 1;
+  }
+  return sent;
+}
+
 /**
  * The morning run (doc §2.9): remind about tasks due tomorrow and tasks that
  * have become overdue, then send each person who wants one their summary of

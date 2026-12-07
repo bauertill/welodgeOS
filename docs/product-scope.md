@@ -684,7 +684,15 @@ at 7:00*, turns it off (on for everyone to start with); it shows the time zone i
 the next change within the hour; nothing older is ever sent in a pile. (Until 2026-11-17 the
 choice was *At once* / *Daily summary* / *No email*, for every kind of notification.)
 
-**The scheduled run.** Every hour the system sends the morning summaries due at that hour.
+**My new tasks at 14:00** (the owner, 2026-12-07: "Ami to get an email at 2pm daily with all
+the tasks for her that have been added over the previous day"). Each afternoon at 14:00 in the
+person's own time zone, one email listing **the tasks given to them since the last one** — new
+tasks, or ones handed to them later — that are **not done yet**, soonest deadline first, each
+with its deadline, priority, event and who asked (or *Added by Claude*). A task they added for
+themselves is not listed. Nothing is sent on a quiet day, and never twice in a day. A tick on
+*My profile*, *My new tasks at 14:00*; **off for everyone to start with, switched on for Ami**.
+
+**The scheduled run.** Every hour the system sends the morning summaries and the 14:00 task emails due at that hour.
 Once a day, at 06:00 UTC, it also writes the *due tomorrow* and *overdue* notifications into
 the bell (before the summaries of that hour) and catches up the connected Gmail. Run twice, it
 sends and writes nothing twice.

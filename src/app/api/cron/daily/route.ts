@@ -2,7 +2,7 @@ import { env } from "~/env";
 import { db } from "~/server/db";
 import { syncAll } from "~/server/gmail";
 import { sendDeadlineReminders, sendHoldDeadlineReminders, sendOverdueDigests } from "~/server/deadlines";
-import { runDaily, sendSummaries } from "~/server/notify";
+import { runDaily, sendSummaries, sendTaskDigests } from "~/server/notify";
 import { settleAcquireTasks } from "~/server/acquire";
 
 /**
@@ -27,11 +27,13 @@ export async function GET(request: Request) {
   const overdue = await sendOverdueDigests(db);
   // Acquire tasks whose rooms are all bought, however that happened, are done (2026-11-27).
   const acquireDone = (await settleAcquireTasks(db)).length;
-  if (new Date().getUTCHours() !== 6) return Response.json({ summaries: await sendSummaries(db), overdue, acquireDone });
+  // The 14:00 email of new tasks, for those who chose it (2026-12-07).
+  const taskDigests = await sendTaskDigests(db);
+  if (new Date().getUTCHours() !== 6) return Response.json({ summaries: await sendSummaries(db), taskDigests, overdue, acquireDone });
   // Written before runDaily, which emails them at once with the mentions.
   // And the stock sheet's option and client deadlines, to each one's owner (2026-12-04).
   const deadlines = (await sendDeadlineReminders(db)) + (await sendHoldDeadlineReminders(db));
   const outcome = await runDaily(db);
   const emails = await syncAll(db, { budgetMs: 40_000, force: true });
-  return Response.json({ ...outcome, deadlines, overdue, emails, acquireDone });
+  return Response.json({ ...outcome, deadlines, overdue, emails, acquireDone, taskDigests });
 }

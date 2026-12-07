@@ -183,7 +183,32 @@ export function EmailPreferenceCard() {
         })}
       </div>
       <SummaryChoice />
+      <TaskDigestChoice />
     </div>
+  );
+}
+
+/** The 14:00 email of new tasks given to them (the owner, 2026-12-07). */
+function TaskDigestChoice() {
+  const utils = api.useUtils();
+  const digest = api.notification.taskDigest.useQuery();
+  const save = api.notification.setTaskDigest.useMutation({ onSuccess: () => void utils.notification.taskDigest.invalidate() });
+  return (
+    <label className="border-ink-200/60 mt-4 flex cursor-pointer items-start gap-3 border-t pt-4">
+      <input
+        type="checkbox"
+        className="accent-brand-500 mt-0.5 h-4 w-4"
+        checked={digest.data ?? false}
+        disabled={digest.data === undefined || save.isPending}
+        onChange={(e) => save.mutate({ on: e.target.checked })}
+      />
+      <span>
+        <span className="text-ink-900 block text-[13px] font-medium">My new tasks at 14:00</span>
+        <span className="text-ink-500 block text-xs font-light">
+          One email each afternoon listing the tasks given to you since the day before that are not done yet — nothing on a quiet day. At 14:00 your time.
+        </span>
+      </span>
+    </label>
   );
 }
 
