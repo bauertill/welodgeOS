@@ -10,41 +10,17 @@ import { formatDate } from "~/lib/format";
 import { youtubeId } from "~/lib/media";
 import { api } from "~/trpc/react";
 
-/**
- * Marketing (doc §2.12, the owner 2026-12-07): what we show guests and
- * clients — the factsheets, made and changed here, and every property's videos.
- */
-export function Marketing() {
-  const [tab, setTab] = useState<"factsheets" | "videos">("factsheets");
-  const tabStyle = (on: boolean) =>
-    `rounded-full px-4 py-1.5 text-[13px] ${on ? "bg-brand-400 font-medium text-white" : "text-ink-700 hover:bg-brand-50 bg-white"}`;
+/** Marketing › Factsheets (doc §2.14): every factsheet, made and changed here. */
+export function MarketingFactsheets() {
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setTab("factsheets")} className={tabStyle(tab === "factsheets")}>
-          Factsheets
-        </button>
-        <button type="button" onClick={() => setTab("videos")} className={tabStyle(tab === "videos")}>
-          Videos
-        </button>
-      </div>
-      {tab === "factsheets" ? (
-        <section className="rounded-2xl bg-white px-6 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-          <h2 className="text-ink-900 text-lg font-semibold">Factsheets</h2>
-          <p className="text-ink-500 mt-0.5 mb-4 text-xs font-light">
-            Pages for guests — photos, rooms, what&apos;s included and getting around, never a rate. A property can have several: a general one, and one per client
-            with its own photos and places. Each opens on a phone and downloads as a PDF.
-          </p>
-          <FactsheetList />
-        </section>
-      ) : (
-        <Videos />
-      )}
-    </div>
+    <section className="rounded-2xl bg-white px-6 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+      <FactsheetList />
+    </section>
   );
 }
 
-function Videos() {
+/** Marketing › Videos (doc §2.14): every property's videos. */
+export function Videos() {
   const videos = api.factsheet.videos.useQuery();
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
@@ -56,10 +32,6 @@ function Videos() {
 
   return (
     <section className="rounded-2xl bg-white px-6 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <h2 className="text-ink-900 text-lg font-semibold">Videos</h2>
-      <p className="text-ink-500 mt-0.5 mb-4 text-xs font-light">
-        Every video on a property&apos;s Media tab, and its YouTube video — newest first. Add or remove them on the property&apos;s Media tab.
-      </p>
       {(videos.data?.length ?? 0) > 0 && (
         <div className="mb-4 max-w-sm">
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search — a property, a city…" />

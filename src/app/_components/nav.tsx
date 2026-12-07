@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { EventsPanel } from "~/app/_components/events-panel";
 import { FinancePanel } from "~/app/_components/finance-panel";
+import { MarketingPanel } from "~/app/_components/marketing-panel";
 import { SalesPanel } from "~/app/_components/sales-panel";
 import { api } from "~/trpc/react";
 
@@ -20,8 +21,6 @@ export const navItems = [
   { href: "/tasks", label: "Tasks" },
   // What the whole team should see (doc §2.6, the team 2026-11-17).
   { href: "/updates", label: "Updates" },
-  // Factsheets and videos, for guests and clients (doc §2.12, the owner 2026-12-07).
-  { href: "/marketing", label: "Marketing" },
 ] as const;
 
 /**
@@ -55,6 +54,7 @@ export function Nav() {
   const [eventsOpen, setEventsOpen] = useState(false);
   const [salesOpen, setSalesOpen] = useState(false);
   const [financeOpen, setFinanceOpen] = useState(false);
+  const [marketingOpen, setMarketingOpen] = useState(false);
   // Requests with a client's answer nobody has opened yet — the red count on Sales (doc §4.11).
   const newAnswers = api.rateCard.newAnswers.useQuery(undefined, { refetchInterval: 30_000, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
   const unseen = newAnswers.data?.requests ?? 0;
@@ -116,6 +116,17 @@ export function Nav() {
           );
         })}
 
+        {/* Factsheets and videos, for guests and clients (doc §2.14, the owner 2026-12-07). */}
+        <button
+          type="button"
+          onClick={() => setMarketingOpen(true)}
+          aria-current={pathname.startsWith("/marketing") ? "page" : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={marketingOpen}
+          className={itemStyles(pathname.startsWith("/marketing"))}
+        >
+          Marketing
+        </button>
         <button
           type="button"
           onClick={() => setSalesOpen(true)}
@@ -149,6 +160,7 @@ export function Nav() {
       {eventsOpen && <EventsPanel onClose={() => setEventsOpen(false)} />}
       {salesOpen && <SalesPanel onClose={() => setSalesOpen(false)} />}
       {financeOpen && <FinancePanel onClose={() => setFinanceOpen(false)} />}
+      {marketingOpen && <MarketingPanel onClose={() => setMarketingOpen(false)} />}
     </>
   );
 }
