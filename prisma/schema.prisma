@@ -2299,6 +2299,9 @@ model Task {
   priority       Priority?
   /// Optional: a calendar day.
   deadline       DateTime?       @db.Date
+  /// Optional: the day it starts — kept off the Tasks board and My work until then (the
+  /// owner, 2026-12-07: "hide a task until a date"). A ticked box shows them.
+  startOn        DateTime?       @db.Date
   /// When it was last moved to Done; cleared when it leaves Done.
   doneAt         DateTime?
   /// A hotel contact task closed because the hotel cannot help (doc §4.11);

@@ -512,6 +512,7 @@ team asks of each other. **Tasks** in the menu opens **one board that everyone s
 | To complete | The team member or members who do it, from a dropdown of the team to search and tick (2026-10-11). Can be left empty for now |
 | Requested by | Who asked for it — whoever adds it, unless someone else is chosen. A task Claude adds through the connector shows **"Added by Claude"** and has no requester, so the person talking to Claude is not told each time it moves (the owner, 2026-12-07); tasks Claude added before were changed the same way |
 | Deadline | Optional, a calendar day. Shown in red as *Overdue* once passed and not done |
+| Starts | Optional, a calendar day (the owner, 2026-12-07: "hide a task until a date"). Until that day the task is **kept off the Tasks board and My work**; a tick, *Show n starting later*, shows them, marked *Starts 3 Jan*. Its deadline reminders and the 14:00 email still count it. Empty: it shows at once |
 | Status | *Backlog* (noted for later), *To do*, *In progress*, *Done*. A new task is *To do* unless chosen otherwise |
 | Priority | High, Medium, Low, or none |
 | Type | Set by the system on the tasks it makes — *Sourcing*, *Hotel contact*, *Get media* — each with its own steps on the task. **Not chosen on the form** (the owner's call, 2026-10-11): a task added by hand has none, and editing a task keeps the type it has. The board can still be filtered by type |
@@ -738,7 +739,7 @@ via Claude"**, so a change made through Claude is told from one made by hand.
 | Sales requests (filtered by event, account manager, a word, follow-ups due), and one in full | A request's details, follow-up and next step, event, contact, and account manager (hand it over) |
 | An event's properties board, and a property in full | A request's stage, and what it is waiting on (Mark as…) |
 | An event's stock-sheet position (bought, option, sold, blocked, short, warnings) | Add a contact to a client |
-| Tasks on the board; a request's or client's emails | Post an update on a sales request, client or property; create a task, move it, comment on it; put a link (a Google Sheet, Doc, any page) in the Links section of one task or many at once — on creating them, or after (the owner, 2026-11-26: the same sheet on 29 tasks) |
+| Tasks on the board; a request's or client's emails | Post an update on a sales request, client or property; create a task, move it, comment on it; **change one or many at once** — title, details, deadline, start day, priority, who completes it, what it is about (the owner, 2026-12-07); put a link (a Google Sheet, Doc, any page) in the Links section of one task or many at once — on creating them, or after (the owner, 2026-11-26: the same sheet on 29 tasks) |
 | Properties (search by name, city, address); a hotel's quotations for an event | Add a property (with room types and contacts), put it on an event's board, add a room type |
 | Contracts (by event, property, client, contractor or request), and one in full | Record a hotel's quotation; register a contract with its payments and cancellation deadlines; fill in or correct a contract, add a payment or a deadline |
 | Providers (chains, landlords); site visit reports on a property or provider, and one in full | Add a provider, set a property's provider; post a site visit report (§3.12) on the properties visited, or correct one |

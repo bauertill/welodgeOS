@@ -185,7 +185,7 @@ export async function sendTaskDigests(db: PrismaClient, at = new Date()) {
     const tasks = ids.length
       ? await db.task.findMany({
           where: { id: { in: ids }, status: { not: "DONE" }, assignees: { some: { id: person.id } } },
-          select: { id: true, title: true, deadline: true, priority: true, event: { select: { name: true } }, requestedBy: { select: { name: true } }, addedByClaude: true },
+          select: { id: true, title: true, deadline: true, startOn: true, priority: true, event: { select: { name: true } }, requestedBy: { select: { name: true } }, addedByClaude: true },
           orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
         })
       : [];
@@ -197,6 +197,7 @@ export async function sendTaskDigests(db: PrismaClient, at = new Date()) {
       body:
         [
           task.deadline ? `Due ${formatDate(task.deadline)}` : null,
+          task.startOn && task.startOn > at ? `Starts ${formatDate(task.startOn)}` : null,
           task.priority ? `${task.priority[0]}${task.priority.slice(1).toLowerCase()} priority` : null,
           task.event?.name ?? null,
           task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? "Added by Claude" : null,

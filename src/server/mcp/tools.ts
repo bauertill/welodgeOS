@@ -191,11 +191,12 @@ export function welodgeServer(person: Person, headers: Headers) {
     { status: z.enum(["BACKLOG", "TODO", "IN_PROGRESS", "DONE"]).optional(), assigneeId: z.string().optional(), query: z.string().max(200).optional() },
     read,
     async ({ status, assigneeId, query }) =>
-      ((await caller.task.list({ status, assigneeId, search: query })) as { id: string; title: string; status: string; deadline: Date | null; assignees: { name: string | null }[] }[]).map((t) => ({
+      ((await caller.task.list({ status, assigneeId, search: query })) as { id: string; title: string; status: string; deadline: Date | null; startOn: Date | null; assignees: { name: string | null }[] }[]).map((t) => ({
         id: t.id,
         title: t.title,
         status: t.status,
         deadline: t.deadline,
+        startsOn: t.startOn,
         assignees: t.assignees.map((a) => a.name),
       })),
   );
@@ -328,6 +329,7 @@ export function welodgeServer(person: Person, headers: Headers) {
       details: z.string().max(10_000).optional(),
       assigneeIds: z.array(z.string()).max(20).optional(),
       deadline: day.optional(),
+      startOn: day.optional().describe("The day it starts: the task is kept off the board until then."),
       priority: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
       eventId: z.string().optional(),
       propertyId: z.string().optional(),
@@ -372,6 +374,31 @@ export function welodgeServer(person: Person, headers: Headers) {
         added++;
       }
       return { added, alreadyThere: already };
+    },
+  );
+
+  tool(
+    "update_task",
+    "Change a task (or several at once, up to 100, the same way): its title, details, deadline, start day (kept off the board until then), priority, who completes it, or what it is about. Only what is given changes; an empty string clears a date, null clears a link. Find the tasks with list_tasks first.",
+    {
+      ids: z.array(z.string()).min(1).max(100),
+      title: z.string().min(1).max(300).optional(),
+      details: z.string().max(10_000).optional(),
+      deadline: z.union([day, z.literal("")]).optional(),
+      startOn: z.union([day, z.literal("")]).optional().describe("The day it starts: off the board until then. Empty clears it."),
+      priority: z.enum(["LOW", "MEDIUM", "HIGH"]).nullable().optional(),
+      assigneeIds: z.array(z.string()).max(20).optional().describe("Everyone who completes it — replaces the current list."),
+      eventId: z.string().nullable().optional(),
+      propertyId: z.string().nullable().optional(),
+      clientId: z.string().nullable().optional(),
+      salesRequestId: z.string().nullable().optional(),
+      contractorId: z.string().nullable().optional(),
+    },
+    write,
+    async ({ ids, ...changes }) => {
+      if (!Object.values(changes).some((value) => value !== undefined)) throw new TRPCError({ code: "BAD_REQUEST", message: "Say what to change." });
+      for (const id of [...new Set(ids)]) await caller.task.update({ id, ...changes } as never);
+      return `${ids.length} ${ids.length === 1 ? "task" : "tasks"} changed.`;
     },
   );
 
