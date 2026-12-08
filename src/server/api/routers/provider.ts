@@ -107,6 +107,48 @@ export const providerRouter = createTRPCRouter({
       return created;
     }),
 
+  /**
+   * One person at the provider, added — or, the same person again (same email, else same
+   * name), their details filled in — without touching the others (the owner 2026-12-08: Claude
+   * adds contacts to properties and providers, not just clients).
+   */
+  addContact: protectedProcedure
+    .input(
+      z.object({
+        providerId: z.string(),
+        name: z.string().trim().min(1, "A contact needs a name.").max(200),
+        role: z.string().max(200).optional(),
+        email: z.string().email("That email address does not look right.").optional().or(z.literal("")),
+        phone: z.string().max(100).optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.db.$transaction(async (tx) => {
+        const owner = await tx.provider.findUnique({ where: { id: input.providerId }, select: { id: true } });
+        if (!owner) throw new TRPCError({ code: "NOT_FOUND", message: "That provider no longer exists." });
+        const email = blank(input.email);
+        const existing = await tx.providerContact.findFirst({
+          where: { providerId: owner.id, OR: [...(email ? [{ email: { equals: email, mode: "insensitive" as const } }] : []), { name: { equals: input.name.trim(), mode: "insensitive" as const } }] },
+        });
+        const given = { role: blank(input.role), email, phone: blank(input.phone) };
+        const contact = existing
+          ? await tx.providerContact.update({
+              where: { id: existing.id },
+              // The same name written differently keeps how it was written; found by email, it takes the new one.
+              data: { name: existing.name.toLowerCase() === input.name.trim().toLowerCase() ? existing.name : input.name.trim(), ...Object.fromEntries(Object.entries(given).filter(([, value]) => value !== null)) },
+            })
+          : await tx.providerContact.create({ data: { providerId: owner.id, name: input.name.trim(), ...given } });
+        await logAudit(tx, {
+          actorId: ctx.session.user.id,
+          entity: "Provider",
+          entityId: owner.id,
+          summary: `Contact ${existing ? "updated" : "added"}: ${contact.name}`,
+          changes: [contact.role, contact.email, contact.phone].filter(Boolean).join(" · ") || null,
+        });
+        return { contact, added: !existing };
+      }),
+    ),
+
   update: protectedProcedure
     .input(
       contracting.extend({

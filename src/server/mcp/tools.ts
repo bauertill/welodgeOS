@@ -300,6 +300,43 @@ export function welodgeServer(person: Person, headers: Headers) {
     },
   );
 
+  // Contacts on properties and providers too, not just clients (the owner 2026-12-08).
+  const personShape = {
+    name: z.string().min(1).max(200),
+    role: z.string().max(200).optional().describe("Their job — General Manager, Sales, Reservations, the landlord…"),
+    email: z.string().email().optional(),
+    phone: z.string().max(100).optional(),
+  };
+  const shownContact = (contact: { id: string; name: string; role: string | null; email: string | null; phone: string | null }) => ({
+    contactId: contact.id,
+    name: contact.name,
+    role: contact.role,
+    email: contact.email,
+    phone: contact.phone,
+  });
+
+  tool(
+    "add_property_contact",
+    "Add a person at a property — a hotel's general manager, sales or reservations, an apartment's landlord or manager. The same person again (same email, else same name) has their details filled in instead of being added twice. Find the property first (search_properties).",
+    { propertyId: z.string(), ...personShape },
+    write,
+    async ({ propertyId, ...contact }) => {
+      const saved = await caller.property.addContact({ propertyId, ...contact });
+      return { ...shownContact(saved.contact), added: saved.added, link: `/properties/${propertyId}` };
+    },
+  );
+
+  tool(
+    "add_provider_contact",
+    "Add a person at a provider — a hotel chain, group or landlord (from list_providers): their head office, regional sales, the landlord themself. The same person again (same email, else same name) has their details filled in instead of being added twice. Someone who is only at one hotel goes on that property (add_property_contact).",
+    { providerId: z.string(), ...personShape },
+    write,
+    async ({ providerId, ...contact }) => {
+      const saved = await caller.provider.addContact({ providerId, ...contact });
+      return { ...shownContact(saved.contact), added: saved.added, link: `/providers/${providerId}` };
+    },
+  );
+
   tool(
     "post_update",
     "Post an update — a note, meeting feedback or call summary — on a sales request, a client, a property, a provider (a hotel chain, group or landlord, from list_providers) or a contractor (exactly one). An update on a sales request shows on its client's feed too; one on a provider shows on the provider's page and on each of its properties. News about a whole chain or landlord — a call with their head office, a portfolio-wide offer — goes on the provider, not on one of its properties.",
@@ -539,6 +576,20 @@ export function welodgeServer(person: Person, headers: Headers) {
   tool("list_providers", "Every provider — hotel chain, group or landlord (\"Babak\") — with its id and how many properties it has.", {}, read, async () =>
     (await caller.provider.list()).map((p) => ({ id: p.id, name: p.name, properties: p._count.properties })),
   );
+
+  tool("get_provider", "One provider — a hotel chain, group or landlord — with its contacts and its properties.", { providerId: z.string() }, read, async ({ providerId }) => {
+    const provider = await caller.provider.byId({ id: providerId });
+    if (!provider) throw new TRPCError({ code: "NOT_FOUND", message: "That provider no longer exists." });
+    return {
+      id: provider.id,
+      name: provider.name,
+      website: provider.website,
+      notes: provider.notes,
+      contacts: provider.contacts.map((c) => ({ contactId: c.id, name: c.name, role: c.role, email: c.email, phone: c.phone })),
+      properties: provider.properties.map((p) => ({ id: p.id, name: p.name, city: p.city, events: p.scoutingEntries.map((e) => e.event.name) })),
+      link: `/providers/${provider.id}`,
+    };
+  });
 
   tool(
     "create_provider",
