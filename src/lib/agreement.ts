@@ -219,11 +219,62 @@ function represented(data: AgreementData) {
   return `herein represented by ${named.join(", and ")}, ${people.length > 1 ? "both " : ""}being duly authorised thereto by the Client.`;
 }
 
-function signatures(data: AgreementData) {
+/**
+ * The client's signature lines — one for each of its signatories, one under
+ * the other, worded as ours is (the owner, 2026-12-08: "We now have 2
+ * signatories. We need to have 2 places for them to sign … The system should
+ * add this wording for the client like it does for Raphael").
+ */
+export function clientSignatures(data: Pick<AgreementData, "client">) {
   const client = data.client.name ?? missing("the client's company name");
   const people = data.client.signatories.filter((person) => isSomebody(person.name));
   if (!people.length) return [`@sign For and on behalf of ${client} by ${missing("the signatory")} | duly authorised hereto.`];
-  return people.map((person) => `@sign For and on behalf of ${client} by ${person.name} | ${person.designation ? `${person.designation}, ` : ""}duly authorised hereto.`);
+  return people.map(
+    (person) =>
+      `@sign For and on behalf of ${client} by ${person.name} | ${
+        person.designation ? `in their capacity as ${person.designation} of ${client}, being duly authorised hereto.` : "being duly authorised hereto."
+      }`,
+  );
+}
+
+/** Whether a wording changed by hand still has a signature line for each of the client's signatories. */
+export function hasClientSignatures(text: string, lines: string[]) {
+  const signs = new Set(text.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("@sign ")));
+  return lines.every((line) => signs.has(line));
+}
+
+/**
+ * A wording changed by hand with the client's signature lines put back from
+ * its contracting details. Our own line stays; the client's lines give way to
+ * one for each signatory, where the first of them was. A line of theirs that
+ * is not a "For and on behalf of" — an execution clause such as "Executed by
+ * … in accordance with section 127(2) of the Corporations Act" — is kept, as
+ * the words above their signatures.
+ */
+export function withClientSignatures(text: string, lines: string[]) {
+  const ours = (line: string) => /^@sign\s+For and on behalf of We Lodge\b/i.test(line.trim());
+  const out: string[] = [];
+  let placed = false;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("@sign ") || ours(trimmed)) {
+      out.push(line);
+      continue;
+    }
+    const [who = "", how = ""] = trimmed.slice(6).split("|").map((part) => part.trim());
+    if (!/^For and on behalf of\b/i.test(who)) out.push([who, how].filter(Boolean).join(" "));
+    if (!placed) {
+      out.push(...lines);
+      placed = true;
+    }
+  }
+  if (!placed) {
+    // No line of theirs at all: under ours, or at the end.
+    const at = out.findIndex((line) => ours(line));
+    if (at >= 0) out.splice(at + 1, 0, ...lines);
+    else out.push(...lines);
+  }
+  return out.join("\n");
 }
 
 /** The template with its fields filled in. */
@@ -232,7 +283,7 @@ export function fillAgreement(template: string, data: AgreementData) {
   const blocks: Record<string, () => string[]> = {
     "{{welodge.represented}}": () => [signatory.represented],
     "{{welodge.signature}}": () => [signatory.signature],
-    "{{client.signatures}}": () => signatures(data),
+    "{{client.signatures}}": () => clientSignatures(data),
     "{{bank}}": () => bankAccounts[data.currency] ?? [missing(`the bank account for payments in ${data.currency}`)],
     "{{schedule2}}": () => scheduleTwo(data),
     "{{schedule2.1}}": () => scheduleTwoOne(data),

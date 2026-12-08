@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { Prisma, type PrismaClient } from "generated/prisma";
 
-import { fillAgreement, type AgreementData } from "~/lib/agreement";
+import { clientSignatures, fillAgreement, hasClientSignatures, withClientSignatures, type AgreementData } from "~/lib/agreement";
 import { DEFAULT_AGREEMENT_TEMPLATE } from "~/lib/agreement-template";
 import { DEFAULT_HOTEL_AGREEMENT_TEMPLATE } from "~/lib/hotel-agreement-template";
 import { addDays, dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
@@ -219,7 +219,7 @@ async function filledAgreement(db: PrismaClient, offerId: string) {
     validUntil: offer.validUntil,
   };
   const framework = await frameworkText(db);
-  return { offer, request, filled: fillAgreement(framework.text, data) };
+  return { offer, request, filled: fillAgreement(framework.text, data), signatures: clientSignatures(data) };
 }
 
 /**
@@ -833,7 +833,9 @@ export const offerRouter = createTRPCRouter({
    * or as the framework fills it — and that fresh filling, to go back to.
    */
   agreement: protectedProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
-    const { offer, request, filled } = await filledAgreement(ctx.db, input.id);
+    const { offer, request, filled, signatures } = await filledAgreement(ctx.db, input.id);
+    const people = [request.signatory1Name, request.signatory2Name].filter((name) => name?.trim());
+    const text = offer.agreementText ?? filled;
     return {
       id: offer.id,
       status: offer.status,
@@ -844,9 +846,18 @@ export const offerRouter = createTRPCRouter({
       amends: request.amendsContract?.name ?? null,
       validUntil: offer.validUntil,
       sentOn: offer.agreementSentOn,
-      text: offer.agreementText ?? filled,
+      text,
       edited: offer.agreementText !== null,
       filled,
+      /**
+       * Wording changed by hand that lacks a signature line for each of the
+       * client's signatories (2026-12-08): their names, and the wording with
+       * the lines put back, to save in one click.
+       */
+      signaturesToAdd:
+        offer.agreementText !== null && people.length > 0 && !hasClientSignatures(text, signatures)
+          ? { names: people as string[], text: withClientSignatures(text, signatures) }
+          : null,
     };
   }),
 
