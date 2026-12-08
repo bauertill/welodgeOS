@@ -993,9 +993,12 @@ export const inventoryRouter = createTRPCRouter({
   ),
 
   /**
-   * Puts a room type's rooms in a new order on the stock sheet (the owner,
-   * 2026-12-08: "reorder rooms … drag them in different order"). Only the
-   * order changes: each room keeps its number and everything on it.
+   * Renumbers a room type's rooms in the order they were dragged into (the
+   * owner, 2026-12-08: "Drag them in different order" — "we might want room 8
+   * to become room 16"). The rooms shown share out the numbers they already
+   * had, top to bottom, so the room dragged to the 16th place becomes #16.
+   * A room is the same room renumbered: its stays, rooming list, inspections
+   * and the hotel's own room number go with it, on every event.
    */
   reorderRooms: protectedProcedure
     .input(z.object({ categoryId: z.string(), slotIds: z.array(z.string()).min(1).max(2000) }))
@@ -1006,25 +1009,30 @@ export const inventoryRouter = createTRPCRouter({
       });
       if (!category) throw new TRPCError({ code: "NOT_FOUND", message: "That room type is gone." });
       const own = new Map(category.slots.map((slot) => [slot.id, slot.slotNumber]));
-      if (input.slotIds.some((id) => !own.has(id))) {
+      if (new Set(input.slotIds).size !== input.slotIds.length || input.slotIds.some((id) => !own.has(id))) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Those rooms are not all of this room type." });
       }
-      // Rooms not sent (beyond the shown ones) go after, in their number order.
-      const rest = category.slots
-        .filter((slot) => !input.slotIds.includes(slot.id))
-        .sort((a, b) => a.slotNumber - b.slotNumber)
-        .map((slot) => slot.id);
-      const order = [...input.slotIds, ...rest];
+      // The same numbers, handed out again in the new order — none taken from a room not shown.
+      const numbers = input.slotIds.map((id) => own.get(id)!).sort((a, b) => a - b);
+      const moves = input.slotIds
+        .map((id, index) => ({ id, from: own.get(id)!, to: numbers[index]! }))
+        .filter((move) => move.from !== move.to);
+      if (!moves.length) return { ok: true, moved: 0 };
       await ctx.db.$transaction([
-        ...order.map((id, index) => ctx.db.roomSlot.update({ where: { id }, data: { position: index + 1 } })),
+        // Out of the way first, so no two rooms ever hold one number (unique per room type).
+        ...moves.map((move) => ctx.db.roomSlot.update({ where: { id: move.id }, data: { slotNumber: -move.to } })),
+        ...moves.map((move) => ctx.db.roomSlot.update({ where: { id: move.id }, data: { slotNumber: move.to } })),
         logAudit(ctx.db, {
           actorId: ctx.session.user.id,
           entity: "Property",
           entityId: category.propertyId,
-          summary: `Stock sheet: rooms of “${category.name}” put in a new order — ${input.slotIds.map((id) => `#${own.get(id)}`).join(", ")}`,
+          summary: `Stock sheet: rooms of “${category.name}” renumbered — ${moves
+            .sort((a, b) => a.from - b.from)
+            .map((move) => `#${move.from} → #${move.to}`)
+            .join(", ")}`,
         }),
       ]);
-      return { ok: true };
+      return { ok: true, moved: moves.length };
     }),
 
   grid: protectedProcedure
@@ -1105,7 +1113,7 @@ export const inventoryRouter = createTRPCRouter({
               id: string;
               name: string;
               sortOrder: number;
-              slots: Map<string, { id: string; slotNumber: number; unitNumber: string | null; position: number | null; empty: boolean }>;
+              slots: Map<string, { id: string; slotNumber: number; unitNumber: string | null; empty: boolean }>;
             }
           >;
         }
@@ -1150,7 +1158,6 @@ export const inventoryRouter = createTRPCRouter({
             slotNumber: night.slot.slotNumber,
             // The building's own number, when known — "202" (2026-11-27).
             unitNumber: night.slot.unitNumber,
-            position: night.slot.position,
             empty: !active.has(night.slotId),
           });
         }
@@ -1266,9 +1273,8 @@ export const inventoryRouter = createTRPCRouter({
             categories: [...property.categories.values()]
               .map((category) => ({
                 ...category,
-                // In the order the team dragged them into, if they did; by number otherwise.
                 slots: [...category.slots.values()].sort(
-                  (a, b) => (a.position ?? a.slotNumber) - (b.position ?? b.slotNumber) || a.slotNumber - b.slotNumber,
+                  (a, b) => a.slotNumber - b.slotNumber,
                 ),
               }))
               // Same order the property form lists categories in — a hotel's

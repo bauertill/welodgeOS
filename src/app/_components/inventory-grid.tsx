@@ -208,7 +208,7 @@ export function InventoryGrid({
     // The last sheet stays on screen while the next one loads, so nothing —
     // an open calendar least of all — disappears from under the pointer.
   }, { enabled: restored, placeholderData: keepPreviousData });
-  // Rooms dragged into a new order within their room type (the owner, 2026-12-08).
+  // Rooms dragged into a new order within their room type, and renumbered to match (the owner, 2026-12-08).
   const gridUtils = api.useUtils();
   const [movingRoom, setMovingRoom] = useState<{ categoryId: string; slotId: string } | null>(null);
   const [roomDropAt, setRoomDropAt] = useState<string | null>(null);
@@ -1218,7 +1218,7 @@ export function InventoryGrid({
                                         e.preventDefault();
                                         dropRoom(category.id, category.slots, slot.id);
                                       }}
-                                      title="Drag to put this room elsewhere among its room type"
+                                      title="Drag onto another room to renumber: this room takes that number, and the rooms between move up or down one"
                                       className={`group/room border-ink-200/60 sticky left-0 z-10 cursor-grab border-b px-3 py-1 pl-10 font-medium text-ink-700 active:cursor-grabbing ${
                                         movingRoom?.slotId === slot.id
                                           ? "bg-brand-50 opacity-60"
