@@ -277,8 +277,25 @@ export const guideSections: GuideSection[] = [
     keywords: "addendum amendment more rooms change extra rooms after signing extend contract",
   },
   {
-    id: "day-to-day",
+    id: "cost-analysis",
     number: 11,
+    title: "The cost analysis",
+    lead: "The request's Cost analysis tab is the booking at a glance: every agreement's rooms, rates, totals and payments, worked out from the rooms sold — nothing to type.",
+    steps: [
+      "Open the request and click **Cost analysis**. An addendum shows the whole booking, with the main agreement.",
+      "Check it, then **Save as version n** before you send it — add why, like *Addendum 1 signed*.",
+      "Under **Versions**, click **Share with the client — link or PDF**. The link is copied; **Open — or save as PDF** prints it.",
+    ],
+    points: [
+      "**Changed since version n** in amber lists every change since the last saved version — rooms added, cancelled, moved, totals before → after. Save a new version before sending.",
+      "**Not under an agreement yet**, in amber, is rooms held for the client that no agreement covers. Sell them under the agreement or an addendum, or they are missed at invoicing.",
+      "*Signed at … — the rooms now come to …* means the rooms changed after signing; the payments still follow the signed total.",
+    ],
+    keywords: "cost analysis CA schedule 2.1 version versions changes total invoice pdf share booking value",
+  },
+  {
+    id: "day-to-day",
+    number: 12,
     title: "Day to day",
     lead: "Start every day on Sales → Requests: red follow-ups first, then keep each request's next step current.",
     points: [
@@ -295,7 +312,7 @@ export const guideSections: GuideSection[] = [
   },
   {
     id: "claude",
-    number: 12,
+    number: 13,
     title: "Working with Claude",
     lead: "Connect Claude to WeLodge OS and it can look things up and make everyday changes for you, as you and under the site's rules.",
     steps: [

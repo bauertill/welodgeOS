@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { RequestGuestInfo } from "~/app/_components/guest-info";
+import { RequestCostAnalysis } from "~/app/_components/cost-analysis";
 import { RequestRoomingList } from "~/app/_components/rooming-list";
 import { HistorySection } from "~/app/_components/activity-log";
 import { Manager } from "~/app/_components/client-list";
@@ -1533,6 +1534,9 @@ export function SalesRequestView({ request }: { request: FullRequest }) {
         </div>
       )}
 
+      {/* What the booking comes to, agreement by agreement, and its saved versions (doc §4.14). */}
+      {tab === "cost" && <RequestCostAnalysis salesRequestId={request.id} />}
+
       {tab === "contracting" && (
         <TextSection
           request={request}
@@ -1573,6 +1577,7 @@ const requestTabs = [
   { key: "updates", label: "Updates" },
   { key: "emails", label: "Emails" },
   { key: "offer", label: "Offer & contract" },
+  { key: "cost", label: "Cost analysis" },
   { key: "contracting", label: "Contracting details" },
   { key: "tasks", label: "Tasks & quotes" },
   { key: "guest", label: "Guest information" },

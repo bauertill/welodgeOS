@@ -4496,6 +4496,69 @@ other page of OS — on the client's link and inside OS alike. It also means a p
 anything in the viewer's browser (its storage is refused), so an interactive page starts fresh
 each time. A page is at most 4 MB (the most one request can carry); pictures go in as links.
 
+### 4.14 The cost analysis — what a booking comes to, version by version (2026-12-08)
+
+**Why** (the owner, 2026-12-08): the team works from a *cost analysis* (CA) — the value and the
+detail of a booking at a glance — and keeps a new version each time the booking changes: the main
+agreement, then an addendum, then the additionals invoiced at the end. Rooms are added and changed
+on the fly, during the event most of all, and **nothing may be missed** when the client is
+invoiced. The team's spreadsheets (Austria Pavilion at Expo 2025, FDFA at the Winter Games '26,
+BBC at Hotel Carmel) were the model.
+
+**It is worked out, never typed.** A sales request's **Cost analysis** tab (after *Offer &
+contract*) builds it from the room-nights sold, as everything derived is (§2): BBC's comes to
+US$429,640 over 1,012 room-nights, as its spreadsheet did.
+
+- **One section per agreement**: *Main agreement*, then *Addendum 1, 2…* in the order made (an
+  addendum is its own contract, §4.11). Each is a Schedule 2.1 table — property (and city), room
+  type, rooms, check-in, check-out, nights, rate per night, subtotal — built from the nights sold
+  under that contract: a room's nights in a row at one rate are one stay, and stays of the same
+  room type, dates and rate are one line with its number of rooms (*26 Queen Rooms, 8–31 Jul,
+  $420*). A room type at several rates, as FDFA's, is a line per period. The offer's other charges
+  (parking) follow as rows. Under the table its total and room-nights; taxes and the total with
+  taxes when the contract has taxes on top; then the contract's payments, each *Paid* (with its
+  date) or *Outstanding*.
+- **When the rooms no longer match what was signed** — one cancelled, one added under the same
+  contract — the section says so to the team: *Signed at $X — the rooms sold under it now come to
+  $Y (±$Z)*; the payments are still worked out from the signed total (§7.1).
+- **Not under an agreement yet**: rooms held for the client under the booking's requests —
+  blocked, requested, or sold without a contract — come last, in amber, each line saying which, so
+  a booking made on the fly shows until it is under an agreement. On the live data this at once
+  showed ARD&ZDF's 560 room-nights sold with no contract linked, and BBC's request carrying a
+  second, empty contract for the same agreement.
+- **A grand total** when there is more than one section, per currency — two currencies are never
+  added together.
+- **An addendum's request shows the same cost analysis** — the whole booking, from its main
+  agreement — and its versions are kept with the main agreement's request.
+
+**Versions** (the owner: "see what it was and what it was changed to"). **Save as version n**,
+with an optional note of why (*Addendum 1 signed*), keeps the cost analysis as it stands, by
+whom and when — typically when it is sent to the client. A saved version is the record of what
+was sent, so it is stored as it was, not worked out again. The tab then says either *The same as
+version n* or, in amber, **Changed since version n — save a new version before you send it**, with
+each change in a sentence: rooms added (*+ 2 rooms King, Hotel Carmel, 19–26 Jan at $268 a
+night*), cancelled, fewer or more (*5 rooms → 4 rooms*), the same rooms moved to other dates or
+another rate, charges added or gone, a section added, and each total *before → after*. **Versions**
+lists every one, newest first, with its total and what it changed from the one before; *▸ Show
+it* opens it as it was. Saving is in the request's history.
+
+**Sharing** (the owner: "we can share it as a link, we usually actually send as a pdf"). A saved
+version's **Share with the client — link or PDF** makes a link of its own (unguessable, as the
+offer's) and copies it: a page with no sign-in headed *Cost analysis*, the client, the event,
+*Version n*, the date and who prepared it, then the sections and grand total; **Save as PDF or
+print** prints it landscape. Never our buying rates; the note to the team about a changed total is
+not on it, and rooms not under an agreement read *To be confirmed in an agreement*. **Copy link**,
+**Open — or save as PDF** and **Switch off** follow; sharing and switching off are in the history.
+Only a saved version is shared, so what the client has does not change under them.
+
+**Still to come** (the plan agreed 2026-12-08, one stage at a time): an **Additionals** tab in
+Operations — extras such as cleaning, towels or an extra night, each with what it costs us and
+what the client pays, *To invoice → Invoiced → Paid* or *Waived*, the rooming list's extra nights
+feeding it, the team choosing per request between the additionals (invoiced at the end) and an
+addendum (contracted and paid now) — which then joins the cost analysis as its own section; the
+same cost analysis on a property for what we buy (visible to the whole team); and an end-of-event
+*To invoice* summary per client.
+
 ## 5. Reporting and derived views
 
 ### 5.1 Position per property/category/night
@@ -6183,6 +6246,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Not interested on the sales list | **Built** (2026-11-20) | Each open row on the Sales requests list ends in *Not interested* instead of *Delete*: it closes the request as Lost/Declined with the new reason *Not interested* (also under Mark as…), reopenable from its page. Delete stays only on the request's own page |
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
 | §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive |
+| §4.14 Cost analysis | **Built** (2026-12-08, stage 1 of 4) | Sales request › Cost analysis: sections per agreement from the nights sold, charges, taxes, payments paid/outstanding, signed-vs-now note, rooms not under an agreement, grand total; saved versions with what changed; client link per version, printable to PDF. Additionals, the property (buying) side and the end-of-event summary are not built |
 | §4.12.1 Staggered lease scenarios | **Built** (2026-11-24, staging) | A second scenario type beside move-in waves; settings and reservation list kept with the scenario; CSV upload checked line by line, *Use original list*, *Reset everything*; the reference's calculation in one tested module (the seed's figures held by tests); editor with the *Edit numbers* panel and safe autosave; read-only provider's link, dark mode, Letter print; *Decron – OBS staggered lease, 60 units* made by the migration |
 | §4.12 Stagger Planner, revised reference | **Built** (2026-11-20; 2-beds back on staging 2026-11-23) | Studio, 1-bed and 2-bed (scenarios without 2-beds take a 0 share and the default rate); defaults 20/60/20 at $4,000/$4,500/$5,500; the day-by-day chart, its tooltip and the single-block option removed; *Rental periods* first with *Wave N* rows and a legend; new story, three figures, two notes; title *Decron Apartments OBS*; *Save as PDF* (print) with the two-page Letter layout |
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |
