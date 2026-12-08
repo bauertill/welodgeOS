@@ -7,8 +7,9 @@ import { Card } from "~/app/_components/ui";
 import { api } from "~/trpc/react";
 
 /**
- * Who from outside We Lodge may sign in (doc §2.5, the owner 2026-12-03). A @welodge.net
- * address always may; anyone else — a partner like Eric — only once their address is added here.
+ * Adding people (doc §2.5, the owner 2026-12-03, 2026-12-08). A @welodge.net address always may
+ * sign in, and is added here to be sent the welcome email; anyone else — a partner like Eric —
+ * may only once their address is added here.
  */
 export function ApprovedSignIns() {
   const utils = api.useUtils();
@@ -33,10 +34,10 @@ export function ApprovedSignIns() {
     onSuccess: (added) => {
       setOutcome(
         added.welcomeProblem
-          ? { ok: false, text: `${added.email} can sign in, but the welcome email was not sent. ${added.welcomeProblem}` }
+          ? { ok: false, text: `${added.email} is added, but the welcome email was not sent. ${added.welcomeProblem}` }
           : added.welcomed
             ? { ok: true, text: `${added.email} can sign in. Welcome email sent — if it has not arrived in a few minutes, ask them to look in spam.` }
-            : { ok: true, text: `${added.email} can sign in. No welcome email was sent.` },
+            : { ok: true, text: `${added.email} is added. No welcome email was sent.` },
       );
       setEmail("");
       setNote("");
@@ -71,10 +72,11 @@ export function ApprovedSignIns() {
 
   return (
     <Card className="mb-6">
-      <h2 className="text-ink-900 text-[15px] font-medium">People from outside We Lodge</h2>
+      <h2 className="text-ink-900 text-[15px] font-medium">Add people</h2>
       <p className="text-ink-500 mt-0.5 text-[13px] font-light">
-        Anyone with a @welodge.net address can sign in. Anyone else can only once their email is added here. They then sign in at os.welodge.net with{" "}
-        <em>Email me a sign-in link</em>, and see everything the team sees.
+        Add a new colleague with their @welodge.net address to send them the welcome email — they can sign in either way. Anyone from outside We Lodge can
+        only sign in once their email is added here: they then sign in at os.welodge.net with <em>Email me a sign-in link</em>, and see everything the team
+        sees.
       </p>
       {!admin && me.data && <p className="text-ink-500 mt-2 text-[13px] font-light">Only an admin can add someone or take them off.</p>}
       <form
@@ -86,13 +88,13 @@ export function ApprovedSignIns() {
         }}
       >
         <Field label="Their email" className="min-w-[220px] flex-1">
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="eric@example.com" />
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@welodge.net or eric@example.com" />
         </Field>
         <Field label="Who they are" className="min-w-[180px] flex-1">
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Eric — LA scouting" />
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Sales, LA team" />
         </Field>
         <Button type="submit" disabled={!email.trim() || approve.isPending}>
-          {approve.isPending ? "Adding…" : "Let them sign in"}
+          {approve.isPending ? "Adding…" : "Add them"}
         </Button>
         <label className="text-ink-700 flex w-full cursor-pointer items-center gap-2 text-[13px] font-light">
           <input type="checkbox" checked={welcome} onChange={(e) => setWelcome(e.target.checked)} className="accent-brand-500 h-4 w-4" />
@@ -106,13 +108,14 @@ export function ApprovedSignIns() {
       {list.isLoading ? (
         <p className="text-ink-500 mt-4 text-sm font-light">Loading…</p>
       ) : !list.data?.length ? (
-        <p className="text-ink-500 mt-4 text-sm font-light">Nobody yet. Only @welodge.net addresses can sign in.</p>
+        <p className="text-ink-500 mt-4 text-sm font-light">Nobody added yet. Only @welodge.net addresses can sign in.</p>
       ) : (
         <ul className="divide-ink-200/60 mt-4 divide-y">
           {list.data.map((one) => (
             <li key={one.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5 text-[13px]">
               <span className="text-ink-900 font-medium">{one.name ?? one.email}</span>
               {one.name && <span className="text-ink-500 font-light">{one.email}</span>}
+              {one.team && <span className="text-brand-700 rounded-full bg-[#f3eefc] px-2 py-0.5 text-[11px]">We Lodge</span>}
               {one.note && <span className="text-ink-700 font-light">· {one.note}</span>}
               <span className="text-ink-500 min-w-0 flex-1 text-xs font-light">
                 {one.signedIn ? "Has signed in" : "Not signed in yet"}
@@ -140,7 +143,11 @@ export function ApprovedSignIns() {
                 type="button"
                 disabled={remove.isPending}
                 onClick={() =>
-                  window.confirm(`Stop ${one.email} signing in? They are signed out now, and Claude can no longer work in OS for them. What they did stays.`) &&
+                  window.confirm(
+                    one.team
+                      ? `Take ${one.email} off this list? They can still sign in with their @welodge.net address — to stop that, remove them from the team on their card.`
+                      : `Stop ${one.email} signing in? They are signed out now, and Claude can no longer work in OS for them. What they did stays.`,
+                  ) &&
                   remove.mutate({ id: one.id })
                 }
                 className="text-xs text-[#c03654] hover:underline"

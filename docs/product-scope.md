@@ -144,8 +144,19 @@ did stays in their name. Before the list existed, any address could have used th
 so anyone outside welodge.net who had already signed in was put on the list when it was made,
 to be reviewed there. Every addition and removal is in the history.
 
+**New colleagues are added the same way, for their welcome** (the owner 2026-12-08: "send a welcome
+email from OS even to @welodge accounts… allow me to add people"). The card is called **Add
+people** and its button **Add them**. A `@welodge.net` address can be added too — not to let it in,
+since it can sign in anyway, but so it gets the same "Welcome to We Lodge OS" email and the list
+shows when it went. It is marked *We Lodge* on the list. Their email differs in two places: step 1
+offers *Continue with Google* with their We Lodge account as well as the emailed link, and the line
+asking outsiders to keep what is in OS to themselves is left out. *Take off* on a `@welodge.net`
+address only tidies the list — they can still sign in, and are not signed out; stopping a
+colleague stays *Remove from the team* on their card. A colleague who was removed from the team
+cannot be added here: they are brought back under *Removed from the team*.
+
 **Admins** (the owner, 2026-12-07: "give me, Ami and Volki admin access. We should be able to
-delete and add team members"). Only an admin adds someone from outside, sends their welcome or
+delete and add team members"). Only an admin adds someone — from outside or a new colleague — sends their welcome or
 sign-in link, or takes them off; everyone else sees the list with *Only an admin can add someone
 or take them off*. On the Team page each colleague's card shows **Admin** for admins, and to an
 admin also **Make admin** / **Not an admin** and **Remove from team**. Removing someone — a
@@ -6086,7 +6097,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.5 Roles and permissions | **Not built** | Every signed-in user has full access to everything — see §9, open question 5 |
 | §2.5 Sign-in screen only for visitors | **Built** | Signed out, every address — the front page included — goes to the sign-in screen, which says nothing about what the system does |
 | §2.5 Magic-link sign-in by email | **Built** | Switched on; answers only @welodge.net addresses and the approved list |
-| §2.5 People from outside We Lodge, let in one by one | **Built** | Live 2026-12-03. Team page list; any other address is refused before a link is sent; taking someone off signs them out and stops their Claude connection; "Welcome to We Lodge OS" email when added, and *Send welcome again*; *Copy sign-in link*, one-time for 24 hours, to send by text |
+| §2.5 People from outside We Lodge, let in one by one | **Built** | Live 2026-12-03. Team page list; any other address is refused before a link is sent; taking someone off signs them out and stops their Claude connection; "Welcome to We Lodge OS" email when added, and *Send welcome again*; *Copy sign-in link*, one-time for 24 hours, to send by text. From 2026-12-08 the card is *Add people* and takes @welodge.net addresses too, for their welcome email |
 | §2.5 Deployed and reachable | **Built** | https://os.welodge.net, on Vercel with a Neon PostgreSQL database. `master` deploys automatically. `welodge-os.vercel.app` redirects there |
 | §2.5 Staging | **Built** | https://staging.welodge.net, from the `staging` branch, on a branch of the live database that is reset to the live data every night at midnight UTC |
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |

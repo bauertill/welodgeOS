@@ -168,8 +168,8 @@ export default async function WelcomeGuidePage() {
           Team page, under your name at the bottom left.
         </p>
         <p>
-          <strong className="text-ink-900 font-medium">Working with someone outside We Lodge?</strong> Only @welodge.net addresses can sign in. To let anyone else in,
-          add their email under <strong className="font-medium">People from outside We Lodge</strong> on the Team page; they get a welcome email telling them how to sign in and what to do first. If their sign-in emails do not arrive, use{" "}
+          <strong className="text-ink-900 font-medium">A new colleague, or someone outside We Lodge?</strong> Only @welodge.net addresses can sign in. An admin adds
+          either under <strong className="font-medium">Add people</strong> on the Team page — a colleague to send them the welcome email, anyone else to let them in; they get a welcome email telling them how to sign in and what to do first. If their sign-in emails do not arrive, use{" "}
           <strong className="font-medium">Copy sign-in link</strong> beside their name and send it to them by text or WhatsApp. They see everything you see, so add only people who work with us.
         </p>
         <ol className="space-y-3">
