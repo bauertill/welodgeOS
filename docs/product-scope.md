@@ -4578,6 +4578,13 @@ out sooner and so needs attention sooner.
   blank does not look broken, it says so in words: "nothing secured" beside the room type,
   "Nothing secured for these dates" beside the hotel, and a line across its first room once
   opened.
+- **Rooms can be dragged into another order** within their room type (the owner,
+  2026-12-08: "Is there a way to reorder rooms in the inventory? Drag them in different
+  order" — "room numbers within a room type"). Each room's label has a handle (⋮⋮); dropping
+  it on another room of the same type puts it in that room's place. Only the order changes:
+  the room keeps its number, and everything on it (stays, rooming list, inspections) stays
+  with it. The order is the hotel's, so it holds for every event and every person, and the
+  move is written in the property's history. Rooms never moved stay in number order.
 - **Check-in and check-out are explicit.** Because the sheet counts nights, a stay's
   check-out day is not a night and would be blank. Instead the stay's bar runs on across that
   day, marked **CO**, unless another client's stay begins that very day. Pointing at a CO

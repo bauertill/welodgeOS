@@ -2083,6 +2083,10 @@ model RoomSlot {
   /// entered by the acquisitions team once known (doc §6.9) — what guests and
   /// the front desk use. Our slot number stays ours.
   unitNumber String?
+  /// Where it sits among its room type's rooms on the stock sheet, when moved
+  /// by hand (the owner, 2026-12-08: "reorder rooms … drag them in different
+  /// order"). Empty: in slot-number order. Its number stays its own.
+  position   Int?
 
   category   RoomCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   categoryId String

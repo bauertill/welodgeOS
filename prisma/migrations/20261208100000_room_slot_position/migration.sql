@@ -1,0 +1,1 @@
+ALTER TABLE "RoomSlot" ADD COLUMN "position" INTEGER;
