@@ -1234,6 +1234,103 @@ export const salesRouter = createTRPCRouter({
       }),
     ),
 
+  /**
+   * The rates this client was offered for these rooms (the owner, 2026-12-08:
+   * "If it's just one room and I wanna do it manually, it would be possible to
+   * choose the rates that we offered to the client? possibly from the rate
+   * card, proposal or the draft agreement"). Every offer on the request but a
+   * withdrawn one — an offer is what the proposal shows and the agreement is
+   * drawn up from — and its rate cards' selling rates, for the hotel of the
+   * chosen rooms: the same room type first, then the hotel's others, since a
+   * room swapped late (one meeting room for another) keeps the agreed rate.
+   */
+  offeredRates: protectedProcedure
+    .input(z.object({ salesRequestId: z.string(), slotIds: z.array(z.string()).max(2000) }))
+    .query(async ({ ctx, input }) => {
+      const slots = await ctx.db.roomSlot.findMany({
+        where: { id: { in: input.slotIds } },
+        select: { categoryId: true, category: { select: { propertyId: true } } },
+      });
+      const categoryIds = new Set(slots.map((slot) => slot.categoryId));
+      const propertyIds = [...new Set(slots.map((slot) => slot.category.propertyId))];
+      if (!propertyIds.length) return [];
+      const onHotel = { category: { propertyId: { in: propertyIds } } };
+      const [offers, cards] = await Promise.all([
+        ctx.db.offer.findMany({
+          where: { salesRequestId: input.salesRequestId, status: { not: "WITHDRAWN" } },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+            currency: true,
+            createdAt: true,
+            agreementText: true,
+            lines: {
+              where: onHotel,
+              orderBy: { position: "asc" },
+              select: { categoryId: true, rateCents: true, category: { select: { name: true } } },
+            },
+          },
+        }),
+        ctx.db.rateCard.findMany({
+          where: { salesRequestId: input.salesRequestId },
+          orderBy: { createdAt: "desc" },
+          select: {
+            name: true,
+            currency: true,
+            properties: {
+              where: { propertyId: { in: propertyIds } },
+              select: {
+                lines: {
+                  where: { sellingCents: { not: null } },
+                  orderBy: { position: "asc" },
+                  select: { categoryId: true, name: true, sellingCents: true },
+                },
+              },
+            },
+          },
+        }),
+      ]);
+      type Rate = { cents: number; currency: string; room: string; sameRoom: boolean; from: string };
+      const rates: Rate[] = [];
+      for (const offer of offers) {
+        const what = `${offer.agreementText ? "Agreement" : "Offer"} of ${formatDate(offer.createdAt)}${
+          offer.status === "SIGNED" ? ", signed" : offer.status === "TRUSTED" ? ", trusted" : ""
+        }`;
+        for (const line of offer.lines) {
+          rates.push({
+            cents: line.rateCents,
+            currency: offer.currency,
+            room: line.category.name,
+            sameRoom: categoryIds.has(line.categoryId),
+            from: what,
+          });
+        }
+      }
+      for (const card of cards) {
+        for (const line of card.properties.flatMap((property) => property.lines)) {
+          rates.push({
+            cents: line.sellingCents!,
+            currency: card.currency,
+            room: line.name,
+            sameRoom: line.categoryId !== null && categoryIds.has(line.categoryId),
+            from: `Rate card “${card.name}”`,
+          });
+        }
+      }
+      // One chip per rate, room type and source — an offer lists the same rate once per stay.
+      const seen = new Set<string>();
+      return rates
+        .filter((rate) => {
+          const key = [rate.cents, rate.currency, rate.room, rate.from].join("|");
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .sort((a, b) => Number(b.sameRoom) - Number(a.sameRoom))
+        .slice(0, 12);
+    }),
+
   byId: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(({ ctx, input }) =>

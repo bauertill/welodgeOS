@@ -4554,7 +4554,7 @@ different days, and the label then gives the spread ("CI 10–12 Jul"). A block 
 the story changes — a different client, a sale beside a block, or one room whose option runs
 out sooner and so needs attention sooner.
 
-- **Four things are drawn:** solid for *Sold*, outlined light for *Blocked*, green for our own
+- **Five things are drawn** (the fifth, *On option, not bought*, below): solid for *Sold*, outlined light for *Blocked*, green for our own
   stock nobody holds, and — since 2026-11-25 (the owner: "I registered three rooms (start
   negotiating) and it didn't reflect the table") — a dashed amber outline on pale amber for
   **Being negotiated**: in progress with the supplier, nobody holding it. A legend above the
@@ -4566,6 +4566,14 @@ out sooner and so needs attention sooner.
   soft request holds nothing (§4.3), so a requested night is drawn as whatever it is on our
   side — our stock if we hold it, otherwise blank — and who asked is named in the hover
   summary. A sale or block on a night we have not secured is still drawn, with its warning.
+  **Options apart from real stock (2026-12-08).** The owner: "I took an option … and it
+  shows as our stock. Option (block) should be kept as blocked to have a clear difference
+  from the real stock (bought)." A night on option with nobody holding it is drawn as its own
+  fifth kind, **On option, not bought**: a green outline on near-white, like a client's block,
+  never the solid green of bought stock. And a client's block or sale says what it stands on
+  with the hotel wherever that is not bought — "Paramount · Blocked · on option · CI …",
+  "… · nothing bought · …" (or "being negotiated", "released") — since rooms on option and
+  rooms with nothing started under the same client otherwise looked the same.
   Blank nights can still be selected. So that a room type or a whole hotel that is entirely
   blank does not look broken, it says so in words: "nothing secured" beside the room type,
   "Nothing secured for these dates" beside the hotel, and a line across its first room once
@@ -4697,6 +4705,16 @@ themselves** ("varies — US$ 450.00 · US$ 500.00"; Ami's feedback, 2026-10-25)
 Every box below starts filled in with what the nights share, so amending an entry starts
 from what is there rather than from nothing; a box where the nights differ starts empty and
 shows the values it holds ("Varies: 450 · 500"), and left empty keeps each night's own (§4.8).
+**The client's offered rates, to pick from** (the owner, 2026-12-08: "If it's just one room
+and I wanna do it manually, it would be possible to choose the rates that we offered to the
+client? possibly from the rate card, proposal or the draft agreement"). Once the sales
+request is chosen, under *Client pays, per night* the panel lists what that request was
+offered at this hotel: every offer but a withdrawn one (the proposal shows it and the
+agreement is drawn up from it; "Offer of 01 Dec 2026, signed", or "Agreement of …" once one
+is drawn up) and the request's rate cards' selling rates. Clicking one fills in the price and
+its currency. The same room type comes first; the hotel's other room types follow, named
+and outlined dashed, since a room swapped late (one meeting room for another) keeps the
+rate agreed for the first.
 **Amending is just changing what differs** (Ami's feedback, 2026-10-25): when every
 selected night already is what the action makes it — bought, or blocked or sold to the
 chosen client — the panel says so ("These nights already are this. Change what you need…"),
