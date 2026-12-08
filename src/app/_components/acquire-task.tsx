@@ -137,7 +137,11 @@ export function AcquirePanel({ taskId, propertyId, propertyName }: { taskId: str
                 {/* On our paper (doc §4.11): our agreement, filled from the quote and the contract. */}
                 {inUS && quotes.some((quote) => quote.contractId === contract.id && quote.agreementOn === "WE_LODGE") && (
                   <Link href={`/contracts/${contract.id}/agreement`} className="text-brand-700 font-medium hover:underline">
-                    {contract.agreementSentOn ? `Our agreement — sent ${formatDate(contract.agreementSentOn)}` : "Draw up our agreement →"}
+                    {contract.agreementSentOn
+                      ? `View our agreement — sent ${formatDate(contract.agreementSentOn)}`
+                      : contract.agreementText !== null
+                        ? "View our agreement →"
+                        : "Draw up our agreement →"}
                   </Link>
                 )}
                 {contract.signedOn ? (
