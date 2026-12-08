@@ -1906,6 +1906,21 @@ first. They are not shown under the property's row on the Properties tab, where 
 them would make the board too long; the row says how many there are and links straight
 to the tab.
 
+**Grouped by what they are for** (the owner, 2026-12-08: "it's quite complicated to see what
+each option is for", "we can't tell the difference with the quotes, the dates are different or
+the room type is different", and of "General enquiry": "it would be helpful to see who is
+interested in this or who it is associated to"). Quotations for the same room types over
+overlapping dates sit together under the **room type's name**; dates apart (a pre-event period,
+say) make a group of their own. In each group the accepted one, else the newest, leads; the
+others fold under *Show the earlier version(s)* and are marked **Earlier version**. Each line now
+starts with what tells it apart — **dates · rooms · room-nights** — then where it stands
+(**Open until …**, **Expired …** in red, **Accepted**, **Declined**) and whom it was asked for
+(**Asked for {client}**, or **Asked for the event**); the hotel's own name for it follows in
+quotes, with the day it came. A version says what it **changed from the one before**: dates,
+rooms, rates, total (with the old total), payment or cancellation terms — or that nothing did.
+Beside each room type's name, **Clients on it** names every client on those rooms at the event
+and how far they have got: sold, blocked, signed, offered, requested, or on a rate card.
+
 **By the night or by the day** (the owner, 2026-11-27: "we sell sometimes meeting spaces and
 rooms per day"). Each line's rate is **Per night ▾** or **Per day ▾**. A day line runs from its
 **first day** to its **last day**, both counted — a meeting room 18 Jun to 25 Jul 2027 is 38 days,
