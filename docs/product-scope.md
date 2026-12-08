@@ -945,6 +945,32 @@ owner, 2026-12-07: "can it rather have a panel like this with the 2 options"), w
   *Copy link* (the owner, 2026-12-07). Uploaded ones play in the page. A search box narrows them by property or city.
   Videos are added and removed on the property's Media tab, not here.
 
+### 2.15 Activity — who does what (2026-12-08)
+
+The owner (2026-12-08): "an activity tracker, a way to see who does what. For management" —
+"only show to Volki, Brandon and Ami". **Who sees it:** admins only — today exactly those
+three. The page is *Team › Activity — who does what*; the button shows only to admins, and
+anyone else opening the address gets "not found". Making someone an admin also shows them
+this page (and taking it away hides it).
+
+**What it counts** is what OS already records, nothing new: every line of the history
+(§4.9 — properties, sales requests, clients, contracts, tasks, events, contractors, the
+team) and every room-night change on the stock sheets (§4.7). Opening or reading a page is
+not recorded and not counted; neither are chat messages or emails.
+
+- **Today / 7 days / 30 days / 90 days** at the top.
+- **Who did what** — one row per team member: changes made, in which areas (*Properties,
+  Sales, Rooms, Tasks, Events, Team*), room-nights moved, how many were made through Claude,
+  a small bar per day, and when they last changed anything at all. The busiest first; people
+  with nothing in the days chosen still show, with 0. Clicking a person shows only theirs below.
+- **Every change** — newest first, by day: the time, who, the area, what it was about (named
+  and linked — the property, the client's request, the task…), what the history says, and
+  ▸ details with the before → after. Filter by person, by area, or search a word. *Everyone in
+  the team* leaves out what was done by no one in the team — a client answering a rate card,
+  an import — which has its own choice, *Clients and OS*. *Show older* goes further back.
+- **Private tasks** (§2.8) stay private: someone else's private task is neither listed nor
+  counted.
+
 ### 3.1 Property
 
 **The same property twice is refused, as far as it can be told.** While a property is
@@ -3328,9 +3354,10 @@ the contract.
   also puts a **Hotel contact** task on the board: *Contact {property} for {client} —
   {event}* (the client in the name since 2026-10-11, tasks made before renamed; one made
   from the event's map, with no request, is *Contact {property} — {event}*), to the
-  event's accommodation managers (or, with none set, to whoever added it), asked by whoever
-  added it, linked to the property, the event, the client and the sales request; the
-  managers are told (§2.9). One open task per property and event. Its point is to reach
+  person who added it — **only them** (the owner 2026-12-08: until then it went to all the
+  event's accommodation managers; whoever added it can hand it on with *Change* on the task),
+  asked by them, linked to the property, the event, the client and the sales request; anyone
+  it is chosen for by hand from the event's map is told (§2.9). One open task per property and event. Its point is to reach
   out to the property and gather what we need. **Its page follows the work** (2026-10-10):
   on the right, beside its details, **what the client asked** — read from the sales request,
   as on the sourcing task — so whoever calls the hotel knows what for; on the left, three
@@ -6302,6 +6329,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
 | §3.10 Factsheet for guests | **Built** (2026-12-04; several per property 2026-12-07) | From the Media tab or Marketing: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo, each room type's page and the places listed editable; empty boxes follow the property. Several per property, each general or for a client, one can start as a copy of another. Not built: a factsheet in another language |
 | §2.14 Marketing | **Built** (2026-12-07) | A menu panel with two pages: every factsheet (search, make, edit, copy link, switch off, delete) and every property video (search, play, open). Not built: videos made or edited here |
+| §2.15 Activity | **Built** (2026-12-08) | Team › Activity, admins only: per person over today / 7 / 30 / 90 days — changes, areas, room-nights moved, through Claude, a bar per day, last active — and every change, by day, named and linked, with details; filter by person, area, word. Counts what the history and the room-night ledger record; page views, chat and emails are not tracked |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |

@@ -1,3 +1,4 @@
+import { activityRouter } from "~/server/api/routers/activity";
 import { costAnalysisRouter } from "~/server/api/routers/cost-analysis";
 import { acquireRouter } from "~/server/api/routers/acquire";
 import { amenityRouter } from "~/server/api/routers/amenity";
@@ -67,6 +68,7 @@ export const appRouter = createTRPCRouter({
   rateCard: rateCardRouter,
   offer: offerRouter,
   costAnalysis: costAnalysisRouter,
+  activity: activityRouter,
   acquire: acquireRouter,
   media: mediaRouter,
   factsheet: factsheetRouter,
