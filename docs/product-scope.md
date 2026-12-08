@@ -4079,6 +4079,12 @@ offer opens it as a document, as it will print.
   page; the contents have the second page to themselves, and clause 1 starts on the third. The same
   in the PDF and the Word file; on screen the cover is centred above a line. An agreement whose
   wording has no contents has no cover page.
+- **The contents in one column** (the owner, 2026-12-08: "they should not be in 2 columns, they
+  should look like this" — the framework agreement's own): *CONTENTS* centred, a *Clause No. ·
+  Heading · Page No.* header, then one clause a line — its number, its heading in bold. In the
+  Word file each clause is bookmarked and the contents give the **page it starts on**, a field Word
+  fills in when the file opens (it asks to update the fields: yes). The page on screen, and so the
+  PDF printed from it, has no page numbers — a browser cannot say which page a clause will land on.
 - **The blank agreement's wording (2026-12-01)** replaced the earlier text where they differ: invoices
   (not rates) quoted in the currency (4.5); amounts **inclusive of VAT** and exclusive of any increase
   (5); the cancellation fee on termination up to 90 days counts only payments the hotels **cannot

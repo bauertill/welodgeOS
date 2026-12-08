@@ -1,5 +1,6 @@
 import {
   AlignmentType,
+  Bookmark,
   BorderStyle,
   Document,
   HighlightColor,
@@ -7,18 +8,20 @@ import {
   Packer,
   PageBreak,
   PageOrientation,
+  PageReference,
   Paragraph,
   Table,
   TableCell,
   TableLayoutType,
   TableRow,
+  TabStopType,
   TextRun,
   WidthType,
   VerticalAlignSection,
   type ISectionOptions,
 } from "docx";
 
-import { readAgreement, splitCover, type AgreementBlock } from "~/lib/agreement";
+import { readAgreement, splitClause, splitCover, type AgreementBlock } from "~/lib/agreement";
 import { AGREEMENT_LOGO_PNG, AGREEMENT_LOGO_SIZE } from "~/lib/agreement-logo";
 
 /** Our logo, centred above the title on the first page (the owner, 2026-12-01). */
@@ -99,6 +102,11 @@ function sign(who: string, how: string) {
   });
 }
 
+/** A clause's bookmark name: letters, digits and underscores only, as Word allows. */
+function clauseBookmark(clause: string) {
+  return `clause_${clause.replace(/[^A-Za-z0-9]+/g, "_").slice(0, 30)}`;
+}
+
 function block(item: AgreementBlock, wide: boolean, first: boolean, centred = false): (Paragraph | Table)[] {
   // On the cover, the parties are centred under the title.
   if (centred && item.kind === "paragraph") return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: runs(item.text) })];
@@ -106,7 +114,14 @@ function block(item: AgreementBlock, wide: boolean, first: boolean, centred = fa
     case "title":
       return [logo(), new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 32 })] })];
     case "clause":
-      return [new Paragraph({ keepNext: true, spacing: { before: 320, after: 120 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 22 })] })];
+      // Bookmarked, so the contents can give its page.
+      return [
+        new Paragraph({
+          keepNext: true,
+          spacing: { before: 320, after: 120 },
+          children: [new Bookmark({ id: clauseBookmark(item.text), children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 22 })] })],
+        }),
+      ];
     case "schedule":
       // A schedule starts a new page — unless it already opens a section of its own (a landscape one).
       return [new Paragraph({ alignment: AlignmentType.CENTER, pageBreakBefore: !first, spacing: { after: 160 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 26 })] })];
@@ -129,12 +144,36 @@ function block(item: AgreementBlock, wide: boolean, first: boolean, centred = fa
       return [table(item.rows, wide), new Paragraph({ children: [] })];
     case "sign":
       return [sign(item.who, item.how)];
-    case "contents":
+    case "contents": {
+      // One column, as the framework agreement has it (the owner, 2026-12-08): clause number,
+      // heading in bold, and the page it starts on — a field Word fills in when the file opens.
+      const stops = [
+        { type: TabStopType.LEFT, position: 0.9 * TWIP },
+        { type: TabStopType.RIGHT, position: 6.3 * TWIP },
+      ];
       return [
-        new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "CONTENTS", bold: true, font: FONT, size: 22 })] }),
-        ...item.clauses.map((clause) => new Paragraph({ spacing: { after: 40 }, children: [new TextRun({ text: clause, font: FONT, size: 18 })] })),
+        new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [new TextRun({ text: "CONTENTS", bold: true, font: FONT, size: 22 })] }),
+        new Paragraph({
+          tabStops: [{ type: TabStopType.LEFT, position: 0.9 * TWIP }, { type: TabStopType.LEFT, position: 5.4 * TWIP }],
+          spacing: { after: 200 },
+          children: [new TextRun({ text: "Clause No.\tHeading\tPage No.", font: FONT, size: SIZE })],
+        }),
+        ...item.clauses.map((clause) => {
+          const { number, heading } = splitClause(clause);
+          return new Paragraph({
+            tabStops: stops,
+            spacing: { after: 160 },
+            children: [
+              new TextRun({ text: `${number}\t`, font: FONT, size: SIZE }),
+              new TextRun({ text: heading, bold: true, font: FONT, size: SIZE }),
+              new TextRun({ text: "\t", font: FONT, size: SIZE }),
+              new PageReference(clauseBookmark(clause)),
+            ],
+          });
+        }),
         new Paragraph({ children: [new PageBreak()] }),
       ];
+    }
     case "paragraph":
       return [new Paragraph({ spacing: { after: 120 }, children: runs(item.text) })];
   }
@@ -188,6 +227,8 @@ export async function agreementDocx(text: string, title: string) {
     title,
     creator: "We Lodge",
     styles: { default: { document: { run: { font: FONT, size: SIZE } } } },
+    // Word fills in the contents' page numbers when the file is opened.
+    features: { updateFields: true },
     sections,
   });
   return Packer.toBlob(doc);

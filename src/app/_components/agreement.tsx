@@ -6,7 +6,7 @@ import { Fragment, useState } from "react";
 import { Button, FormError, friendlyError, Input, Textarea } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
 import { PrintButton } from "~/app/_components/print-button";
-import { agreementGaps, readAgreement, splitCover, type AgreementBlock } from "~/lib/agreement";
+import { agreementGaps, readAgreement, splitClause, splitCover, type AgreementBlock } from "~/lib/agreement";
 import { applyRedlines, readRedlines, wordDiff, type RedlineReading } from "~/lib/agreement-redlines";
 import { dayKey, today } from "~/lib/dates";
 import { formatDate, formatMomentInWords } from "~/lib/format";
@@ -168,15 +168,25 @@ function drawBlock(block: AgreementBlock, index: number, wide: boolean) {
               </div>
             );
           case "contents":
+            // One column, as the framework agreement has it (the owner, 2026-12-08): clause number and
+            // heading. Page numbers come with the Word file, where Word counts the pages.
             return (
               <div key={index} className="mb-8 print:break-after-page">
-                <h2 className="mb-2 text-[14px] font-semibold tracking-wide">CONTENTS</h2>
-                <ol className="columns-2 gap-8 text-[12px]">
-                  {block.clauses.map((clause) => (
-                    <li key={clause} className="py-0.5">
-                      {clause}
-                    </li>
-                  ))}
+                <h2 className="mb-5 text-center text-[14px] font-semibold tracking-wide">CONTENTS</h2>
+                <div className="text-ink-700 mb-3 grid grid-cols-[4rem_1fr] gap-x-4 text-[12px]">
+                  <span>Clause No.</span>
+                  <span>Heading</span>
+                </div>
+                <ol className="text-[13px]">
+                  {block.clauses.map((clause) => {
+                    const { number, heading } = splitClause(clause);
+                    return (
+                      <li key={clause} className="grid grid-cols-[4rem_1fr] gap-x-4 py-1.5">
+                        <span>{number}</span>
+                        <span className="font-semibold">{heading}</span>
+                      </li>
+                    );
+                  })}
                 </ol>
               </div>
             );
