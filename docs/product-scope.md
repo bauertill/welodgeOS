@@ -760,11 +760,11 @@ via Claude"**, so a change made through Claude is told from one made by hand.
 | Events; the team; clients (search, and one in full with its requests) | Register a sales request, for an existing client or a new one |
 | Sales requests (filtered by event, account manager, a word, follow-ups due), and one in full | A request's details, follow-up and next step, event, contact, and account manager (hand it over) |
 | An event's properties board, and a property in full | A request's stage, and what it is waiting on (Mark as…) |
-| An event's stock-sheet position (bought, option, sold, blocked, short, warnings) | Add a contact to a client |
+| An event's stock-sheet position (bought, option, sold, blocked, short, warnings) | Add a contact to a client, a property (its manager, sales, reservations, the landlord) or a provider (a chain's head office, a landlord) — the same person again (same email, else same name) has their details filled in, not added twice; nobody is removed (the owner, 2026-12-08) |
 | Tasks on the board; a request's or client's emails | Post an update on a sales request, client or property; create a task, move it, comment on it; **change one or many at once** — title, details, deadline, start day, priority, who completes it, what it is about (the owner, 2026-12-07); put a link (a Google Sheet, Doc, any page) in the Links section of one task or many at once — on creating them, or after (the owner, 2026-11-26: the same sheet on 29 tasks) |
 | Properties (search by name, city, address); a hotel's quotations for an event | Add a property (with room types and contacts), put it on an event's board, add a room type |
 | Contracts (by event, property, client, contractor or request), and one in full | Record a hotel's quotation; register a contract with its payments and cancellation deadlines; fill in or correct a contract, add a payment or a deadline |
-| Providers (chains, landlords); site visit reports on a property or provider, and one in full | Add a provider, set a property's provider; post a site visit report (§3.12) on the properties visited, or correct one |
+| Providers (chains, landlords), and one with its contacts and properties; site visit reports on a property or provider, and one in full | Add a provider, set a property's provider; post a site visit report (§3.12) on the properties visited, or correct one |
 | An event's contractors (§3.11), and one in full | Add a contractor to an event's Contractors tab — with contacts, contracting details and the properties it serves (a name already on the event is refused); fill it in or correct it (contacts are only added, never removed); record a property it serves; record its quote (a total, or line by line — vehicles, services); keep a link on it; post an update or create a task about it |
 | An event's reports (§3.13), in full | Post a report on an event's Reports tab — title, day, area, who went, the report, its links — or correct one (files attached in the chat are added on the site) |
 | Artifacts (§4.13), and one's page to change it | Save a page as an artifact, or a new page for one; turn its client link on or off |
@@ -944,6 +944,32 @@ owner, 2026-12-07: "can it rather have a panel like this with the 2 options"), w
   property's YouTube video, newest first, with the property (a link to it), *Open* and
   *Copy link* (the owner, 2026-12-07). Uploaded ones play in the page. A search box narrows them by property or city.
   Videos are added and removed on the property's Media tab, not here.
+
+### 2.15 Activity — who does what (2026-12-08)
+
+The owner (2026-12-08): "an activity tracker, a way to see who does what. For management" —
+"only show to Volki, Brandon and Ami". **Who sees it:** admins only — today exactly those
+three. The page is *Team › Activity — who does what*; the button shows only to admins, and
+anyone else opening the address gets "not found". Making someone an admin also shows them
+this page (and taking it away hides it).
+
+**What it counts** is what OS already records, nothing new: every line of the history
+(§4.9 — properties, sales requests, clients, contracts, tasks, events, contractors, the
+team) and every room-night change on the stock sheets (§4.7). Opening or reading a page is
+not recorded and not counted; neither are chat messages or emails.
+
+- **Today / 7 days / 30 days / 90 days** at the top.
+- **Who did what** — one row per team member: changes made, in which areas (*Properties,
+  Sales, Rooms, Tasks, Events, Team*), room-nights moved, how many were made through Claude,
+  a small bar per day, and when they last changed anything at all. The busiest first; people
+  with nothing in the days chosen still show, with 0. Clicking a person shows only theirs below.
+- **Every change** — newest first, by day: the time, who, the area, what it was about (named
+  and linked — the property, the client's request, the task…), what the history says, and
+  ▸ details with the before → after. Filter by person, by area, or search a word. *Everyone in
+  the team* leaves out what was done by no one in the team — a client answering a rate card,
+  an import — which has its own choice, *Clients and OS*. *Show older* goes further back.
+- **Private tasks** (§2.8) stay private: someone else's private task is neither listed nor
+  counted.
 
 ### 3.1 Property
 
@@ -2343,7 +2369,7 @@ them here as well"). Written where they always were, they are listed here as wel
   board, a provider of one, one of its contractors or one of its sales requests — opened in a
   popup, with a link to the page it was written on, to change or reply there. Plain notes are
   left out.
-
+One list, in the order they were put on OS, the last one first — not by the day they are about (the owner 2026-12-08); each with a
 One list, the latest day first (the day of the meeting or visit where it has one), each with a
 badge saying what it is and its first lines; the area reports with their files. Buttons above
 filter it — *All*, *Area reports*, *Site visits*, *Meetings & calls*, *Site inspection
@@ -3328,9 +3354,10 @@ the contract.
   also puts a **Hotel contact** task on the board: *Contact {property} for {client} —
   {event}* (the client in the name since 2026-10-11, tasks made before renamed; one made
   from the event's map, with no request, is *Contact {property} — {event}*), to the
-  event's accommodation managers (or, with none set, to whoever added it), asked by whoever
-  added it, linked to the property, the event, the client and the sales request; the
-  managers are told (§2.9). One open task per property and event. Its point is to reach
+  person who added it — **only them** (the owner 2026-12-08: until then it went to all the
+  event's accommodation managers; whoever added it can hand it on with *Change* on the task),
+  asked by them, linked to the property, the event, the client and the sales request; anyone
+  it is chosen for by hand from the event's map is told (§2.9). One open task per property and event. Its point is to reach
   out to the property and gather what we need. **Its page follows the work** (2026-10-10):
   on the right, beside its details, **what the client asked** — read from the sales request,
   as on the sourcing task — so whoever calls the hotel knows what for; on the left, three
@@ -6165,7 +6192,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.5 Staging | **Built** | https://staging.welodge.net, from the `staging` branch, on a branch of the live database that is reset to the live data every night at midnight UTC |
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |
 | §3.11 Contractors | **Built** (2026-11-19) | A Contractors tab per event — each contractor belongs to one event (no menu item since the same day); each with what it does, contacts, contracting details, properties it serves among the event's (shown on the property too), supplier contracts and payments, tasks and updates (board's Other providers tab); quotes (accepted → its contract) and files and links (2026-11-26); Claude can add and fill in contractors, their quotes and links (2026-11-26) |
-| §3.13 Reports | **Built** (2026-12-07) | A Reports tab per event: feedback reports from exploring an area, and the event's site visit reports, meeting feedback, call summaries and site inspection feedback shown with them (filter buttons) — title, day, area, who went, the report, files uploaded and links; listed latest first with a search, read in a popup, added and edited in a popup, in the event's Log; posted and corrected through Claude too, a link opening the report (`?report=`) |
+| §3.13 Reports | **Built** (2026-12-07) | A Reports tab per event: feedback reports from exploring an area, and the event's site visit reports, meeting feedback, call summaries and site inspection feedback shown with them (filter buttons) — title, day, area, who went, the report, files uploaded and links; listed in the order they were put on OS, the last one first (not by the day they are about, 2026-12-08), with a search, read in a popup, added and edited in a popup, in the event's Log; posted and corrected through Claude too, a link opening the report (`?report=`) |
 | §3.12 Site visit reports | **Built** (2026-11-26) | One visit to one or several properties: verdict per place, at a glance, room by room, issues and needs with video times, videos; a Site visits tab on each property and the provider, full-size report in Alex's layout, printable; verdict badge on the properties board; written on the site or posted by Claude. In-OS Claude writer waits on the AI key |
 | §2.6 Updates board | **Built** (2026-11-17) | Menu item with a red count; tabs Client · Accommodation · Other providers · For the team; one update shown on the board and on each page it is about, as links; several at once; hotel-chain updates (also on its properties, *via*); other providers by name; filters from existing records and text search, kept; *New* since last looked; *Notify* (emailed); Google Drive link as the file. File uploads **not built** |
 | §2.6 Update kinds and templates | **Built** | Note, Meeting feedback, Call summary, Site inspection feedback (properties only); date it took place; template headings drafted — to be replaced by the monday.com ones. Emails from contacts in the feed not built (needs the Gmail link) |
@@ -6302,6 +6329,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
 | §3.10 Factsheet for guests | **Built** (2026-12-04; several per property 2026-12-07) | From the Media tab or Marketing: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo, each room type's page and the places listed editable; empty boxes follow the property. Several per property, each general or for a client, one can start as a copy of another. Not built: a factsheet in another language |
 | §2.14 Marketing | **Built** (2026-12-07) | A menu panel with two pages: every factsheet (search, make, edit, copy link, switch off, delete) and every property video (search, play, open). Not built: videos made or edited here |
+| §2.15 Activity | **Built** (2026-12-08) | Team › Activity, admins only: per person over today / 7 / 30 / 90 days — changes, areas, room-nights moved, through Claude, a bar per day, last active — and every change, by day, named and linked, with details; filter by person, area, word. Counts what the history and the room-night ledger record; page views, chat and emails are not tracked |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |

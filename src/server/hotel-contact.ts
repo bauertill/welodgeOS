@@ -7,9 +7,8 @@ import { notify } from "~/server/notify";
  * The hotel contact task (doc §4.11): once a place found while sourcing is
  * added to our properties, a task to reach out to it and gather what we need
  * — its rooms, their details, amenities, payment and cancellation terms, the
- * rate, what it includes and what comes on top — goes to the event's
- * accommodation managers (or, with none set, to whoever added it), asked by
- * whoever added it. What is gathered is
+ * rate, what it includes and what comes on top — goes to whoever added it,
+ * asked by them; they can hand it on from the task (the owner, 2026-12-08). What is gathered is
  * stored on the property and, as a quotation, on its page for the event; the
  * task shows what is in and what is still missing, read from there.
  */
@@ -37,7 +36,7 @@ export async function ensureHotelContactTask(
     /** The request's location it was found for (doc §4.11). */
     salesLocationId?: string | null;
     actorId: string;
-    /** Chosen by hand (from the event's map); otherwise the event's accommodation managers. */
+    /** Chosen by hand (from the event's map); otherwise whoever added the property. */
     assigneeIds?: string[];
     /** A word for whoever does it — kept as the task's first comment. */
     note?: string;
@@ -52,7 +51,7 @@ export async function ensureHotelContactTask(
 
   const [property, event, request] = await Promise.all([
     tx.property.findUniqueOrThrow({ where: { id: input.propertyId }, select: { name: true } }),
-    tx.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { name: true, accommodationManagers: { select: { id: true } } } }),
+    tx.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { name: true } }),
     input.salesRequestId
       ? tx.salesRequest.findUnique({ where: { id: input.salesRequestId }, select: { clientId: true, client: { select: { name: true } } } })
       : null,
@@ -60,12 +59,9 @@ export async function ensureHotelContactTask(
   const type =
     (await tx.taskType.findFirst({ where: { name: { equals: HOTEL_CONTACT, mode: "insensitive" } } })) ??
     (await tx.taskType.create({ data: { name: HOTEL_CONTACT } }));
-  // With no accommodation manager set on the event, it is for whoever added the property.
-  const managers = input.assigneeIds?.length
-    ? input.assigneeIds
-    : event.accommodationManagers.length
-      ? event.accommodationManagers.map((person) => person.id)
-      : [input.actorId];
+  // For whoever added the property, not the whole accommodation team (the owner, 2026-12-08):
+  // they can hand it on with Change on the task.
+  const managers = input.assigneeIds?.length ? input.assigneeIds : [input.actorId];
   const details = [
     `Reach out to ${property.name} and find out:`,
     ...hotelContactItems.map((item) => `• ${item.label}`),
