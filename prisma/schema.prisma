@@ -1447,6 +1447,7 @@ model User {
   roomingListChecks           RoomingListCheck[]    @relation("RoomingListCheckedBy")
   factsheetsMade              Factsheet[]           @relation("FactsheetMadeBy")
   eventReports                EventReport[]         @relation("EventReportAuthor")
+  costAnalyses                CostAnalysisVersion[] @relation("CostAnalysisBy")
 }
 
 // --- The team: profiles and internal chat (doc §2.7) --------------------------
@@ -1934,8 +1935,8 @@ model SalesRequest {
   nightRequests RoomNightRequest[]
   contracts     Contract[]
 
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
   tasks              Task[]
   rateCards          RateCard[]
   /// The hotels' quotations for this request's group (doc §3.10).
@@ -1948,17 +1949,19 @@ model SalesRequest {
   updates            Update[]
   /// The client's property information page (doc §6.8): the unguessable part
   /// of its link; empty means not made, or switched off.
-  stayToken          String?             @unique
+  stayToken          String?               @unique
   stayLinkMadeAt     DateTime?
   /// The client's rooming list link (doc §6.9); empty means not made, or switched off.
-  roomingToken       String?             @unique
+  roomingToken       String?               @unique
   roomingLinkMadeAt  DateTime?
   roomingStays       RoomingStay[]
   roomingSubmissions RoomingSubmission[]
   /// Extra guest details this client's list asks for (doc §6.9): any of gender,
   /// nationality, passport, email — name and arrival are always asked. Email is always asked since
   /// 2026-11-29: each guest's own, active email is where their check-in information goes (§6.11).
-  roomingFields      String[]            @default(["email"])
+  roomingFields      String[]              @default(["email"])
+  /// Saved versions of the client's cost analysis (doc §4.14), on the request that holds the main agreement.
+  costAnalyses       CostAnalysisVersion[]
 
   @@index([clientId])
   @@index([eventId])
@@ -3608,4 +3611,29 @@ model Factsheet {
 
   @@index([propertyId])
   @@index([clientId])
+}
+
+/// A saved version of a client's cost analysis (doc §4.14, the owner 2026-12-08): what the
+/// booking came to on the day it was saved — as sent to the client — kept so the next one can
+/// say what changed. The cost analysis itself is worked out from the room-nights when read;
+/// this is the record of what it said, not a copy to keep in step.
+model CostAnalysisVersion {
+  id             String       @id @default(cuid())
+  /// The request with the main agreement; an addendum's cost analysis is its contract's.
+  salesRequest   SalesRequest @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
+  salesRequestId String
+  /// 1, 2, 3… in the order saved.
+  number         Int
+  /// Why it was saved, in a few words ("Addendum 1 signed", "Final, after the event").
+  note           String?
+  /// The cost analysis as it stood: sections, lines, totals, payments.
+  snapshot       Json
+  /// The unguessable part of its link for the client; empty means not shared, or switched off.
+  shareToken     String?      @unique
+  sharedAt       DateTime?
+  createdBy      User?        @relation("CostAnalysisBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([salesRequestId, number])
 }
