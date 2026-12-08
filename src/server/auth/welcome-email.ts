@@ -1,9 +1,10 @@
 /**
- * "Welcome to We Lodge OS" (the owner 2026-12-03): sent to someone from outside We Lodge when
- * they are let in on the Team page — where to sign in, and what to do first. In the sign-in
- * email's colours and, like it, image-free: the wordmark is set in type.
+ * "Welcome to We Lodge OS" (the owner 2026-12-03): sent to someone when they are added on the
+ * Team page — from outside We Lodge, or, since 2026-12-08, a colleague with a @welodge.net
+ * address (`team`), who may also sign in with Google and is not asked to keep OS to themselves.
+ * Where to sign in, and what to do first. In the sign-in email's colours and, like it, image-free: the wordmark is set in type.
  */
-export function welcomeEmail({ email, base, from }: { email: string; base: string; from: string }) {
+export function welcomeEmail({ email, base, from, team = false }: { email: string; base: string; from: string; team?: boolean }) {
   const purple = "#AB6CE2";
   const indigo = "#614FC9";
   const ink = "#292929";
@@ -13,7 +14,9 @@ export function welcomeEmail({ email, base, from }: { email: string; base: strin
   const steps = [
     {
       title: "Sign in",
-      text: `Click <strong>Email me a sign-in link</strong> and we send one to ${esc(email)}. No password: each link works once, for 15 minutes. Always use this address.`,
+      text: team
+        ? `Click <strong>Continue with Google</strong> with your We Lodge account, or <strong>Email me a sign-in link</strong> and we send one to ${esc(email)}. No password.`
+        : `Click <strong>Email me a sign-in link</strong> and we send one to ${esc(email)}. No password: each link works once, for 15 minutes. Always use this address.`,
       link: signIn,
       label: "Open the sign-in page",
     },
@@ -88,7 +91,7 @@ export function welcomeEmail({ email, base, from }: { email: string; base: strin
             <tr>
               <td style="padding:16px 40px 36px;">
                 <p style="margin:0;padding-top:20px;border-top:1px solid #e6e6e6;font-size:12px;line-height:20px;color:${muted};">
-                  You see what the team sees, so please keep what is in OS to yourself. Questions? Reply to this email and it reaches ${esc(from)}.
+                  ${team ? "" : "You see what the team sees, so please keep what is in OS to yourself. "}Questions? Reply to this email and it reaches ${esc(from)}.
                 </p>
               </td>
             </tr>
@@ -108,13 +111,15 @@ export function welcomeEmail({ email, base, from }: { email: string; base: strin
     "Your first steps",
     "",
     `1. Sign in: ${signIn}`,
-    `   Click "Email me a sign-in link" and we send one to ${email}. No password; each link works once, for 15 minutes.`,
+    team
+      ? `   Click "Continue with Google" with your We Lodge account, or "Email me a sign-in link" and we send one to ${email}.`
+      : `   Click "Email me a sign-in link" and we send one to ${email}. No password; each link works once, for 15 minutes.`,
     `2. Complete your profile: ${base}/team/profile`,
     "   Your name, job title and phone number.",
     `3. Read the welcome guide (five minutes): ${base}/guide/welcome`,
     `4. Connect Claude (optional): add a connector named WeLodge OS with the address ${base}/api/mcp`,
     "",
-    `You see what the team sees, so please keep what is in OS to yourself. Questions? Reply to this email and it reaches ${from}.`,
+    `${team ? "" : "You see what the team sees, so please keep what is in OS to yourself. "}Questions? Reply to this email and it reaches ${from}.`,
     "",
     "We Lodge AG",
   ].join("\n");

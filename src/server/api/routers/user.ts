@@ -60,7 +60,7 @@ async function sendWelcome(db: Prisma.TransactionClient, id: string, senderId: s
     db.user.findUniqueOrThrow({ where: { id: senderId }, select: { name: true, email: true } }),
   ]);
   const from = sender.name ?? sender.email ?? "We Lodge";
-  const message = welcomeEmail({ email: approved.email, base: appUrl(), from });
+  const message = welcomeEmail({ email: approved.email, base: appUrl(), from, team: isTeamAddress(approved.email) });
   const result = await sendEmailReporting({ to: approved.email, replyTo: sender.email ?? undefined, ...message });
   if (result.ok) {
     await db.approvedSignIn.update({ where: { id }, data: { welcomeSentAt: new Date() } });
@@ -82,11 +82,15 @@ export const userRouter = createTRPCRouter({
     });
     return approved.map((one) => {
       const user = users.find((u) => u.email?.toLowerCase() === one.email);
-      return { ...one, signedIn: Boolean(user), name: user?.name ?? null };
+      return { ...one, team: isTeamAddress(one.email), signedIn: Boolean(user), name: user?.name ?? null };
     });
   }),
 
-  /** Let someone outside We Lodge sign in with their own address (the owner 2026-12-03). */
+  /**
+   * Add someone to the list (the owner 2026-12-03): from outside We Lodge, it lets them sign in;
+   * a @welodge.net address can sign in anyway, and is added so it can be sent the welcome email
+   * too (the owner 2026-12-08).
+   */
   approveSignIn: adminProcedure
     .input(
       z.object({
@@ -101,7 +105,6 @@ export const userRouter = createTRPCRouter({
       if (isTeamAddress(email)) {
         const removed = await ctx.db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" }, removedAt: { not: null } }, select: { id: true, name: true } });
         if (removed) throw new TRPCError({ code: "BAD_REQUEST", message: `${removed.name ?? email} was removed from the team — bring them back under Removed from the team.` });
-        throw new TRPCError({ code: "BAD_REQUEST", message: "A @welodge.net address can always sign in; it does not need adding." });
       }
       const existing = await ctx.db.approvedSignIn.findUnique({ where: { email } });
       if (existing) throw new TRPCError({ code: "CONFLICT", message: `${email} is already on the list.` });
@@ -113,7 +116,7 @@ export const userRouter = createTRPCRouter({
           actorId: ctx.session.user.id,
           entity: "ApprovedSignIn",
           entityId: added.id,
-          summary: `${email} may now sign in${input.note ? ` (${input.note})` : ""}`,
+          summary: `${isTeamAddress(email) ? `${email} added to the team list` : `${email} may now sign in`}${input.note ? ` (${input.note})` : ""}`,
         });
         return added;
       });
@@ -154,6 +157,12 @@ export const userRouter = createTRPCRouter({
     if (!approved) throw new TRPCError({ code: "NOT_FOUND", message: "Already taken off the list." });
     return ctx.db.$transaction(async (tx) => {
       await tx.approvedSignIn.delete({ where: { id: approved.id } });
+      // A @welodge.net address can sign in without the list: taking it off only tidies the list.
+      // Stopping a colleague is "Remove from the team" on their card.
+      if (isTeamAddress(approved.email)) {
+        await logAudit(tx, { actorId: ctx.session.user.id, entity: "ApprovedSignIn", entityId: approved.id, summary: `${approved.email} taken off the list` });
+        return { ok: true };
+      }
       const user = await tx.user.findFirst({ where: { email: { equals: approved.email, mode: "insensitive" } }, select: { id: true } });
       if (user && user.id !== ctx.session.user.id) {
         await tx.session.deleteMany({ where: { userId: user.id } });
