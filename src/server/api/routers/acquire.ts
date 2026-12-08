@@ -153,7 +153,7 @@ export const acquireRouter = createTRPCRouter({
       ctx.db.contract.findMany({
         where: { party: "SUPPLIER", propertyId, eventId },
         orderBy: { createdAt: "desc" },
-        select: { id: true, name: true, eventId: true, signedOn: true, documentUrl: true, salesRequestId: true, totalCents: true, currency: true, agreementSentOn: true },
+        select: { id: true, name: true, eventId: true, signedOn: true, documentUrl: true, salesRequestId: true, totalCents: true, currency: true, agreementSentOn: true, agreementText: true },
       }),
       ctx.db.roomNight.groupBy({
         by: ["acquisitionState"],

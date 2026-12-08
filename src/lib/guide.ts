@@ -236,7 +236,7 @@ export const guideSections: GuideSection[] = [
     lead: "The agreement is drawn up from the offer and the client's contracting details; the request is Contracted only once the client signs.",
     steps: [
       "**Contracting details first.** On the *Contracting details* tab, click **Make a link** and send it to the client. They fill in the company, VAT and registration numbers, who signs and where to send invoices — without signing in. Where they want invoices sent goes onto the contract when they sign. Many have done it already after answering the rate card.",
-      "On the open offer, click **The agreement** (Draw up the agreement →). It opens as it will print.",
+      "On the open offer, click **Draw up the agreement →** (once its wording is saved or it is sent, the button reads **View the agreement**). It opens as it will print.",
       "Anything unknown shows as **[missing: …]**, highlighted and listed at the top. Fill it on the request or the offer, or type it in.",
       "**The event fills Schedule 1 and the venues** a substitute hotel is measured from: its name, city or country and dates from *Event details*, its venues from the places marked **Venue** on the event's map.",
       "**Edit the wording for this client** changes only this client's copy.",

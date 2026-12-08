@@ -853,7 +853,12 @@ function OfferItem({ offer }: { offer: Offer }) {
           ) : (
             <>
               <Link href={`/offers/${offer.id}/agreement`} className="bg-brand-400 hover:bg-brand-500 rounded-full px-4 py-1.5 font-medium text-white">
-                {offer.agreementSentOn ? "The agreement" : "Draw up the agreement →"}
+                {/* Once drawn up — its wording saved, or sent — it is there to view, not to draw up again (the owner, 2026-12-08). */}
+                {offer.agreementSentOn
+                  ? `View the agreement — sent ${formatDate(offer.agreementSentOn)}`
+                  : offer.agreementText !== null
+                    ? "View the agreement →"
+                    : "Draw up the agreement →"}
               </Link>
               <button
                 type="button"
