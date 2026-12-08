@@ -4105,6 +4105,17 @@ offer opens it as a document, as it will print.
   represented by Jenny Hackett, Unit Manager, and Rachel Wright, Head of Production, both
   being duly authorised thereto by the Client" — no *his* or *her*, since the contracting
   details do not say. Our own signatory keeps the framework's wording.
+- **A signature line for each of the client's signatories, one under the other** (the owner,
+  2026-12-08: "We now have 2 signatories. We need to have 2 places for them to sign … we should
+  have them underneath each other … The system should add this wording for the client like it
+  does for Raphael"). Each reads as ours does: *"For and on behalf of Network Ten Pty Ltd by
+  Stuart Thomas — in their capacity as Company Secretary of Network Ten Pty Ltd, being duly
+  authorised hereto."*, with its own line and DATE. Where the wording was changed by hand and
+  lacks a line for each signatory in the contracting details, the agreement page says so with
+  **Put in their signature lines**: the client's lines give way to one per signatory, where the
+  first was; a line of theirs that is not a "For and on behalf of" (an *"Executed by … in
+  accordance with section 127(2) of the Corporations Act 2001 (Cth):"* clause) stays, as the
+  words above their signatures, spaced like a signature. Our own line is not touched.
 - **Only USD has a bank account** for now (the owner, 2026-10-14). An offer in another
   currency leaves the account as a gap to fill. Each event is to ask for the account its
   clients pay into (`docs/todos.md`).

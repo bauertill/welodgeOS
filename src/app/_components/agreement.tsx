@@ -151,7 +151,7 @@ function drawBlock(block: AgreementBlock, index: number, wide: boolean) {
             );
           case "sign":
             return (
-              <div key={index} className="mt-12 grid grid-cols-[1fr_12rem] gap-10 break-inside-avoid">
+              <div key={index} className="agreement-sign mt-12 grid grid-cols-[1fr_12rem] gap-10 break-inside-avoid">
                 <div>
                   <div className="border-ink-900 mb-1.5 border-b" style={{ height: "2.5rem" }} />
                   <p>
@@ -182,7 +182,8 @@ function drawBlock(block: AgreementBlock, index: number, wide: boolean) {
             );
           case "paragraph":
             return (
-              <p key={index} className="mb-2">
+              // Words straight after a signature — an "Executed by …" clause over the client's lines — keep the signatures' spacing.
+              <p key={index} className="mb-2 [.agreement-sign+&]:mt-12">
                 <Inline text={block.text} />
               </p>
             );
@@ -402,6 +403,8 @@ type ReviewData = {
   notice?: string;
   /** What marking it sent also does, said beside the button. */
   sentNote?: string;
+  /** Something to do about the wording, shown above it with its button. */
+  fix?: { message: string; label: string; onClick: () => void; busy: boolean };
 };
 
 /**
@@ -468,6 +471,14 @@ function ReviewShell({
         )}
 
         {data.notice && <p className="rounded-xl border border-[#f0d9a8] bg-[#fdf6e7] px-5 py-3 text-[13px] text-[#7a5410]">{data.notice}</p>}
+        {data.fix && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f0d9a8] bg-[#fdf6e7] px-5 py-3 text-[13px] text-[#7a5410]">
+            <p className="min-w-0 flex-1">{data.fix.message}</p>
+            <Button type="button" onClick={data.fix.onClick} disabled={data.fix.busy}>
+              {data.fix.busy ? "Saving…" : data.fix.label}
+            </Button>
+          </div>
+        )}
 
         {data.edited && (
           <p className="bg-brand-50 text-brand-800 rounded-xl px-5 py-3 text-[13px] font-light">
@@ -611,6 +622,14 @@ export function AgreementReview({ offerId }: { offerId: string }) {
         templateHref: "/agreement-template",
         templateLabel: "The framework wording, for every client",
         fillFrom: "the request (contracting details) or the offer",
+        fix: data.signaturesToAdd
+          ? {
+              message: `The contracting details name ${data.signaturesToAdd.names.length === 1 ? "a signatory" : `${data.signaturesToAdd.names.length} signatories`} — ${data.signaturesToAdd.names.join(" and ")} — but this wording, changed by hand, has no signature line for ${data.signaturesToAdd.names.length === 1 ? "them" : "each"}. Put them in, one under the other, worded as ours; words such as an "Executed by …" clause stay above them.`,
+              label: data.signaturesToAdd.names.length === 1 ? "Put in their signature line" : "Put in their signature lines",
+              onClick: () => save.mutate({ id: offerId, text: data.signaturesToAdd!.text }),
+              busy: save.isPending,
+            }
+          : undefined,
       }}
       onSave={(text, done) => save.mutate({ id: offerId, text }, { onSuccess: done })}
       saving={save.isPending}
