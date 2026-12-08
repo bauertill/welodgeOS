@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { keepPreviousData } from "@tanstack/react-query";
+import type { AcquisitionState } from "generated/prisma";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Combobox } from "~/app/_components/combobox";
@@ -1571,6 +1572,7 @@ const kindLabels: Record<BlockKind, string> = {
   SOLD: "Sold",
   BLOCKED: "Blocked",
   OUR_STOCK: "Our stock, unsold",
+  OPTION: "On option, not bought",
   IN_PROGRESS: "Being negotiated",
 };
 
@@ -1580,6 +1582,9 @@ const kindStyles: Record<BlockKind, string> = {
   // A solid tint rather than a see-through one, so the row lines behind a
   // block never show through it.
   OUR_STOCK: "bg-[#dcf4eb]",
+  // Held for us by the hotel but not bought: an outline on near-white, like a
+  // client's block, so it never passes for the solid green of real stock.
+  OPTION: "bg-[#f4fbf8] border-[#3aa77a]",
   // Not ours yet: a dashed outline on a pale amber, so it reads as "coming", not "held".
   IN_PROGRESS: "bg-[#fff4dc] border-dashed border-[#d9a441]",
 };
@@ -1588,11 +1593,24 @@ const kindText: Record<BlockKind, string> = {
   SOLD: "text-white",
   BLOCKED: "text-brand-800",
   OUR_STOCK: "text-[#0d8f5d]",
+  OPTION: "text-[#0d8f5d]",
   IN_PROGRESS: "text-[#8a5a00]",
 };
 
 
-const outlined = (kind: BlockKind) => kind === "BLOCKED" || kind === "IN_PROGRESS";
+const outlined = (kind: BlockKind) => kind === "BLOCKED" || kind === "OPTION" || kind === "IN_PROGRESS";
+
+/**
+ * What a client's block stands on with the hotel, where it is not bought —
+ * the sheet said only "Blocked" over rooms on option and rooms with nothing
+ * started alike (2026-12-08).
+ */
+const supplyNote: Partial<Record<AcquisitionState, string>> = {
+  OPTION: "on option",
+  IN_PROGRESS: "being negotiated",
+  NONE: "nothing bought",
+  RELEASED: "released",
+};
 
 const hasClient = (kind: BlockKind | null) => kind === "SOLD" || kind === "BLOCKED";
 
@@ -1642,6 +1660,7 @@ function BlockLabel({
   const parts = [
     block.client ?? kindLabels[block.kind],
     block.client ? kindLabels[block.kind] : null,
+    hasClient(block.kind) ? (supplyNote[block.acquisition] ?? null) : null,
     hasClient(block.kind) ? `CI ${checkIn} · CO ${checkOut}` : `${checkIn} – ${checkOut}`,
     block.rows.length > 1 ? plural(block.rows.length, "room", "rooms") : null,
   ].filter(Boolean);
@@ -1785,7 +1804,7 @@ function BlockSummary({
       <dl className="mt-2 grid grid-cols-[6.5rem_1fr] gap-x-2 gap-y-1 font-light">
         <dt className="text-ink-500">Sales</dt>
         <dd className="text-ink-900">
-          {block.kind === "OUR_STOCK" || block.kind === "IN_PROGRESS" ? "No client" : salesLabels[block.sales]}
+          {!hasClient(block.kind) ? "No client" : salesLabels[block.sales]}
           {block.client && hasClient(block.kind) ? ` — ${block.client}` : ""}
         </dd>
         {block.requestedBy.length > 0 && (
@@ -1901,7 +1920,7 @@ function Culprit({ level, children }: { level?: Severity; children: React.ReactN
 }
 
 function Legend() {
-  const shown: BlockKind[] = ["SOLD", "BLOCKED", "OUR_STOCK", "IN_PROGRESS"];
+  const shown: BlockKind[] = ["SOLD", "BLOCKED", "OUR_STOCK", "OPTION", "IN_PROGRESS"];
   return (
     <div className="text-ink-500 mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-light">
       {shown.map((kind) => (

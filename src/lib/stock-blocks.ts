@@ -27,9 +27,12 @@ export type BlockNight = {
  * What a rep reads a block as, in the business's own words (doc §10): a sale,
  * a block, our own stock nobody holds — and, since 2026-11-25, rooms still
  * being negotiated with the hotel (the owner: "I registered three rooms
- * (start negotiating) and it didn't reflect the table").
+ * (start negotiating) and it didn't reflect the table") — and, since
+ * 2026-12-08, rooms the hotel holds for us on option, kept apart from what we
+ * have bought (the owner: "option (block) should be kept as blocked to have a
+ * clear difference from the real stock (bought)").
  */
-export type BlockKind = "SOLD" | "BLOCKED" | "OUR_STOCK" | "IN_PROGRESS";
+export type BlockKind = "SOLD" | "BLOCKED" | "OUR_STOCK" | "OPTION" | "IN_PROGRESS";
 
 /**
  * The kind a night is drawn as, or null where the sheet leaves it blank: no
@@ -40,7 +43,8 @@ export type BlockKind = "SOLD" | "BLOCKED" | "OUR_STOCK" | "IN_PROGRESS";
 export function blockKind(night: Pick<BlockNight, "sales" | "acquisition">): BlockKind | null {
   if (night.sales === "SOLD") return "SOLD";
   if (night.sales === "BLOCKED") return "BLOCKED";
-  if (night.acquisition === "BOUGHT" || night.acquisition === "OPTION") return "OUR_STOCK";
+  if (night.acquisition === "BOUGHT") return "OUR_STOCK";
+  if (night.acquisition === "OPTION") return "OPTION";
   if (night.acquisition === "IN_PROGRESS") return "IN_PROGRESS";
   return null;
 }
