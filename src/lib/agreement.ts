@@ -362,3 +362,9 @@ export function splitCover(blocks: AgreementBlock[]) {
 
 /** The [missing: …] gaps left in a filled agreement. */
 export const agreementGaps = (text: string) => [...new Set([...text.matchAll(/\[missing: ([^\]]+)\]/g)].map((match) => match[1]!))];
+
+/** "4. PAYMENT TERMS" → its number and heading. */
+export function splitClause(clause: string) {
+  const match = /^(\d+(?:\.\d+)*\.?)\s+(.*)$/.exec(clause.trim());
+  return match ? { number: match[1]!.endsWith(".") ? match[1]! : `${match[1]}.`, heading: match[2]! } : { number: "", heading: clause.trim() };
+}
