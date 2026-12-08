@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { logAudit } from "~/server/audit";
 import { z } from "zod";
 import type { Prisma } from "generated/prisma";
 
@@ -990,6 +991,49 @@ export const inventoryRouter = createTRPCRouter({
       select: { id: true, name: true, shortName: true },
     }),
   ),
+
+  /**
+   * Renumbers a room type's rooms in the order they were dragged into (the
+   * owner, 2026-12-08: "Drag them in different order" — "we might want room 8
+   * to become room 16"). The rooms shown share out the numbers they already
+   * had, top to bottom, so the room dragged to the 16th place becomes #16.
+   * A room is the same room renumbered: its stays, rooming list, inspections
+   * and the hotel's own room number go with it, on every event.
+   */
+  reorderRooms: protectedProcedure
+    .input(z.object({ categoryId: z.string(), slotIds: z.array(z.string()).min(1).max(2000) }))
+    .mutation(async ({ ctx, input }) => {
+      const category = await ctx.db.roomCategory.findUnique({
+        where: { id: input.categoryId },
+        select: { name: true, propertyId: true, slots: { select: { id: true, slotNumber: true } } },
+      });
+      if (!category) throw new TRPCError({ code: "NOT_FOUND", message: "That room type is gone." });
+      const own = new Map(category.slots.map((slot) => [slot.id, slot.slotNumber]));
+      if (new Set(input.slotIds).size !== input.slotIds.length || input.slotIds.some((id) => !own.has(id))) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Those rooms are not all of this room type." });
+      }
+      // The same numbers, handed out again in the new order — none taken from a room not shown.
+      const numbers = input.slotIds.map((id) => own.get(id)!).sort((a, b) => a - b);
+      const moves = input.slotIds
+        .map((id, index) => ({ id, from: own.get(id)!, to: numbers[index]! }))
+        .filter((move) => move.from !== move.to);
+      if (!moves.length) return { ok: true, moved: 0 };
+      await ctx.db.$transaction([
+        // Out of the way first, so no two rooms ever hold one number (unique per room type).
+        ...moves.map((move) => ctx.db.roomSlot.update({ where: { id: move.id }, data: { slotNumber: -move.to } })),
+        ...moves.map((move) => ctx.db.roomSlot.update({ where: { id: move.id }, data: { slotNumber: move.to } })),
+        logAudit(ctx.db, {
+          actorId: ctx.session.user.id,
+          entity: "Property",
+          entityId: category.propertyId,
+          summary: `Stock sheet: rooms of “${category.name}” renumbered — ${moves
+            .sort((a, b) => a.from - b.from)
+            .map((move) => `#${move.from} → #${move.to}`)
+            .join(", ")}`,
+        }),
+      ]);
+      return { ok: true, moved: moves.length };
+    }),
 
   grid: protectedProcedure
     .input(

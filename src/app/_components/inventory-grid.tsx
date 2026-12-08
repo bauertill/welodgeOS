@@ -208,6 +208,27 @@ export function InventoryGrid({
     // The last sheet stays on screen while the next one loads, so nothing —
     // an open calendar least of all — disappears from under the pointer.
   }, { enabled: restored, placeholderData: keepPreviousData });
+  // Rooms dragged into a new order within their room type, and renumbered to match (the owner, 2026-12-08).
+  const gridUtils = api.useUtils();
+  const [movingRoom, setMovingRoom] = useState<{ categoryId: string; slotId: string } | null>(null);
+  const [roomDropAt, setRoomDropAt] = useState<string | null>(null);
+  const reorderRooms = api.inventory.reorderRooms.useMutation({
+    onSettled: () => void gridUtils.inventory.grid.invalidate(),
+  });
+  const dropRoom = (categoryId: string, slots: { id: string }[], targetId: string) => {
+    const moving = movingRoom;
+    setMovingRoom(null);
+    setRoomDropAt(null);
+    if (!moving || moving.categoryId !== categoryId || moving.slotId === targetId) return;
+    const ids = slots.map((slot) => slot.id);
+    const from = ids.indexOf(moving.slotId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    ids.splice(from, 1);
+    // Dropped on a room, it takes that room's place: before it going up, after it going down.
+    ids.splice(to, 0, moving.slotId);
+    reorderRooms.mutate({ categoryId, slotIds: ids });
+  };
   // Only the clients on this sheet (the owner, 2026-11-18), not every client on file.
   const clients = api.inventory.clientsOnSheet.useQuery({ eventId, keep: clientId || undefined });
   // What is available over the window in view (doc §5.4): whole rooms held
@@ -1176,7 +1197,44 @@ export function InventoryGrid({
                                 const rowIndex = rowIndexBySlot.get(slot.id) ?? -1;
                                 return (
                                   <tr key={slot.id}>
-                                    <td className="border-ink-200/60 sticky left-0 z-10 border-b bg-white px-3 py-1 pl-10 font-medium text-ink-700">
+                                    <td
+                                      draggable
+                                      onDragStart={(e) => {
+                                        e.dataTransfer.effectAllowed = "move";
+                                        e.dataTransfer.setData("text/plain", slot.id);
+                                        setMovingRoom({ categoryId: category.id, slotId: slot.id });
+                                      }}
+                                      onDragEnd={() => {
+                                        setMovingRoom(null);
+                                        setRoomDropAt(null);
+                                      }}
+                                      onDragOver={(e) => {
+                                        if (movingRoom?.categoryId !== category.id) return;
+                                        e.preventDefault();
+                                        e.dataTransfer.dropEffect = "move";
+                                        if (roomDropAt !== slot.id) setRoomDropAt(slot.id);
+                                      }}
+                                      onDrop={(e) => {
+                                        e.preventDefault();
+                                        dropRoom(category.id, category.slots, slot.id);
+                                      }}
+                                      title="Drag onto another room to renumber: this room takes that number, and the rooms between move up or down one"
+                                      className={`group/room border-ink-200/60 sticky left-0 z-10 cursor-grab border-b px-3 py-1 pl-10 font-medium text-ink-700 active:cursor-grabbing ${
+                                        movingRoom?.slotId === slot.id
+                                          ? "bg-brand-50 opacity-60"
+                                          : roomDropAt === slot.id && movingRoom?.categoryId === category.id
+                                            ? category.slots.findIndex((other) => other.id === movingRoom.slotId) < category.slots.indexOf(slot)
+                                              ? "bg-brand-100 shadow-[inset_0_-2px_0_0_var(--color-brand-500)]"
+                                              : "bg-brand-100 shadow-[inset_0_2px_0_0_var(--color-brand-500)]"
+                                            : "bg-white"
+                                      }`}
+                                    >
+                                      <span
+                                        aria-hidden
+                                        className="text-ink-300 group-hover/room:text-ink-500 absolute top-1/2 left-4 -translate-y-1/2 text-[11px] leading-none tracking-[-2px] print:hidden"
+                                      >
+                                        ⋮⋮
+                                      </span>
                                       {/* The building's number when known — "202" — our slot number beside it (2026-11-27). */}
                                       {slot.unitNumber ? (
                                         <span title={`Room ${slot.slotNumber} of this type`}>

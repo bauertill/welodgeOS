@@ -97,6 +97,8 @@ export function QuotationsSection({
   stay: { checkIn: string; checkOut: string };
 }) {
   const quotations = api.quotation.forEntry.useQuery({ scoutingEntryId });
+  // Which clients each room type is for — sold, blocked, requested, offered (the owner, 2026-12-08).
+  const interest = api.quotation.interestFor.useQuery({ scoutingEntryId });
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const rows = quotations.data ?? [];
   return (
@@ -120,32 +122,171 @@ export function QuotationsSection({
           None yet. Add each quotation the hotel sends — different periods, rooms or groups are separate scenarios.
         </p>
       ) : (
-        <div className="space-y-2">
-          {rows.map((quotation) =>
-            editing === quotation.id ? (
-              <QuotationEditor
-                key={quotation.id}
-                scoutingEntryId={scoutingEntryId}
-                eventId={eventId}
-                categories={categories}
-                stay={stay}
-                quotation={quotation}
-                onDone={() => setEditing(null)}
-              />
-            ) : (
-              <QuotationCard
-                key={quotation.id}
-                quotation={quotation}
-                eventId={eventId}
-                startOpen={rows.length === 1}
-                onEdit={() => setEditing(quotation.id)}
-              />
-            ),
-          )}
+        <div className="space-y-5">
+          {groupQuotations(rows).map((group) => (
+            <QuotationGroup
+              key={group.key}
+              group={group}
+              interest={interestOf(interest.data, group.items[0]!)}
+              render={(quotation, earlier, before) =>
+                editing === quotation.id ? (
+                  <QuotationEditor
+                    key={quotation.id}
+                    scoutingEntryId={scoutingEntryId}
+                    eventId={eventId}
+                    categories={categories}
+                    stay={stay}
+                    quotation={quotation}
+                    onDone={() => setEditing(null)}
+                  />
+                ) : (
+                  <QuotationCard
+                    key={quotation.id}
+                    quotation={quotation}
+                    eventId={eventId}
+                    earlier={earlier}
+                    changes={changesFrom(quotation, before)}
+                    startOpen={rows.length === 1}
+                    onEdit={() => setEditing(quotation.id)}
+                  />
+                )
+              }
+            />
+          ))}
         </div>
       )}
     </div>
   );
+}
+
+type Interest = RouterOutputs["quotation"]["interestFor"];
+type Interested = Interest[string];
+
+/**
+ * Quotations side by side by what they cover — the same room types — so a
+ * hotel's second version sits with its first (the owner, 2026-12-08: "it's
+ * quite complicated to see what each option is for"). In each group the
+ * accepted one, else the newest, leads; the rest are earlier versions.
+ */
+function groupQuotations(rows: Quotation[]) {
+  const received = (quotation: Quotation) => (quotation.receivedOn ?? quotation.createdAt).getTime();
+  // Dates that overlap are the same stay asked again; apart, they are another scenario (pre-event, say).
+  const overlaps = (a: Quotation, b: Quotation) => !a.from || !a.to || !b.from || !b.to || (a.from <= b.to && b.from <= a.to);
+  const sorted = [...rows].sort(
+    (a, b) => Number(b.status === "ACCEPTED") - Number(a.status === "ACCEPTED") || received(b) - received(a),
+  );
+  const groups: { key: string; title: string; types: string; items: Quotation[] }[] = [];
+  for (const quotation of sorted) {
+    const types = [...new Set(quotation.lines.map((line) => line.category.id))].sort().join("|") || `none-${quotation.id}`;
+    const group = groups.find((g) => g.types === types && overlaps(g.items[0]!, quotation));
+    if (group) group.items.push(quotation);
+    else groups.push({ key: quotation.id, types, title: roomTypesOf(quotation) || "No room types yet", items: [quotation] });
+  }
+  return groups.sort((a, b) => received(b.items[0]!) - received(a.items[0]!));
+}
+
+/** The clients interested in any of the room types a quotation covers, each once at its furthest step. */
+function interestOf(interest: Interest | undefined, quotation: Quotation): Interested {
+  if (!interest) return [];
+  const best = new Map<string, Interested[number]>();
+  for (const id of new Set(quotation.lines.map((line) => line.category.id))) {
+    for (const client of interest[id] ?? []) {
+      if (!best.has(client.clientId)) best.set(client.clientId, client);
+    }
+  }
+  return [...best.values()];
+}
+
+const stepStyles: Record<Interested[number]["step"], string> = {
+  Sold: "bg-brand-500 text-white",
+  Blocked: "bg-brand-100 text-brand-800",
+  Signed: "bg-brand-100 text-brand-800",
+  Offered: "bg-[#fff4dc] text-[#8a5a00]",
+  Requested: "bg-ink-50 text-ink-700",
+  "On a rate card": "bg-ink-50 text-ink-500",
+};
+
+function QuotationGroup({
+  group,
+  interest,
+  render,
+}: {
+  group: { key: string; title: string; types: string; items: Quotation[] };
+  interest: Interested;
+  render: (quotation: Quotation, earlier: boolean, before: Quotation | undefined) => React.ReactNode;
+}) {
+  const [showEarlier, setShowEarlier] = useState(false);
+  const [lead, ...earlier] = group.items;
+  return (
+    <section>
+      <div className="mb-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h4 className="text-ink-900 text-[14px] font-semibold">{group.title}</h4>
+        <span className="text-ink-500 flex flex-wrap items-center gap-1.5 text-xs font-light">
+          {interest.length ? (
+            <>
+              Clients on it:
+              {interest.map((client) => (
+                <span key={client.clientId} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${stepStyles[client.step]}`} title={`${client.name}: ${client.step.toLowerCase()} on this room type at this event`}>
+                  {client.name} · {client.step.toLowerCase()}
+                </span>
+              ))}
+            </>
+          ) : (
+            "No client on it yet"
+          )}
+        </span>
+      </div>
+      <div className="space-y-2">
+        {render(lead!, false, earlier[0])}
+        {earlier.length > 0 && (
+          <>
+            <button type="button" onClick={() => setShowEarlier(!showEarlier)} className="text-brand-700 ml-1 text-xs font-medium hover:underline">
+              {showEarlier ? "Hide" : "Show"} {earlier.length === 1 ? "the earlier version" : `${earlier.length} earlier versions`}
+            </button>
+            {showEarlier && earlier.map((quotation, i) => render(quotation, true, earlier[i + 1]))}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * What this quotation changes from the one before it for the same rooms (the
+ * owner, 2026-12-08: "we can't tell the difference with the quotes"): dates,
+ * rooms, total, rates or terms — in a few words, or null when nothing shows.
+ */
+function changesFrom(quotation: Quotation, before: Quotation | undefined) {
+  if (!before) return null;
+  const said: string[] = [];
+  const range = (q: Quotation) => (q.from && q.to ? formatRange(q.from, q.to) : "");
+  if (range(quotation) !== range(before)) said.push(`dates (were ${range(before) || "none"})`);
+  if ((quotation.rooms ?? 0) !== (before.rooms ?? 0)) said.push(`rooms (were ${before.rooms ?? "not said"})`);
+  const rates = (q: Quotation) => q.lines.map((line) => `${line.category.id}:${line.rateCents}`).sort().join();
+  if (rates(quotation) !== rates(before) || quotation.currency !== before.currency) said.push("rates");
+  if (quotation.payableCents !== before.payableCents || quotation.currency !== before.currency) {
+    said.push(`total (was ${formatMoney(before.payableCents, before.currency)})`);
+  }
+  const payments = (q: Quotation) =>
+    JSON.stringify([q.paymentTerms ?? "", q.payments.map((p) => [p.onSignature, p.dueOn && dayKey(p.dueOn), p.percentBasisPoints, p.plusTaxes])]);
+  if (payments(quotation) !== payments(before)) said.push("payment terms");
+  const cancellations = (q: Quotation) =>
+    JSON.stringify([q.cancellationTerms ?? "", q.cancellations.map((c) => [c.kind, c.cutoffOn && dayKey(c.cutoffOn), c.percentBasisPoints, c.rooms, c.roomType])]);
+  if (cancellations(quotation) !== cancellations(before)) said.push("cancellation terms");
+  return said.length ? `Changed from the version before: ${said.join(", ")}` : "Same dates, rates and terms as the version before";
+}
+
+/** Where a quotation stands, in a word a rep reads at a glance. */
+function standing(quotation: Quotation): { label: string; style: string } {
+  if (quotation.status === "ACCEPTED") return { label: "Accepted", style: "bg-[#e3f8ee] text-[#0a7a47]" };
+  if (quotation.status === "DECLINED") return { label: "Declined", style: "bg-ink-50 text-ink-500" };
+  if (quotation.validUntil && dayKey(quotation.validUntil) < dayKey(new Date())) {
+    return { label: `Expired ${formatDate(quotation.validUntil)}`, style: "bg-[#fdecef] text-[#b4234a]" };
+  }
+  return {
+    label: quotation.validUntil ? `Open until ${formatDate(quotation.validUntil)}` : "Open",
+    style: "bg-[#e6f0fb] text-[#1d5fa8]",
+  };
 }
 
 /**
@@ -218,12 +359,18 @@ function QuotationCard({
   quotation,
   eventId,
   startOpen,
+  earlier,
+  changes,
   onEdit,
 }: {
   quotation: Quotation;
   eventId: string;
   /** A lone quotation shows in full; several start as one line each. */
   startOpen: boolean;
+  /** Replaced by a later quotation for the same rooms: shown quieter. */
+  earlier?: boolean;
+  /** What it changes from the version before it, if there is one. */
+  changes?: string | null;
   onEdit: () => void;
 }) {
   const [open, setOpen] = useState(startOpen);
@@ -274,7 +421,11 @@ function QuotationCard({
       : `${ExtrasLabel(quotation.taxes)} (${quotation.taxes.map((tax) => (tax.basisPoints !== null ? `${taxName(tax)} ${percent(tax.basisPoints)}` : taxName(tax))).join(", ")})`;
 
   return (
-    <div className={`border-brand-200 bg-brand-50/60 rounded-lg border ${quotation.status === "DECLINED" ? "opacity-60" : ""}`}>
+    <div
+      className={`rounded-lg border ${
+        earlier ? "border-ink-200 bg-white" : "border-brand-200 bg-brand-50/60"
+      } ${quotation.status === "DECLINED" || earlier ? "opacity-70" : ""}`}
+    >
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -291,27 +442,30 @@ function QuotationCard({
             <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div className="min-w-0">
-          <p className="text-ink-900 text-[14px] font-medium">
-            {quotation.name}
-            <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-[11px] font-medium ${statusStyles[quotation.status]}`}>
-              {quotationStatusLabels[quotation.status]}
+          {/* What it is for first — dates and rooms — then where it stands and who asked (the owner, 2026-12-08). */}
+          <p className="text-ink-900 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-medium">
+            <span>
+              {[
+                quotation.from && quotation.to ? formatRange(quotation.from, quotation.to) : null,
+                quotation.rooms ? `${quotation.rooms} ${quotation.rooms === 1 ? "room" : "rooms"}` : null,
+                quantityText(quotation.roomNights, quotation.roomDays),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
-            <span className="text-brand-700 ml-2 text-xs font-medium">
-              {quotation.salesRequest ? `For ${quotation.salesRequest.client.name}` : "General enquiry"}
+            {earlier && <span className="bg-ink-50 text-ink-500 rounded-full px-2 py-0.5 text-[11px] font-medium">Earlier version</span>}
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${standing(quotation).style}`}>{standing(quotation).label}</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${quotation.salesRequest ? "bg-brand-100 text-brand-800" : "bg-ink-50 text-ink-500"}`}
+              title={quotation.salesRequest ? "Asked of the hotel for this client's request" : "Asked of the hotel for the event, not for one client — the clients on these rooms are named above"}
+            >
+              {quotation.salesRequest ? `Asked for ${quotation.salesRequest.client.name}` : "Asked for the event"}
             </span>
           </p>
           <p className="text-ink-500 mt-0.5 text-xs font-light">
-            {[
-              roomTypesOf(quotation) || null,
-              quotation.from && quotation.to ? formatRange(quotation.from, quotation.to) : null,
-              quantityText(quotation.roomNights, quotation.roomDays),
-              quotation.rooms ? `${quotation.rooms} rooms` : null,
-              quotation.receivedOn ? `received ${formatDate(quotation.receivedOn)}` : null,
-              quotation.validUntil ? `valid until ${formatDate(quotation.validUntil)}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {[`“${quotation.name}”`, quotation.receivedOn ? `received ${formatDate(quotation.receivedOn)}` : null].filter(Boolean).join(" · ")}
           </p>
+          {changes && <p className="text-brand-800 mt-1 text-xs font-medium">{changes}</p>}
           </div>
         </div>
         <p className="text-ink-900 shrink-0 text-right text-[15px] font-semibold whitespace-nowrap">

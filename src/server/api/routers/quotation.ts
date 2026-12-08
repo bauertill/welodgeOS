@@ -187,6 +187,76 @@ export const quotationRouter = createTRPCRouter({
   }),
 
   /**
+   * Who is interested in each of this hotel's room types at the event (the
+   * owner, 2026-12-08, of a quotation shown as "General enquiry": "it would be
+   * helpful to see who is interested in this or who it is associated to"):
+   * clients with rooms sold, blocked or requested on the stock sheet, offered
+   * in an offer, or shown on a rate card — each client once per room type, at
+   * the furthest it has got.
+   */
+  interestFor: protectedProcedure.input(z.object({ scoutingEntryId: z.string() })).query(async ({ ctx, input }) => {
+    const entry = await ctx.db.scoutingEntry.findUniqueOrThrow({
+      where: { id: input.scoutingEntryId },
+      select: { eventId: true, property: { select: { categories: { select: { id: true } } } } },
+    });
+    const categoryIds = entry.property.categories.map((category) => category.id);
+    const eventId = entry.eventId;
+    const [holds, requests, offerLines, cardLines] = await Promise.all([
+      ctx.db.roomNight.groupBy({
+        by: ["clientId", "salesState", "slotId"],
+        where: { eventId, slot: { categoryId: { in: categoryIds } }, salesState: { in: ["SOLD", "BLOCKED"] }, clientId: { not: null } },
+      }),
+      ctx.db.roomNightRequest.findMany({
+        where: { roomNight: { eventId, slot: { categoryId: { in: categoryIds } } } },
+        distinct: ["clientId", "roomNightId"],
+        select: { clientId: true, roomNight: { select: { slot: { select: { categoryId: true } } } } },
+      }),
+      ctx.db.offerLine.findMany({
+        where: { categoryId: { in: categoryIds }, offer: { status: { not: "WITHDRAWN" }, salesRequest: { eventId } } },
+        select: { categoryId: true, offer: { select: { status: true, salesRequest: { select: { clientId: true } } } } },
+      }),
+      ctx.db.rateCardLine.findMany({
+        where: {
+          categoryId: { in: categoryIds },
+          rateCardProperty: { rateCard: { OR: [{ eventId }, { salesRequest: { eventId } }] } },
+        },
+        select: { categoryId: true, rateCardProperty: { select: { rateCard: { select: { clientId: true, salesRequest: { select: { clientId: true } } } } } } },
+      }),
+    ]);
+    const slots = await ctx.db.roomSlot.findMany({ where: { id: { in: holds.map((hold) => hold.slotId) } }, select: { id: true, categoryId: true } });
+    const categoryOf = new Map(slots.map((slot) => [slot.id, slot.categoryId]));
+    // The furthest a client has got, strongest first.
+    const steps = ["Sold", "Blocked", "Signed", "Offered", "Requested", "On a rate card"] as const;
+    type Step = (typeof steps)[number];
+    const found = new Map<string, Map<string, Step>>();
+    const note = (categoryId: string | null | undefined, clientId: string | null | undefined, step: Step) => {
+      if (!categoryId || !clientId) return;
+      const byClient = found.get(categoryId) ?? new Map<string, Step>();
+      const was = byClient.get(clientId);
+      if (!was || steps.indexOf(step) < steps.indexOf(was)) byClient.set(clientId, step);
+      found.set(categoryId, byClient);
+    };
+    for (const hold of holds) note(categoryOf.get(hold.slotId), hold.clientId, hold.salesState === "SOLD" ? "Sold" : "Blocked");
+    for (const request of requests) note(request.roomNight.slot.categoryId, request.clientId, "Requested");
+    for (const line of offerLines) note(line.categoryId, line.offer.salesRequest.clientId, line.offer.status === "OPEN" ? "Offered" : "Signed");
+    for (const line of cardLines) {
+      const card = line.rateCardProperty.rateCard;
+      note(line.categoryId, card.clientId ?? card.salesRequest?.clientId, "On a rate card");
+    }
+    const clientIds = [...new Set([...found.values()].flatMap((byClient) => [...byClient.keys()]))];
+    const clients = await ctx.db.client.findMany({ where: { id: { in: clientIds } }, select: { id: true, name: true, shortName: true } });
+    const nameOf = new Map(clients.map((client) => [client.id, client.shortName ?? client.name]));
+    return Object.fromEntries(
+      [...found].map(([categoryId, byClient]) => [
+        categoryId,
+        [...byClient]
+          .map(([clientId, step]) => ({ clientId, name: nameOf.get(clientId) ?? "A client", step }))
+          .sort((a, b) => steps.indexOf(a.step) - steps.indexOf(b.step) || a.name.localeCompare(b.name)),
+      ]),
+    ) as Record<string, { clientId: string; name: string; step: Step }[]>;
+  }),
+
+  /**
    * The client requests a quotation on this hotel can be for: the open ones on
    * its event. The one its open hotel contact task is about comes first, as
    * the likely one (doc §4.11).
