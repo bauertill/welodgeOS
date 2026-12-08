@@ -71,9 +71,9 @@ type Meeting = RouterOutputs["eventReport"]["meetings"][number];
 
 /** Everything on the tab, in one list: our own reports, site visits and meeting reports. */
 type Item =
-  | { type: "area"; id: string; day: Date; report: Report }
-  | { type: "visit"; id: string; day: Date; visit: Visit }
-  | { type: "meeting"; id: string; day: Date; meeting: Meeting };
+  | { type: "area"; id: string; day: Date; added: Date; report: Report }
+  | { type: "visit"; id: string; day: Date; added: Date; visit: Visit }
+  | { type: "meeting"; id: string; day: Date; added: Date; meeting: Meeting };
 
 const filters = [
   { key: "all", label: "All" },
@@ -136,10 +136,11 @@ export function EventReports({ eventId }: { eventId: string }) {
   const items = useMemo<Item[]>(
     () =>
       [
-        ...(reports.data ?? []).map((report): Item => ({ type: "area", id: report.id, day: report.reportedOn, report })),
-        ...(visits.data ?? []).map((visit): Item => ({ type: "visit", id: visit.id, day: visit.visitedOn, visit })),
-        ...(meetings.data ?? []).map((meeting): Item => ({ type: "meeting", id: meeting.id, day: meeting.happenedOn ?? meeting.createdAt, meeting })),
-      ].sort((a, b) => b.day.getTime() - a.day.getTime()),
+        ...(reports.data ?? []).map((report): Item => ({ type: "area", id: report.id, day: report.reportedOn, added: report.createdAt, report })),
+        ...(visits.data ?? []).map((visit): Item => ({ type: "visit", id: visit.id, day: visit.visitedOn, added: visit.createdAt, visit })),
+        ...(meetings.data ?? []).map((meeting): Item => ({ type: "meeting", id: meeting.id, day: meeting.happenedOn ?? meeting.createdAt, added: meeting.createdAt, meeting })),
+        // In the order they were put on OS, the last one first — not by the day they are about (the owner 2026-12-08).
+      ].sort((a, b) => b.added.getTime() - a.added.getTime()),
     [reports.data, visits.data, meetings.data],
   );
   const shown = useMemo(() => {

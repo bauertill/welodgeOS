@@ -84,9 +84,9 @@ export const eventReportRouter = createTRPCRouter({
     });
   }),
 
-  /** An event's reports, the latest day first. */
+  /** An event's reports, the last one put on OS first. */
   list: protectedProcedure.input(z.object({ eventId: z.string() })).query(({ ctx, input }) =>
-    ctx.db.eventReport.findMany({ where: { eventId: input.eventId }, orderBy: [{ reportedOn: "desc" }, { createdAt: "desc" }], select }),
+    ctx.db.eventReport.findMany({ where: { eventId: input.eventId }, orderBy: { createdAt: "desc" }, select }),
   ),
 
   create: protectedProcedure.input(fields.extend({ eventId: z.string() })).mutation(async ({ ctx, input }) => {
