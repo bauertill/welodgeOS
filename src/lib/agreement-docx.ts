@@ -109,7 +109,9 @@ function clauseBookmark(clause: string) {
 
 function block(item: AgreementBlock, wide: boolean, first: boolean, centred = false): (Paragraph | Table)[] {
   // On the cover, the parties are centred under the title.
-  if (centred && item.kind === "paragraph") return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: runs(item.text) })];
+  // Well apart, a line written straight under another kept close to it (the owner, 2026-12-09: "more spacing").
+  if (centred && item.kind === "paragraph")
+    return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: item.joined ? 80 : 480, line: 360 }, indent: { left: 900, right: 900 }, children: runs(item.text) })];
   switch (item.kind) {
     case "title":
       return [logo(), new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, children: [new TextRun({ text: item.text, bold: true, font: FONT, size: 32 })] })];
@@ -199,7 +201,7 @@ export async function agreementDocx(text: string, title: string) {
   if (cover.length) {
     sections.push({
       properties: {
-        verticalAlign: VerticalAlignSection.CENTER,
+        verticalAlign: VerticalAlignSection.TOP,
         page: { size: { orientation: PageOrientation.PORTRAIT }, margin: { top: TWIP, bottom: TWIP, left: TWIP, right: TWIP } },
       },
       children: cover.flatMap((item) => block(item, false, false, true)),

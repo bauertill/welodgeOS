@@ -18,11 +18,11 @@ export const missing = (what: string) => `[missing: ${what}]`;
 const SIGNATORIES = {
   world: {
     represented:
-      "herein represented by Raphael Angelo Dornier, in his capacity as President of the Board of Directors, he being duly authorised hereto by resolution of the directors of We Lodge",
+      "herein represented by **Raphael Angelo Dornier**, in his capacity as President of the Board of Directors, he being duly authorised hereto by resolution of the directors of We Lodge",
     signature: "@sign For and on behalf of We Lodge AG by Raphael Angelo Dornier | in his capacity as President of the Board of Directors of We Lodge AG, he being duly authorised hereto.",
   },
   us: {
-    represented: "herein represented by Volkhard Bauer, CEO, being duly authorised hereto by resolution of the directors of We Lodge",
+    represented: "herein represented by **Volkhard Bauer**, CEO, being duly authorised hereto by resolution of the directors of We Lodge",
     signature: "@sign For and on behalf of We Lodge AG by Volkhard Bauer | CEO of We Lodge AG, duly authorised hereto.",
   },
 };
@@ -215,7 +215,8 @@ function scheduleTwoOne(data: AgreementData) {
 function represented(data: AgreementData) {
   const people = data.client.signatories.filter((person) => isSomebody(person.name));
   if (!people.length) return `herein represented by ${missing("who signs for the client — their contracting details")}, duly authorised thereto by the Client.`;
-  const named = people.map((person) => (person.designation ? `${person.name}, ${person.designation}` : person.name));
+  // Names in bold on the cover, as on our own agreements (the owner, 2026-12-09).
+  const named = people.map((person) => (person.designation ? `**${person.name}**, ${person.designation}` : `**${person.name}**`));
   return `herein represented by ${named.join(", and ")}, ${people.length > 1 ? "both " : ""}being duly authorised thereto by the Client.`;
 }
 
@@ -319,15 +320,19 @@ export type AgreementBlock =
   | { kind: "table"; rows: string[][] }
   | { kind: "sign"; who: string; how: string }
   | { kind: "contents"; clauses: string[] }
-  | { kind: "paragraph"; text: string };
+  /** joined: written on the line straight under another, with no blank line between — kept close to it on the cover. */
+  | { kind: "paragraph"; text: string; joined?: boolean };
 
 /** The filled agreement as the blocks it is drawn with. */
 export function readAgreement(text: string): AgreementBlock[] {
   const lines = text.split("\n");
   const clauses = lines.filter((line) => /^# /.test(line)).map((line) => line.slice(2).trim());
   const blocks: AgreementBlock[] = [];
+  let blank = true;
   for (const raw of lines) {
     const line = raw.trimEnd();
+    const afterBlank = blank;
+    blank = !line.trim();
     if (!line.trim()) continue;
     const numbered = /^(\d+(?:\.\d+)*)\.?\s+(.*)$/.exec(line);
     if (line.startsWith("= ")) blocks.push({ kind: "title", text: line.slice(2) });
@@ -345,7 +350,7 @@ export function readAgreement(text: string): AgreementBlock[] {
       else blocks.push({ kind: "table", rows: [cells] });
     } else if (line.startsWith("- ")) blocks.push({ kind: "bullet", text: line.slice(2) });
     else if (numbered) blocks.push({ kind: "numbered", number: numbered[1]!, depth: numbered[1]!.split(".").length, text: numbered[2]! });
-    else blocks.push({ kind: "paragraph", text: line });
+    else blocks.push({ kind: "paragraph", text: line, ...(!afterBlank && blocks.at(-1)?.kind === "paragraph" && { joined: true }) });
   }
   return blocks;
 }
