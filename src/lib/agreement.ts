@@ -12,19 +12,14 @@ import { extraTotal, extraUnits } from "~/lib/offers";
 export const missing = (what: string) => `[missing: ${what}]`;
 
 /**
- * Who signs for We Lodge (the owner, 2026-10-14): Volkhard Bauer, CEO, for an
- * event in the United States; Raphael Angelo Dornier for every other.
+ * Who signs the client's agreement for We Lodge: always Raphael Angelo Dornier, President of the
+ * Board — for every event, the United States' too (the owner, 2026-12-09: "Raphael is always the
+ * signatory"). Until then Volkhard Bauer, CEO, signed for an event in the United States.
  */
-const SIGNATORIES = {
-  world: {
-    represented:
-      "herein represented by **Raphael Angelo Dornier**, in his capacity as President of the Board of Directors, he being duly authorised hereto by resolution of the directors of We Lodge",
-    signature: "@sign For and on behalf of We Lodge AG by Raphael Angelo Dornier | in his capacity as President of the Board of Directors of We Lodge AG, he being duly authorised hereto.",
-  },
-  us: {
-    represented: "herein represented by **Volkhard Bauer**, CEO, being duly authorised hereto by resolution of the directors of We Lodge",
-    signature: "@sign For and on behalf of We Lodge AG by Volkhard Bauer | CEO of We Lodge AG, duly authorised hereto.",
-  },
+const SIGNATORY = {
+  represented:
+    "herein represented by **Raphael Angelo Dornier**, in his capacity as President of the Board of Directors, he being duly authorised hereto by resolution of the directors of We Lodge",
+  signature: "@sign For and on behalf of We Lodge AG by Raphael Angelo Dornier | in his capacity as President of the Board of Directors of We Lodge AG, he being duly authorised hereto.",
 };
 export const inUnitedStates = (country: string | null) => /^(us|usa|u\.s\.a?\.?|united states( of america)?)$/i.test(country?.trim() ?? "");
 
@@ -100,7 +95,10 @@ function eventDates(event: AgreementData["event"]) {
   const city = event.city?.trim() && !/^(many|various|multiple|several|tbc|tbd|n\/?a)$/i.test(event.city.trim()) ? event.city.trim() : null;
   const place = [city, event.country?.trim()].filter(Boolean).join(", ");
   const year = String(event.startDate.getUTCFullYear());
-  const name = /^the\s/i.test(event.name) ? event.name : `The ${event.name}`;
+  // "The FIFA Women's World Cup", but "LA28": a name that is a code of letters and digits takes no "The"
+  // (the owner, 2026-12-09: "it should not say The LA28 its just LA28").
+  const code = /^[A-Za-z]+\d+$/.test(event.name.trim().split(/\s+/)[0] ?? "");
+  const name = /^the\s/i.test(event.name) || code ? event.name : `The ${event.name}`;
   return `${name}${place ? ` in ${place}` : ""}${event.name.includes(year) ? "" : `, ${year}`}, currently scheduled to take place from ${dayAndDate(event.startDate)} until ${dayAndDate(event.endDate)}.`;
 }
 
@@ -280,7 +278,7 @@ export function withClientSignatures(text: string, lines: string[]) {
 
 /** The template with its fields filled in. */
 export function fillAgreement(template: string, data: AgreementData) {
-  const signatory = inUnitedStates(data.event.country) ? SIGNATORIES.us : SIGNATORIES.world;
+  const signatory = SIGNATORY;
   const blocks: Record<string, () => string[]> = {
     "{{welodge.represented}}": () => [signatory.represented],
     "{{welodge.signature}}": () => [signatory.signature],
