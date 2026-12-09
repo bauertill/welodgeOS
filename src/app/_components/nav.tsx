@@ -58,6 +58,7 @@ export function Nav() {
   // Requests with a client's answer nobody has opened yet — the red count on Sales (doc §4.11).
   const newAnswers = api.rateCard.newAnswers.useQuery(undefined, { refetchInterval: 30_000, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
   const unseen = newAnswers.data?.requests ?? 0;
+  const canBrief = api.briefing.canSee.useQuery(undefined, { staleTime: Infinity, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
   // Updates come in since you last looked at the board — its red dot (doc §2.6).
   const updatesNew = api.update.boardNew.useQuery(undefined, { refetchInterval: 60_000, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
   const newUpdates = Object.values(updatesNew.data ?? {}).reduce((sum, tab) => sum + tab.count, 0);
@@ -145,6 +146,12 @@ export function Nav() {
             </span>
           )}
         </button>
+        {/* For Volki, Raphael and Brandon only (doc §2.16). */}
+        {canBrief.data && (
+          <Link href="/briefing" aria-current={pathname.startsWith("/briefing") ? "page" : undefined} className={itemStyles(pathname.startsWith("/briefing"))}>
+            President's Briefing
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => setFinanceOpen(true)}
