@@ -934,7 +934,10 @@ export function InventorySidePanel({
                           rate.sameRoom ? "border-brand-200 bg-white" : "border-ink-200 border-dashed bg-white"
                         }`}
                       >
-                        <span className="text-ink-900 font-medium">{formatMoney(rate.cents, rate.currency)}</span>
+                        <span className="text-ink-900 font-medium">
+                          {formatMoney(rate.cents, rate.currency)}
+                          {rate.cents !== rate.rateCents && <span className="text-ink-500 font-light"> all-in · {formatMoney(rate.rateCents, rate.currency)} + taxes</span>}
+                        </span>
                         <span className="text-ink-500 block max-w-56 truncate font-light">
                           {rate.sameRoom ? "" : `${rate.room} · `}
                           {rate.from}
