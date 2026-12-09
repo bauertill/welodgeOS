@@ -108,7 +108,10 @@ function Overview({ data, go }: { data: PresidentsBriefing; go: (tab: Tab) => vo
   return (
     <>
       <section>
-        <SectionHeading title="The business" hint="Every event together, from the room-nights on the stock sheet and the contracts' payment terms." />
+        <SectionHeading
+          title="The business"
+          hint={`Every event together, from the room-nights on the stock sheet and the contracts' payment terms — in US dollars at the exchange rate of ${data.rateDate ? formatDate(new Date(data.rateDate)) : "the day"}.`}
+        />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MoneyCard label="Contracted revenue" amounts={t.revenue} hint="What clients have signed for" />
           <MoneyCard label="Committed cost" amounts={t.cost} hint="What we have bought from hotels" />
@@ -146,20 +149,64 @@ function Overview({ data, go }: { data: PresidentsBriefing; go: (tab: Tab) => vo
           </thead>
           <tbody>
             {[...open, ...data.pipeline.filter((stage) => ["CONTRACTED", "LOST"].includes(stage.stage))].map((stage) => (
-              <tr key={stage.stage}>
-                <Td>
-                  <Badge className={salesStageStyles[stage.stage]}>{stage.label}</Badge>
-                </Td>
-                <Td>{stage.count}</Td>
-                <Td>
-                  <MoneyTotal amounts={stage.value} />
-                </Td>
-              </tr>
+              <PipelineRows key={stage.stage} stage={stage} />
             ))}
           </tbody>
         </Table>
       </section>
       <PositionTable data={data} />
+      <MoneyByEvent data={data} />
+    </>
+  );
+}
+
+/** A stage of the pipeline, opened to show which clients and which events (the owner, 2026-12-09). */
+function PipelineRows({ stage }: { stage: PresidentsBriefing["pipeline"][number] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <tr onClick={() => stage.count > 0 && setOpen(!open)} className={stage.count > 0 ? "hover:bg-ink-50/60 cursor-pointer" : ""}>
+        <Td>
+          <span className="text-ink-400 mr-1.5 inline-block w-3">{stage.count > 0 ? (open ? "▾" : "▸") : ""}</span>
+          <Badge className={salesStageStyles[stage.stage]}>{stage.label}</Badge>
+        </Td>
+        <Td>{stage.count}</Td>
+        <Td>
+          <MoneyTotal amounts={stage.value} />
+        </Td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={3} className="bg-ink-50/50 border-ink-200/40 border-b px-5 py-3">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="text-ink-500 text-left text-[11px] tracking-wider uppercase">
+                  <th className="py-1 pr-4 font-medium">Client</th>
+                  <th className="py-1 pr-4 font-medium">Event</th>
+                  <th className="py-1 pr-4 font-medium">Value</th>
+                  <th className="py-1 pr-4 font-medium">Owner</th>
+                  <th className="py-1 pr-4 font-medium">Last change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stage.requests.map((request) => (
+                  <tr key={request.id} className="border-ink-200/40 border-t">
+                    <td className="py-1.5 pr-4">
+                      <Link href={`/sales/${request.id}`} className="text-brand-700 hover:underline">
+                        {request.client}
+                      </Link>
+                    </td>
+                    <td className="py-1.5 pr-4">{request.event ?? "No event yet"}</td>
+                    <td className="py-1.5 pr-4">{money(request.value)}</td>
+                    <td className="py-1.5 pr-4">{request.owner ?? "—"}</td>
+                    <td className="py-1.5 pr-4">{date(request.updatedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </td>
+        </tr>
+      )}
     </>
   );
 }
@@ -312,7 +359,7 @@ function Clients({ data }: { data: PresidentsBriefing }) {
     <section>
       <SectionHeading
         title="Clients and their bookings"
-        hint="Each client with a sales request: what they have signed, what is still in the pipeline, what they have paid and still owe, and whether their company details for the agreement are complete. Click a client for their bookings."
+        hint="Each client with a sales request: what they have signed, what is still in the pipeline, what they have paid and still owe, the margin on the rooms sold under their contracts (in US dollars at the day's rate), and whether their company details for the agreement are complete. Click a client for their bookings."
         action={
           <div className="flex flex-wrap items-center gap-3 print:hidden">
             <label className="text-ink-600 flex items-center gap-1.5 text-sm">
@@ -333,13 +380,14 @@ function Clients({ data }: { data: PresidentsBriefing }) {
             <Th>In the pipeline</Th>
             <Th>Received</Th>
             <Th>Outstanding</Th>
+            <Th>Margin (US$)</Th>
             <Th>Company details</Th>
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <Td colSpan={8}>
+              <Td colSpan={9}>
                 <span className="text-ink-500">No clients match.</span>
               </Td>
             </tr>
@@ -375,11 +423,14 @@ function ClientRows({ client, open, toggle }: { client: PresidentsBriefing["clie
         <Td>
           <MoneyTotal amounts={client.outstanding} />
         </Td>
+        <Td>
+          <Margin amounts={client.margin} />
+        </Td>
         <Td>{client.detailsMissing.length ? <span className="text-[#a15c00]">Missing {client.detailsMissing.join(", ")}</span> : <span className="text-[#0a7a47]">Complete</span>}</Td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={8} className="bg-ink-50/50 border-ink-200/40 border-b px-5 py-3">
+          <td colSpan={9} className="bg-ink-50/50 border-ink-200/40 border-b px-5 py-3">
             <table className="w-full text-[13px]">
               <thead>
                 <tr className="text-ink-500 text-left text-[11px] tracking-wider uppercase">
@@ -387,6 +438,7 @@ function ClientRows({ client, open, toggle }: { client: PresidentsBriefing["clie
                   <th className="py-1 pr-4 font-medium">Stage</th>
                   <th className="py-1 pr-4 font-medium">Value</th>
                   <th className="py-1 pr-4 font-medium">Contract</th>
+                  <th className="py-1 pr-4 font-medium">Margin (US$)</th>
                   <th className="py-1 pr-4 font-medium">Room-nights sold</th>
                   <th className="py-1 pr-4 font-medium">Blocked</th>
                   <th className="py-1 pr-4 font-medium">Owner</th>
@@ -413,6 +465,9 @@ function ClientRows({ client, open, toggle }: { client: PresidentsBriefing["clie
                         "—"
                       )}
                     </td>
+                    <td className="py-1.5 pr-4">
+                      <Margin amounts={booking.margin} />
+                    </td>
                     <td className="py-1.5 pr-4">{booking.roomNightsSold || "—"}</td>
                     <td className="py-1.5 pr-4">{booking.roomNightsBlocked || "—"}</td>
                     <td className="py-1.5 pr-4">{booking.owner ?? "—"}</td>
@@ -430,42 +485,59 @@ function ClientRows({ client, open, toggle }: { client: PresidentsBriefing["clie
   );
 }
 
+/** A margin, in red when we lose money on it. */
+const Margin = ({ amounts }: { amounts: { currency: string; cents: number }[] }) => (
+  <span className={amounts.some((one) => one.cents < 0) ? "text-[#c03654]" : ""}>
+    <MoneyTotal amounts={amounts} />
+  </span>
+);
+
 function Position({ data }: { data: PresidentsBriefing }) {
   return (
     <>
       <PositionTable data={data} />
-      <section>
-        <SectionHeading title="Money by event" hint="Revenue from rooms sold, the cost of rooms bought, and what that leaves. Cost at risk is bought and unsold; idle cost is bought with no client at all." />
-        <Table>
-          <thead>
-            <tr>
-              <Th>Event</Th>
-              <Th>Contracted revenue</Th>
-              <Th>Committed cost</Th>
-              <Th>Margin on sold rooms</Th>
-              <Th>Margin still in the pipeline</Th>
-              <Th>Cost at risk</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.position.map(({ event, money: figures }) => (
-              <tr key={event.id}>
-                <Td>
-                  <Link href={`/events/${event.id}`} className="text-ink-900 font-medium hover:underline">
-                    {event.name}
-                  </Link>
-                </Td>
-                <Td>{figures ? <MoneyTotal amounts={figures.contractedRevenue} /> : "—"}</Td>
-                <Td>{figures ? <MoneyTotal amounts={figures.committedCost} /> : "—"}</Td>
-                <Td>{figures ? <MoneyTotal amounts={figures.realisedMargin} /> : "—"}</Td>
-                <Td>{figures ? <MoneyTotal amounts={figures.pipelineMargin} /> : "—"}</Td>
-                <Td>{figures ? <MoneyTotal amounts={figures.costAtRisk} /> : "—"}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </section>
+      <MoneyByEvent data={data} />
     </>
+  );
+}
+
+/** The money per event, in US dollars at the day's rate (the owner, 2026-12-09). */
+function MoneyByEvent({ data }: { data: PresidentsBriefing }) {
+  return (
+    <section>
+      <SectionHeading
+        title="Money by event"
+        hint={`In US dollars at the exchange rate of ${data.rateDate ? formatDate(new Date(data.rateDate)) : "the day"}. Revenue from rooms sold, the cost of rooms bought, and what that leaves. Cost at risk is bought and not yet sold.`}
+      />
+      <Table>
+        <thead>
+          <tr>
+            <Th>Event</Th>
+            <Th>Contracted revenue</Th>
+            <Th>Committed cost</Th>
+            <Th>Margin on sold rooms</Th>
+            <Th>Margin still in the pipeline</Th>
+            <Th>Cost at risk</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.position.map(({ event, usd }) => (
+            <tr key={event.id}>
+              <Td>
+                <Link href={`/events/${event.id}`} className="text-ink-900 font-medium hover:underline">
+                  {event.name}
+                </Link>
+              </Td>
+              <Td>{usd ? <MoneyTotal amounts={usd.revenue} /> : "—"}</Td>
+              <Td>{usd ? <MoneyTotal amounts={usd.cost} /> : "—"}</Td>
+              <Td>{usd ? <MoneyTotal amounts={usd.margin} /> : "—"}</Td>
+              <Td>{usd ? <MoneyTotal amounts={usd.pipelineMargin} /> : "—"}</Td>
+              <Td>{usd ? <MoneyTotal amounts={usd.costAtRisk} /> : "—"}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </section>
   );
 }
 
@@ -514,9 +586,13 @@ function PositionTable({ data }: { data: PresidentsBriefing }) {
                   <Td>{summary.bought ? `${Math.round((summary.sold / summary.bought) * 100)}%` : "—"}</Td>
                 </>
               ) : (
-                <Td colSpan={7}>
-                  <span className="text-ink-500">No rooms on the stock sheet yet.</span>
-                </Td>
+                <>
+                  {Array.from({ length: 7 }, (_, i) => (
+                    <Td key={i}>
+                      <span className="text-ink-400">—</span>
+                    </Td>
+                  ))}
+                </>
               )}
             </tr>
           ))}

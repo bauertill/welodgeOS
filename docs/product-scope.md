@@ -990,9 +990,13 @@ sales vs acquisitions").
   again, *Print* prints the open tab.
 - **Overview** — the money across every event: contracted revenue, committed cost, the margin
   on sold rooms, the cost at risk (bought, not sold); received from clients and still due; paid
-  to suppliers and still to pay. Agreements signed and awaiting signature, clients contracted,
-  how much needs attention. The sales pipeline — requests per stage and their value — and the
-  position per event.
+  to suppliers and still to pay — **all in US dollars at the day's exchange rate** (the owner,
+  2026-12-09: "should be all in USD, let's use the exchange rate of the day"; the rate's date is
+  said above them; a currency with no rate that day is shown as it is, never guessed).
+  Agreements signed and awaiting signature, clients contracted, how much needs attention. The
+  sales pipeline — requests per stage and their value; a click on a stage lists its requests:
+  client, event, value, owner, last change. The position per event, and the **money by event**
+  in US dollars. An event with no rooms on the stock sheet shows dashes.
 - **Agreements** — every **client agreement**, newest first, with its status: *Draft* (made,
   not sent), *Sent — awaiting signature*, *Offer expired, not signed* (its holding date passed),
   *Signed*, *Trusted — signed copy to come* (§4.11 trust guarantee), *Withdrawn*, and *Signed
@@ -1005,20 +1009,25 @@ sales vs acquisitions").
   requests, what is **contracted**, what is **in the pipeline** (the value of requests not yet
   contracted or lost), **received** and **outstanding** from their contracts' payment terms, and
   whether the **company details** an agreement needs are there (company name, registered
-  address, registration number, a signatory). A click opens their bookings: event, stage, value,
-  contract and whether its signed copy is on file, room-nights sold and blocked, owner.
+  address, registration number, a signatory), and the **margin** — what the rooms sold under
+  their contracts sold for, less what those rooms cost us, in US dollars at the day's rate (red
+  when we lose money). A click opens their bookings: event, stage, value, contract and whether
+  its signed copy is on file, the contract's margin, room-nights sold under that contract and
+  blocked, owner.
   *Past first interest only* is on by default; a search finds a client, event or account manager.
 - **Sales vs acquisitions** — per event: room-nights **bought**, **on option**, **sold**,
   **blocked**, **short** (a client's but not bought — rooms we owe), **long** (bought, not sold —
-  rooms we carry) and how much of what we bought is sold; then the money per event: revenue,
-  cost, margin on sold rooms, margin still in the pipeline, cost at risk (§5, §7).
+  rooms we carry) and how much of what we bought is sold; then the money per event in US
+  dollars: revenue, cost, margin on sold rooms, margin still in the pipeline, cost at risk (§5, §7).
 - **Needs attention** — overdue payments, either side; cancellation deadlines passed or in the
   next 60 days and not marked handled; hotel options and client blocks lapsed or lapsing within
   30 days; events with rooms sold but not bought; offers expired without a signature; trusted
   agreements whose signed copy is not back; contracts with something missing; clients in
   negotiation or contracted whose company details are incomplete. Each line opens the record to
   act on. The count shows on the tab.
-- **Money in several currencies** is shown per currency, never converted into one total.
+- **Money in several currencies:** the business figures, the money by event and the margins are
+  in US dollars at the day's rate; a client's contracted, pipeline, received and outstanding
+  amounts stay in their contracts' own currencies.
 
 ### 3.1 Property
 
@@ -6487,7 +6496,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.10 Factsheet for guests | **Built** (2026-12-04; several per property 2026-12-07) | From the Media tab or Marketing: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo, each room type's page and the places listed editable; empty boxes follow the property. Several per property, each general or for a client, one can start as a copy of another. Not built: a factsheet in another language |
 | §2.14 Marketing | **Built** (2026-12-07) | A menu panel with two pages: every factsheet (search, make, edit, copy link, switch off, delete) and every property video (search, play, open). Not built: videos made or edited here |
 | §2.15 Activity | **Built** (2026-12-08) | Team › Activity, admins only: per person over today / 7 / 30 / 90 days — changes, areas, room-nights moved, through Claude, a bar per day, last active — and every change, by day, named and linked, with details; filter by person, area, word. Counts what the history and the room-night ledger record; page views, chat and emails are not tracked |
-| §2.16 President's Briefing | **Built** (2026-12-09) | One page for Volki, Raphael and Brandon only: Overview (money, agreements, pipeline, position), Agreements (client and supplier, with status and signed copy), Clients & bookings, Sales vs acquisitions per event, Needs attention. Read only, worked out on opening. No screen to give someone else access yet |
+| §2.16 President's Briefing | **Built** (2026-12-09) | One page for Volki, Raphael and Brandon only: Overview (money in US$ at the day's rate, agreements, pipeline opening to its requests, position, money by event), Agreements (client and supplier, with status and signed copy), Clients & bookings with the margin per contract, Sales vs acquisitions per event, Needs attention. Read only, worked out on opening. No screen to give someone else access yet |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
