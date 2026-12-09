@@ -710,8 +710,11 @@ Swiss time) — **one email**, in three parts:
 
 Each task shows its deadline, whether it is in progress, priority, event and who asked (or *Added
 by Claude*). A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
-all three parts are empty, and never twice in a day. A tick on *My profile*, *A morning email at
-8:00*, turns it off (on for everyone). The separate 14:00 tasks email of the same morning
+all three parts are empty, and never twice in a day. A tick on *My profile*, *A daily email at
+8:00*, turns it off (on for everyone — switched on again for the whole team 2026-12-09, after it had
+been left off since 2026-11-17). **Each person chooses its hour** beside the tick, *Send it at*, in
+their own time (2026-12-09, the owner: Ami's at 14:00 Tokyo time, as her 14:00 tasks email was); 8:00
+unless they choose. The separate 14:00 tasks email of the same morning
 (2026-12-07, for Ami) was folded into it the same day. The Friday email of overdue payments
 (§7.1) moved to 8:00 with it.
 

@@ -101,7 +101,7 @@ export async function deliverImmediate(db: PrismaClient) {
 
 /** Where nobody's browser has told us yet: the office's time. */
 export const DEFAULT_TIME_ZONE = "Europe/Zurich";
-export const SUMMARY_HOUR = 8; // 7:00 until 2026-12-07.
+export const SUMMARY_HOUR = 8; // 7:00 until 2026-12-07; each person's own choice since 2026-12-09, this the default.
 
 /** The hour (0–23), the day ("2026-11-17") and the weekday ("Fri") it is now in a time zone. */
 export function localNow(timeZone: string, at = new Date()) {
@@ -121,7 +121,7 @@ export function localNow(timeZone: string, at = new Date()) {
 export async function sendSummaries(db: PrismaClient, at = new Date()) {
   const people = await db.user.findMany({
     where: { dailySummary: true, email: { not: null }, removedAt: null },
-    select: { id: true, email: true, name: true, timeZone: true, summarySentAt: true },
+    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true },
   });
   let sent = 0;
   for (const person of people) {
@@ -132,7 +132,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
       zone = DEFAULT_TIME_ZONE;
     }
     const now = localNow(zone, at);
-    if (now.hour !== SUMMARY_HOUR) continue;
+    if (now.hour !== person.summaryHour) continue;
     if (person.summarySentAt && localNow(zone, person.summarySentAt).day === now.day) continue;
     const since = person.summarySentAt ?? new Date(at.getTime() - 24 * 60 * 60 * 1000);
     // Their open tasks — not those that start on a later day (doc §2.8), nor private ones of others.
