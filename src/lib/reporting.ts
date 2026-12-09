@@ -153,6 +153,10 @@ export function positionByNight(nights: NightRecord[], today = todayDay()): Posi
         dueDate: night.dueDate,
         clientName: night.clientName,
         requestedBy: night.requestedBy.map((r) => r.name),
+        buyPriceCents: night.buyPriceCents,
+        buyCurrency: night.buyCurrency,
+        sellPriceCents: night.sellPriceCents,
+        sellCurrency: night.sellCurrency,
       },
       today,
     );
@@ -477,6 +481,10 @@ export function deadlines(nights: NightRecord[], today = todayDay()): DeadlineGr
         dueDate: night.dueDate,
         clientName: night.clientName,
         requestedBy: night.requestedBy.map((r) => r.name),
+        buyPriceCents: night.buyPriceCents,
+        buyCurrency: night.buyCurrency,
+        sellPriceCents: night.sellPriceCents,
+        sellCurrency: night.sellCurrency,
       },
       today,
     );
@@ -728,6 +736,10 @@ export function summarise(nights: NightRecord[], today = todayDay()): EventSumma
         dueDate: night.dueDate,
         clientName: night.clientName,
         requestedBy: night.requestedBy.map((r) => r.name),
+        buyPriceCents: night.buyPriceCents,
+        buyCurrency: night.buyCurrency,
+        sellPriceCents: night.sellPriceCents,
+        sellCurrency: night.sellCurrency,
       },
       today,
     );

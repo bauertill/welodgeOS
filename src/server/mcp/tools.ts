@@ -1409,6 +1409,24 @@ export function welodgeServer(person: Person, headers: Headers) {
     },
   );
 
+  // Charged by the day — a meeting room, day use (doc §3.10): its last day is used, so it is held
+  // until the day after. Left out, a room type whose quotations are all by the day counts as one
+  // (2026-12-09: a meeting room quoted 18 Jun–25 Jul, 38 days, was blocked a day short).
+  const perShape = z
+    .enum(["NIGHT", "DAY"])
+    .optional()
+    .describe("Charged by the night (checkOut = departure day) or by the day — a meeting room, day use (checkOut = the last day, counted). Left out: by the day when the room type's quotations are by the day");
+  const departureOf = async (categoryId: string, checkOut: string, per: "NIGHT" | "DAY" | undefined) => {
+    let byDay = per === "DAY";
+    if (per === undefined) {
+      const lines = await db.quotationLine.findMany({ where: { categoryId }, select: { per: true } });
+      byDay = lines.length > 0 && lines.every((line) => line.per === "DAY");
+    }
+    if (!byDay) return { checkOut, note: null };
+    const departure = new Date(Date.parse(`${checkOut}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    return { checkOut: departure, note: `Charged by the day: ${checkOut} is the last day and is included.` };
+  };
+
   tool(
     "block_rooms",
     "Request or block rooms of one room type for a sales request's client, for a stay (checkOut is the departure day, never a night). BLOCK holds them for this client until blockUntil — nobody else can be given them; REQUEST only asks for them. The rooms are picked as on the site (free every night, the client's own stay carrying on first, then bought ones), through the same rules, ledger and undo. Show the person what you will block and get their yes first. To sell, use sell_rooms.",
@@ -1423,10 +1441,12 @@ export function welodgeServer(person: Person, headers: Headers) {
       pricePerNight: z.number().min(0).optional().describe("The client's rate per room per night, if agreed"),
       currency: z.string().length(3).optional(),
       clientRef: z.string().max(200).optional(),
+      per: perShape,
     },
     write,
-    async ({ salesRequestId, categoryId, rooms, checkIn, checkOut, action, blockUntil, pricePerNight, currency, clientRef }) => {
+    async ({ salesRequestId, categoryId, rooms, checkIn, checkOut: lastGiven, action, blockUntil, pricePerNight, currency, clientRef, per }) => {
       if (action === "BLOCK" && !blockUntil) throw new Error("A block needs a date it holds until (blockUntil).");
+      const { checkOut, note } = await departureOf(categoryId, lastGiven, per);
       const done = await caller.sales.addRooms({
         id: salesRequestId,
         categoryId,
@@ -1439,7 +1459,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         ...(currency && { sellCurrency: currency.toUpperCase() }),
         ...(clientRef && { clientRef }),
       });
-      return { done, link: `/sales/${salesRequestId}` };
+      return { done, ...(note && { note }), link: `/sales/${salesRequestId}` };
     },
   );
 
@@ -1480,9 +1500,10 @@ export function welodgeServer(person: Person, headers: Headers) {
         .describe("From FREE only: different rates for different dates, covering the stay; needs currency"),
       salesContractId: z.string().optional().describe("The signed client contract these rooms are sold under"),
       clientRef: z.string().max(200).optional(),
+      per: perShape,
     },
     write,
-    async ({ salesRequestId, categoryId, from, rooms, checkIn, checkOut, pricePerNight, currency, periods, salesContractId, clientRef }) => {
+    async ({ salesRequestId, categoryId, from, rooms, checkIn, checkOut: lastGiven, pricePerNight, currency, periods, salesContractId, clientRef, per }) => {
       const sellCurrency = currency?.toUpperCase();
       if ((pricePerNight !== undefined || periods?.length) && !sellCurrency) throw new Error("Give the currency of the rate.");
       if (from !== "FREE") {
@@ -1499,7 +1520,11 @@ export function welodgeServer(person: Person, headers: Headers) {
         });
         return { done, link: `/sales/${salesRequestId}` };
       }
-      if (!rooms || !checkIn || !checkOut) throw new Error("To sell from the free rooms, give rooms, checkIn and checkOut.");
+      if (!rooms || !checkIn || !lastGiven) throw new Error("To sell from the free rooms, give rooms, checkIn and checkOut.");
+      const { checkOut, note } = await departureOf(categoryId, lastGiven, per);
+      // By the day, each period's last day is included too.
+      const periodEnd = async (end: string) => (note ? (await departureOf(categoryId, end, "DAY")).checkOut : end);
+      const periodEnds = periods?.length ? await Promise.all(periods.map((period) => periodEnd(period.checkOut))) : [];
       const done = await caller.sales.addRooms({
         id: salesRequestId,
         categoryId,
@@ -1513,10 +1538,10 @@ export function welodgeServer(person: Person, headers: Headers) {
         ...(clientRef && { clientRef }),
         ...(salesContractId && { salesContractId }),
         ...(periods?.length && sellCurrency && {
-          periods: periods.map((period) => ({ checkIn: period.checkIn, checkOut: period.checkOut, priceCents: Math.round(period.pricePerNight * 100), currency: sellCurrency })),
+          periods: periods.map((period, index) => ({ checkIn: period.checkIn, checkOut: periodEnds[index]!, priceCents: Math.round(period.pricePerNight * 100), currency: sellCurrency })),
         }),
       });
-      return { done, link: `/sales/${salesRequestId}` };
+      return { done, ...(note && { note }), link: `/sales/${salesRequestId}` };
     },
   );
 

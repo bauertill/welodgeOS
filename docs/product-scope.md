@@ -1965,7 +1965,12 @@ where as nights it would be 37 — and the form shows the count beside the dates
 says *1 room × 38 days*, *38 room-days*, *Per day* (or, mixing both, each line's own unit), and a
 tax by the amount is added per day alike. Accepted and bought, a day line takes each of its days
 on the stock sheet, its last day too; Claude's *add_quotation* takes `per: "DAY"` the same way.
-Offers to clients are still by the night.
+Offers to clients are still by the night. **Blocking or selling a day room through Claude**
+(2026-12-09: a meeting room quoted 18 Jun–25 Jul, 38 days, was blocked 18 Jun–24 Jul, a day
+short — 553 blocked against 554 on option): *block_rooms* and *sell_rooms* take `per: "DAY"`
+too, the last day then included; left out, a room type whose quotations are all by the day is
+taken as by the day, and Claude is told so. On the site, the stock sheet's dates are always nights
+(check-out day not held), as before.
 
 **Payments and cancellation cut-offs, line by line** (2026-10-12), so they can be followed
 on a deadline board later. **Payments**: each *On signature* or *On a date*, and its
@@ -2554,6 +2559,15 @@ worse, never better:
 - inside the urgency window, **or already expired** ⇒ at least **2**;
 - the grid's own rule still applies over that, so `SOLD` + `OPTION` inside the urgency
   window is **4** rather than 2.
+
+**Priced below cost** (the owner, 2026-12-09: "I registered the buying rate higher than the
+selling rate but nothing happened"). A night the client holds — sold, blocked or requested —
+whose selling price is lower than our buying price, in the same currency, is at least **2 ·
+warning** and says so: *Below cost: we pay US$ 1,725.00 a night, the client US$ 450.00 —
+US$ 1,275.00 a night less*, on the stock sheet's cell, in the panel's *Recorded now*, and in the
+position's warnings. While a price is being typed in the panel, the same sentence shows under it
+before saving. It never stops the save — a loss can be deliberate. Across two currencies it is
+not judged here (that takes the day's rate); the Position tab's margin shows it.
 
 **Only binding deadlines are read.** An option expiry stops mattering the moment the night
 is bought, and a block expiry the moment the block is lifted. A stale date on a state that

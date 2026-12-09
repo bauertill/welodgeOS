@@ -1,7 +1,7 @@
 import type { AcquisitionState, SalesState } from "generated/prisma";
 
 import { daysUntil, today as todayDay } from "~/lib/dates";
-import { formatDay } from "~/lib/format";
+import { formatDay, formatMoney } from "~/lib/format";
 
 /**
  * The position grid (doc §4.4): the pair `(acquisition, sales)` turned into an
@@ -93,6 +93,11 @@ export type PositionInput = {
   clientName: string | null;
   /** Clients with a soft request on this night — there may be several (§4.3). */
   requestedBy: string[];
+  /** The prices, where known: a night sold for less than we pay is flagged (the owner 2026-12-09). */
+  buyPriceCents?: number | null;
+  buyCurrency?: string | null;
+  sellPriceCents?: number | null;
+  sellCurrency?: string | null;
 };
 
 export type Position = {
@@ -116,7 +121,7 @@ export type Position = {
   causes: Partial<Record<Cause, Severity>>;
 };
 
-export type Cause = "acquisition" | "optionExpiry" | "blockExpiry" | "dueDate";
+export type Cause = "acquisition" | "optionExpiry" | "blockExpiry" | "dueDate" | "price";
 
 /**
  * `RELEASED` counts as not held and `CANCELLED` counts as not sold (doc §4.1,
@@ -348,6 +353,17 @@ export function positionOf(
     blame("blockExpiry", 2);
   }
 
+  // Sold, blocked or requested for less than we pay for it (the owner 2026-12-09: "I registered
+  // the buying rate higher than the selling rate but nothing happened"). Only in one currency:
+  // across two, the day's rate decides, and the Position tab's margin shows that.
+  let priceSeverity: Severity = 0;
+  const loss = belowCost(night);
+  if (sale !== "NONE" && loss) {
+    flags.push(loss);
+    priceSeverity = 2;
+    blame("price", 2);
+  }
+
   // A sale resting on an option that is about to lapse is the one case the
   // grid escalates all the way (doc §4.4, severity 4).
   const soldOnALapsingOption: Severity =
@@ -370,6 +386,7 @@ export function positionOf(
       cell.severity,
       deadlineSeverity,
       coherenceSeverity,
+      priceSeverity,
       soldOnALapsingOption,
     ),
     icon: cell.icon,
@@ -377,6 +394,17 @@ export function positionOf(
     detail: detail.length ? detail.join(" · ") : null,
     flags,
   };
+}
+
+/**
+ * "We pay US$ 1,725.00 a night, the client US$ 450.00 — US$ 1,275.00 below cost", or null when
+ * the night is priced at or above what we pay, a price is missing, or the currencies differ.
+ */
+export function belowCost(prices: Pick<PositionInput, "buyPriceCents" | "buyCurrency" | "sellPriceCents" | "sellCurrency">): string | null {
+  const { buyPriceCents: buy, sellPriceCents: sell } = prices;
+  if (buy == null || sell == null || !prices.buyCurrency || prices.buyCurrency !== prices.sellCurrency || sell >= buy) return null;
+  const money = (cents: number) => formatMoney(cents, prices.buyCurrency!);
+  return `Below cost: we pay ${money(buy)} a night, the client ${money(sell)} — ${money(buy - sell)} a night less`;
 }
 
 /** Badge colours, so severity looks the same wherever it is rendered. */
