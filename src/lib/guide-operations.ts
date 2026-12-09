@@ -24,11 +24,12 @@ export const operationsSections: GuideSection[] = [
     id: "operations-tab",
     number: 1,
     title: "The Operations tab",
-    lead: "Everything that happens once rooms are sold — lists, inspections, check-in, check-out — is on each event's Operations tab, in eight views along its top.",
+    lead: "Everything that happens once rooms are sold — lists, inspections, check-in, check-out — is on each event's Operations tab, in nine views along its top.",
     table: {
       head: ["View", "What it is for"],
       rows: [
-        ["Calendar", "Who arrives each day, coloured by whether their rooms are ready. The tab opens here."],
+        ["Overview", "Every booking, guest and flight at the event in one list — who checks in or out today, tomorrow, this week. The tab opens here."],
+        ["Calendar", "Who arrives each day, coloured by whether their rooms are ready."],
         ["Rooming lists", "Every hotel's list and every client's: what is sent, what is not, what is pressing."],
         ["Pre-Inspections", "Every room to inspect, where it stands, and planning the inspections."],
         ["Defects", "Everything found wrong: decide, give it a task, mark it fixed. Checklist suggestions wait here too."],
@@ -71,8 +72,25 @@ export const operationsSections: GuideSection[] = [
     keywords: "glossary vocabulary readiness status severity defect meaning ready",
   },
   {
-    id: "calendar",
+    id: "overview",
     number: 3,
+    title: "The overview",
+    lead: "One list of every booking at the event — every property, every client: who comes, when, on which flight, and where each stands today. No more opening three rooming lists to see one day.",
+    points: [
+      "It opens on **today's check-ins and check-outs**. Switch to **Tomorrow**, **Next 7 days** or **All dates**, and to **Check-ins**, **Check-outs** or **In house**.",
+      "The **tiles on top** count arriving today, arriving tomorrow, leaving today, in house tonight and **booked with no names** — click one to see those lines.",
+      "Each line: the **status**, the property and town, the client, the room number and type, the **contracted** dates (what the client bought) and the **actual** dates (from the rooming list — **amber** where they differ), the guests with gender and email, the **flight and landing time**, cleaning and notes.",
+      "**Not checked in** in red: the guests were due and nobody recorded the check-in. **No names yet** in red: a room sold with no guests named for it.",
+      "Choose a **property** or a **client**, or search a guest, a flight or a room number.",
+      "**Click a line** to open the client's rooming list — that is where names, dates and flights are changed.",
+      "**⬇ Excel** downloads the lines you are looking at, in the columns of our old overview sheet.",
+    ],
+    tips: ["Every morning: **Today**, then **Tomorrow** — check each flight number for delays and call the properties about late arrivals."],
+    keywords: "overview list bookings guests names check in check out today tomorrow week flight landing contracted actual status excel wol26 sheet in house",
+  },
+  {
+    id: "calendar",
+    number: 4,
     title: "The calendar",
     lead: "A month at a time: each day shows whose guests arrive and how many rooms, coloured by whether those rooms will be ready.",
     points: [
@@ -88,7 +106,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "rooming-lists",
-    number: 4,
+    number: 5,
     title: "Rooming lists at a glance",
     lead: "The Rooming lists view shows, for every hotel and every client at the event, what has been sent, what has not, and what is pressing — the most pressing first.",
     points: [
@@ -111,12 +129,14 @@ export const operationsSections: GuideSection[] = [
       "The rooming lists themselves — typing guests, the client's link, sending to the hotel — are worked on the sales request and the property's page, as before.",
       "**A client has submitted their list?** The event's page says so in yellow at the top, and the property's row shows *📋 Rooming list submitted*. It stays until the hotel is sent its next version.",
       "**Extension requests are yellow**: on the list, and in the hotel's Excel, bold with an *Extension* note — the extra nights still to be confirmed.",
+      "**Arriving** is two boxes: the **flight number** (\"LH 5692\" — so we can follow a delay) and the **landing time**. Ask clients for the flight number above all.",
+      "**Leaving before the booking ends?** The row asks why: *another guest comes in*, *the room stays empty for a while first*, or *early check-out — no one after*. No need for a made-up \"Empty\" guest any more. Early check-outs show on the Overview for us to follow up.",
     ],
     keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version extension extra nights yellow notification",
   },
   {
     id: "pre-inspections",
-    number: 5,
+    number: 6,
     title: "Pre-Inspections: every room, where it stands",
     lead: "Every room we hold at the event, grouped by property — apartments and hotels alike — with where it stands on the way to Ready for check-in.",
     points: [
@@ -141,7 +161,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "hotels",
-    number: 6,
+    number: 7,
     title: "Hotels without inspections: confirm the rooming list",
     lead: "Where the hotel checks its own rooms, mark it No inspections needed — it stays on the list in green, and instead we confirm its rooming list the day before each arrival.",
     steps: [
@@ -158,7 +178,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "checklists",
-    number: 7,
+    number: 8,
     title: "Checklists",
     lead: "An inspection walks a checklist area by area: what should work (✓ or ✗) and what should be there (counted). There is a standard one, each property's copy, and each room type's.",
     points: [
@@ -173,7 +193,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "inspecting",
-    number: 8,
+    number: 9,
     title: "Doing an inspection, on your phone",
     lead: "Walk the room area by area — what works, what is there — take photos, and note anything wrong as you go.",
     steps: [
@@ -204,7 +224,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "suggestions",
-    number: 9,
+    number: 10,
     title: "Suggesting a checklist item",
     lead: "Found something the list does not have — dessert forks, a second TV? Suggest it; once approved, every inspection at that property has it.",
     steps: [
@@ -221,7 +241,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "defects",
-    number: 10,
+    number: 11,
     title: "Defects: from found to fixed",
     lead: "The Defects view is the inbox of everything wrong: decide the unsure ones, give each a task, and mark it fixed — the room is ready once nothing stopping a check-in is left.",
     steps: [
@@ -243,7 +263,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "reports",
-    number: 11,
+    number: 12,
     title: "Reports",
     lead: "One report per property, and one per room — the record of what we found, to print or send to the owner of the apartments or the team on site.",
     points: [
@@ -256,7 +276,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "guidelines",
-    number: 12,
+    number: 13,
     title: "Apartment Guidelines: the guests' links",
     lead: "Every stay has its own private page for its guests — codes, Wi-Fi, the property, emergency numbers and the problem button. Fill it here and send it.",
     steps: [
@@ -275,7 +295,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "check-in",
-    number: 13,
+    number: 14,
     title: "Check-in at the property",
     lead: "On arrival day, at the property, on your phone: make sure every guest has an email, send them their check-in, hand over keys, and check each room in.",
     steps: [
@@ -296,7 +316,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "guest-page",
-    number: 14,
+    number: 15,
     title: "What the guests see — problems and the 24-hour report",
     lead: "The guests' page gives them everything for their stay, asks for their passport photo, lets them report a problem, and shows our inspection report — which they have 24 hours to dispute.",
     points: [
@@ -313,7 +333,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "check-out",
-    number: 15,
+    number: 16,
     title: "Check-out",
     lead: "On departure day the room is walked again and compared with how the guests found it — so anything broken or missing during the stay is on record.",
     steps: [
@@ -334,7 +354,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "checkout-report",
-    number: 16,
+    number: 17,
     title: "The check-out report and the office's call",
     lead: "The check-out report lists every difference between the room as the guests found it and as they left it — and the office decides, for each, whose it is.",
     points: [
@@ -350,7 +370,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "stock-sheet",
-    number: 17,
+    number: 18,
     title: "Room status on the stock sheet",
     lead: "Closer to arrival, the event's stock sheet shows where each room stands, without leaving it.",
     points: [

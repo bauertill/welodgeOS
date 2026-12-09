@@ -3148,6 +3148,14 @@ model StaggerScenario {
 /// 2026-11-23): one stay per arrival in a room — several, one after another,
 /// where the room is used in turns — with its guests sharing it. Entered by
 /// the client through their link, or by the team.
+/// Why a stay ends before the room's booking does: another guest comes in, the room stands
+/// empty a while before more guests, or the guests leave early with no one after.
+enum StayEndReason {
+  NEXT_GUEST
+  GAP
+  EARLY_DEPARTURE
+}
+
 model RoomingStay {
   id             String       @id @default(cuid())
   salesRequest   SalesRequest @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
@@ -3158,8 +3166,12 @@ model RoomingStay {
   checkOut       DateTime     @db.Date
   /// The guests sharing the room for this stay: [{ firstName, lastName }].
   guests         Json         @default("[]")
-  /// When they arrive — a time, a flight.
+  /// When they arrive — the time.
   arrival        String?
+  /// Their arriving flight, "LH 5692" — to check for a delay (the owner, 2026-12-09).
+  arrivalFlight  String?
+  /// Why the stay ends before the room's booking does, when it does (the owner, 2026-12-09).
+  endReason      StayEndReason?
   notes          String?
   /// Taken out — kept so a change after the list went to the supplier still shows.
   removedAt      DateTime?
