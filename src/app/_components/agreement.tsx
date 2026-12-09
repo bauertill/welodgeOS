@@ -701,7 +701,7 @@ export function HotelAgreementReview({ contractId }: { contractId: string }) {
 }
 
 const clientFields: [string, string][] = [
-  ["{{welodge.represented}}", "Who signs for We Lodge — Volkhard Bauer for a US event, else Raphael Dornier"],
+  ["{{welodge.represented}}", "Who signs for We Lodge — always Raphael Dornier, President of the Board"],
   ["{{welodge.signature}}", "Their signature line"],
   ["{{client.name}}", "The client's trade name, from their contracting details"],
   ["{{client.address}}", "Their company address"],

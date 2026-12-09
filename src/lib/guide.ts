@@ -248,7 +248,7 @@ export const guideSections: GuideSection[] = [
     points: [
       "Signing at once makes the client's **contract** for Finance, turns the blocked rooms into **Sold**, moves the request to **Contracted**, closes the Contract task, and gives each hotel an **Acquire task**.",
       "**Trust guarantee**: only Volki can vouch that a client will sign, so the rooms are sold before the signed copy is back. Add the signed agreement later.",
-      "We Lodge signs as **Volkhard Bauer, CEO** for events in the United States, and **Raphael Angelo Dornier, President of the Board**, for every other.",
+      "We Lodge always signs the client's agreement as **Raphael Angelo Dornier, President of the Board** — for every event, in the United States too.",
     ],
     shots: [
       { src: "/guide/request-contracting.webp", caption: "Contracting details, and the client's link to fill them in." },

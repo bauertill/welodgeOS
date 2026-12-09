@@ -3983,10 +3983,11 @@ follow-up and the signing come next and are not built yet (§12).
   sent, which blocks them, and *Contract sent*; register it signed, which sells them — with **Make an offer →**. Until
   then the way to an offer was only through a rate card answer or the contract task, so a
   request without one — an addendum, typically — had no visible way to a sale.
-- **Who signs for We Lodge** (the owner, 2026-10-14): **Volkhard Bauer, CEO, for an event
-  in the United States; Raphael Angelo Dornier, President of the Board, for every other** —
-  decided by the event's country, for the client's agreement and, once it is in the
-  system, the hotels'.
+- **Who signs for We Lodge** (the owner, 2026-12-09): **Raphael Angelo Dornier, President of
+  the Board, always signs the client's agreement** — for every event, the United States' too
+  ("Raphael is always the signatory … like on UK Athletics"). From 2026-10-14 until then,
+  Volkhard Bauer, CEO, signed for an event in the United States. The hotels' agreement for the
+  United States (We Lodge Corp.) still names Volkhard Bauer, CEO.
 - **The offer leads the request's page** (the owner, 2026-10-14): once one is made it sits
   first under the stages, highlighted, headed **The contract** (the owner's word for it on the
   page, 2026-10-14); the client's answer steps back below it, without its
@@ -4160,7 +4161,8 @@ offer opens it as a document, as it will print.
 - **Filled from the event** (2026-12-01): Schedule 1 reads *"The FIFA Women's World Cup in Brazil,
   2027, currently scheduled to take place from Thursday, the 24th of June 2027 until Sunday, the 25th
   of July 2027."* — the city, or the country when the city is *Many*/*Various*; the year left out when
-  the name has it. **The Event venues** in 10.4 and 17.1 are the places marked *Venue* on the event's
+  the name has it. A name that is a code of letters and digits takes no *The* (the owner, 2026-12-09):
+  *"LA28 in Los Angeles, USA, 2028, …"*, not *"The LA28 …"*. **The Event venues** in 10.4 and 17.1 are the places marked *Venue* on the event's
   map (*the Event venues, Maracanã and Pier Mauá*), else *[missing: …]*. After dated cancellation
   cut-offs, Schedule 2 adds the blank's *"After this date, no cancellation is permitted, but … a
   handling fee of 15% applies."* A second signatory written *n/a*, *none* or *-* in the contracting
