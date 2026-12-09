@@ -4,7 +4,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, eachNight } from "~/lib/dates";
 import { formatRange } from "~/lib/format";
-import { changeCount, guestName, listChanges, roomingExtraFields, roomingUrgency, sharesOneBed, stayChanges, urgencyOrder, type Guest, type RoomingUrgency, type StayEndReason, type StaySnapshot, type SubmittedStay } from "~/lib/rooming";
+import { changeCount, guestName, isNamed, listChanges, roomingExtraFields, roomingUrgency, sharesOneBed, stayChanges, urgencyOrder, type Guest, type RoomingUrgency, type StayEndReason, type StaySnapshot, type SubmittedStay } from "~/lib/rooming";
 import { logAudit } from "~/server/audit";
 import { HOTEL_CONTACT } from "~/server/hotel-contact";
 import { notify, requestManagers } from "~/server/notify";
@@ -210,9 +210,13 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
         if (forClient || !was) continue;
       }
       const extraNights: Date[] = [];
+      // "TBC" or "Empty" names nobody: its nights stay not named (the owner, 2026-12-09).
+      const someone = guestsOf(stay.guests).some(isNamed);
       if (!stay.removedAt) {
         for (const night of eachNight(stay.checkIn, stay.checkOut)) {
-          if (sold.has(dayKey(night))) covered.add(dayKey(night));
+          if (sold.has(dayKey(night))) {
+            if (someone) covered.add(dayKey(night));
+          }
           else extraNights.push(night);
         }
       }
@@ -947,7 +951,7 @@ export async function roomingOverview(db: Db, eventId: string, today: string) {
   }
   const named = new Map<string, Set<string>>();
   for (const stay of stays) {
-    if (stay.removedAt) continue;
+    if (stay.removedAt || !guestsOf(stay.guests).some(isNamed)) continue;
     const key = `${stay.salesRequest.clientId}:${stay.slotId}`;
     const nightsSold = sold.get(key);
     if (!nightsSold) continue;

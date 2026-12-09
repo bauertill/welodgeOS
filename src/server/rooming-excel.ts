@@ -4,7 +4,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, eachNight, nightsBetween, parseDay } from "~/lib/dates";
 import { formatDate } from "~/lib/format";
-import { guestName, roomingExtraFields, stayChanges, type StaySnapshot } from "~/lib/rooming";
+import { guestName, isNamed, roomingExtraFields, stayChanges, type StaySnapshot } from "~/lib/rooming";
 import { STYLE, workbook, type Sheet } from "~/lib/xlsx";
 import { masterList, snapshotOf, snapshotsOf } from "~/server/rooming";
 
@@ -50,6 +50,10 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
     compared = last?.number ?? null;
     label = sending ? `V${sending.number} — sent ${formatDate(new Date())} by ${sending.by}` : last ? `V${last.number + 1} — the latest, not yet marked as sent` : "V1 — the first list";
   }
+
+  // A stay of "TBC" or "Empty" only names nobody: its nights go to the hotel as *To be named* (2026-12-09).
+  current = current.filter((stay) => stay.guests.some(isNamed));
+  previous = previous && previous.filter((stay) => stay.guests.some(isNamed));
 
   // Every room the file may name — the clients' now, and any a version had.
   const known = new Map(master.clients.flatMap((client) => client.rooms.map((room) => [room.slotId, { ...room, client: client.client }] as const)));

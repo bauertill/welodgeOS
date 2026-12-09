@@ -7,7 +7,7 @@ import { Popup } from "~/app/_components/popup";
 import { Card } from "~/app/_components/ui";
 import { parseDay } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
-import { changeCount, endsEarly, isExtraKey, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason } from "~/lib/rooming";
+import { changeCount, endsEarly, isExtraKey, isPlaceholderName, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason } from "~/lib/rooming";
 import { cellDate, cellText, readSheetFile, type Cell, type ReadSheet } from "~/lib/sheet-read";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
@@ -370,7 +370,8 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
           </button>
         )}
       </div>
-      <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} className="col-span-2 md:col-span-7" team={false} />
+      {!nobody(draft.names) && <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} className="col-span-2 md:col-span-7" team={false} />}
+      {nobody(draft.names) && <p className="col-span-2 text-xs text-[#8a4b00] md:col-span-7">{nobodyNote(draft.names, false)}</p>}
       {(problem ?? extra) && (
         <p className={`col-span-2 text-xs md:col-span-7 ${problem ? "text-[#c03654]" : "text-[#2a4f9c]"}`}>
           {problem ??
@@ -777,7 +778,8 @@ function SheetRow({
     (extra
       ? `${team ? "Extension requested" : "You asked for"} ${stay.extraNights} extra night${stay.extraNights === 1 ? "" : "s"} (${stay.extra.map((run) => range(run.checkIn, run.checkOut)).join(", ")}) — ${team ? "acquisitions has a task to get them" : "we are getting them for you and will confirm"}.`
       : null);
-  const early = !removed && Boolean(endsEarly(room, { id: stay?.id, ...draft })) && Boolean(stay || draft.names.some((one) => one.trim()));
+  const placeholder = !removed && nobody(draft.names);
+  const early = !removed && !placeholder && Boolean(endsEarly(room, { id: stay?.id, ...draft })) && Boolean(stay || draft.names.some((one) => one.trim()));
   const flag = team && stay?.sinceSent ? `${stay.sinceSent === "removed" ? "Taken out" : stay.sinceSent === "new" ? "New" : `Changed (${stay.changes.join("; ")})`} since the version sent — by ${stay.changedBy}` : null;
   return (
     <>
@@ -865,11 +867,12 @@ function SheetRow({
           )}
         </td>
       </tr>
-      {(message ?? flag ?? (early || null)) && (
+      {(message ?? flag ?? (early || placeholder || null)) && (
         <tr className={`${tone} ${last ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId} onBlur={onBlur}>
           <td className="bg-white" />
           <td colSpan={columns + 6} className="px-3 pb-2 text-xs">
-            <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} team={team} />
+            {!placeholder && <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} team={team} />}
+            {placeholder && <p className="mb-1 font-medium text-[#8a4b00]">{nobodyNote(draft.names, team)}</p>}
             {message &&
               (problem ? (
                 <p className="text-[#c03654]">{message}</p>
@@ -883,6 +886,13 @@ function SheetRow({
     </>
   );
 }
+
+/** Only "TBC", "Empty" and the like typed as names: nobody (the owner, 2026-12-09). */
+const nobody = (names: string[]) => names.some((one) => one.trim()) && names.filter((one) => one.trim()).every(isPlaceholderName);
+const nobodyNote = (names: string[], team: boolean) =>
+  `“${names.find((one) => one.trim())!.trim()}” is not a guest's name — these nights count as not named yet. ${
+    team ? "To leave the room free, take this row out (×) and say why on the stay before it." : "To leave the room free, take this row out (×) and tell us why on the stay before it."
+  }`;
 
 /**
  * When a stay leaves before the room's booking ends and no one follows straight on, why
