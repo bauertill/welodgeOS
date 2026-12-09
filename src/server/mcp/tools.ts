@@ -1196,7 +1196,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     roomType: z.string().max(200).nullable().default(null),
     roomNumber: z.string().max(40).nullable().default(null).describe("The building's own room number, if the file has one"),
     roomLine: z.string().max(100).nullable().default(null).describe("The file's own room line (Apt #, Room 3): stays on the same line go in the same room"),
-    arrival: z.string().max(300).nullable().optional().describe("Arrival time or flight. Leave out when the file has no such column, so what we have is kept"),
+    arrival: z.string().max(300).nullable().optional().describe("Arrival time (landing time). Leave out when the file has no such column, so what we have is kept"),
+    arrivalFlight: z.string().max(40).nullable().optional().describe("The arriving flight number, \"LH 5692\" — kept apart from the time, to check delays. Leave out when the file has none"),
     notes: z.string().max(2000).nullable().optional().describe("Leave out when the file has no notes column, so what we have is kept"),
   });
   type StayArg = z.infer<typeof stayShape>;
@@ -1226,6 +1227,7 @@ export function welodgeServer(person: Person, headers: Headers) {
       roomNumber: stay.roomNumber ?? null,
       roomKey: stay.roomLine ?? null,
       ...(stay.arrival !== undefined && { arrival: stay.arrival }),
+      ...(stay.arrivalFlight !== undefined && { arrivalFlight: stay.arrivalFlight }),
       ...(stay.notes !== undefined && { notes: stay.notes }),
     }));
   const fullName = (guest: { firstName: string; lastName: string }) => [guest.firstName, guest.lastName].filter(Boolean).join(" ");
@@ -1296,6 +1298,8 @@ export function welodgeServer(person: Person, headers: Headers) {
             checkIn: stay.checkIn,
             checkOut: stay.checkOut,
             arrival: stay.arrival,
+            arrivalFlight: stay.arrivalFlight,
+            endsEarlyBecause: stay.endReason ?? undefined,
             notes: stay.notes,
             takenOut: stay.removed || undefined,
             sinceSentToProperty: stay.sinceSent ? `${stay.sinceSent}${stay.changes.length ? `: ${stay.changes.join("; ")}` : ""}` : undefined,

@@ -9,6 +9,7 @@ import { ChecklistEditor, cleanChecklist } from "~/app/_components/checklist-edi
 import { CheckInView } from "~/app/_components/check-in-view";
 import { CheckOutView } from "~/app/_components/check-out-view";
 import { GuestsView } from "~/app/_components/guest-links";
+import { OpsOverview } from "~/app/_components/ops-overview";
 import { RoomingOverview } from "~/app/_components/rooming-overview";
 import { Button, Field, FormError, friendlyError, Input, Select } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
@@ -61,6 +62,7 @@ const unitLabel = (apartment: Pick<Apartment, "unitNumber" | "slotNumber" | "isA
   apartment.unitNumber ? `${apartment.isApartment ? "Apt" : "Room"} ${apartment.unitNumber}` : `#${apartment.slotNumber}`;
 
 const guideSectionOf: Record<OperationsView, string> = {
+  overview: "overview",
   calendar: "calendar",
   rooming: "rooming-lists",
   rooms: "pre-inspections",
@@ -71,7 +73,7 @@ const guideSectionOf: Record<OperationsView, string> = {
   "check-out": "check-out",
 };
 
-export type OperationsView = "calendar" | "rooming" | "check-in" | "check-out" | "rooms" | "defects" | "reports" | "guests";
+export type OperationsView = "overview" | "calendar" | "rooming" | "check-in" | "check-out" | "rooms" | "defects" | "reports" | "guests";
 
 /**
  * The event's Operations, in four views (doc §6.10, the owner 2026-11-29: "the Operations tab is
@@ -82,7 +84,9 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
   const overview = api.inspection.overview.useQuery({ eventId });
   const data = overview.data;
   const views: { slug: OperationsView; label: string; count?: number; alert?: boolean }[] = [
-    // The calendar first (the owner 2026-11-29); checklist suggestions wait on the Defects view.
+    // The overview first: every booking, guest and flight in one list (the owner 2026-12-09).
+    { slug: "overview", label: "Overview" },
+    // Then the calendar (the owner 2026-11-29); checklist suggestions wait on the Defects view.
     { slug: "calendar", label: "Calendar" },
     // What the hotels have and what the clients have sent us — before anyone arrives (the owner 2026-11-30).
     { slug: "rooming", label: "Rooming lists" },
@@ -107,7 +111,7 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
           return (
             <Link
               key={one.slug}
-              href={`/events/${eventId}/operations${one.slug === "calendar" ? "" : `/${one.slug}`}`}
+              href={`/events/${eventId}/operations${one.slug === "overview" ? "" : `/${one.slug}`}`}
               className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] ${active ? "border-brand-500 text-ink-900 font-medium" : "text-ink-500 hover:text-ink-800 border-transparent"}`}
             >
               {one.label}
@@ -123,6 +127,7 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
         </Link>
       </nav>
       {view === "rooms" && <OperationsBoard eventId={eventId} />}
+      {view === "overview" && <OpsOverview eventId={eventId} />}
       {view === "calendar" && <CalendarView eventId={eventId} />}
       {view === "rooming" && <RoomingOverview eventId={eventId} />}
       {view === "check-in" && data && <CheckInView eventId={eventId} timeZone={data?.timeZone ?? null} />}

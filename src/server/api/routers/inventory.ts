@@ -1230,7 +1230,7 @@ export const inventoryRouter = createTRPCRouter({
       const stays = shownSlots.length
         ? await ctx.db.roomingStay.findMany({
             where: { slotId: { in: shownSlots }, removedAt: null, checkIn: { lt: input.checkOut }, checkOut: { gt: input.checkIn } },
-            select: { slotId: true, checkIn: true, checkOut: true, guests: true, arrival: true, guestLinkSentAt: true, checkedInAt: true, checkedOutAt: true, keyHandedOver: true, passports: true },
+            select: { slotId: true, checkIn: true, checkOut: true, guests: true, arrival: true, arrivalFlight: true, guestLinkSentAt: true, checkedInAt: true, checkedOutAt: true, keyHandedOver: true, passports: true },
             orderBy: { checkIn: "asc" },
           })
         : [];
@@ -1267,7 +1267,7 @@ export const inventoryRouter = createTRPCRouter({
           names: (Array.isArray(stay.guests) ? (stay.guests as { firstName?: string; lastName?: string }[]) : [])
             .map((guest) => guestName({ firstName: guest.firstName ?? "", lastName: guest.lastName ?? "" }))
             .filter(Boolean),
-          arrival: stay.arrival,
+          arrival: [stay.arrivalFlight, stay.arrival].filter(Boolean).join(" ") || null,
         }))
         .filter((stay) => stay.names.length > 0);
 

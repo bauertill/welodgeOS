@@ -187,14 +187,17 @@ export function EmailPreferenceCard() {
   );
 }
 
-/** The morning email at 8:00 their own time (the owner, 2026-11-17; 8:00 and with their tasks since 2026-12-07). */
+/** The daily email at 8:00 their own time (the owner, 2026-11-17; 8:00 and with their tasks since 2026-12-07), or the hour they choose (2026-12-09). */
 function SummaryChoice() {
   const utils = api.useUtils();
   const summary = api.notification.summary.useQuery();
   const save = api.notification.setSummary.useMutation({ onSuccess: () => void utils.notification.summary.invalidate() });
   const zone = summary.data?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const hour = summary.data?.summaryHour ?? 8;
+  const at = (h: number) => `${String(h).padStart(2, "0")}:00`;
   return (
-    <label className="border-ink-200/60 mt-4 flex cursor-pointer items-start gap-3 border-t pt-4">
+    <div className="border-ink-200/60 mt-4 border-t pt-4">
+    <label className="flex cursor-pointer items-start gap-3">
       <input
         type="checkbox"
         className="accent-brand-500 mt-0.5 h-4 w-4"
@@ -203,11 +206,29 @@ function SummaryChoice() {
         onChange={(e) => save.mutate({ on: e.target.checked })}
       />
       <span>
-        <span className="text-ink-900 block text-[13px] font-medium">A morning email at 8:00</span>
+        <span className="text-ink-900 block text-[13px] font-medium">A daily email at {at(hour)}</span>
         <span className="text-ink-500 block text-xs font-light">
-          One email each morning: the tasks given to you since the day before at the top, then what is still unread in your bell, then your other open tasks. At 8:00 your time ({zone.replace(/_/g, " ")}).
+          One email a day: the tasks given to you since the day before at the top, then what is still unread in your bell, then your other open tasks. At {at(hour)} your time ({zone.replace(/_/g, " ")}).
         </span>
       </span>
     </label>
+      <label className="text-ink-700 mt-2 ml-7 flex items-center gap-2 text-xs">
+        Send it at
+        <select
+          value={hour}
+          disabled={!summary.data || save.isPending}
+          onChange={(e) => save.mutate({ hour: Number(e.target.value) })}
+          className="border-ink-200 rounded-md border bg-white px-2 py-1 text-xs"
+          aria-label="Hour of the daily email"
+        >
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>
+              {at(h)}
+            </option>
+          ))}
+        </select>
+        your time
+      </label>
+    </div>
   );
 }

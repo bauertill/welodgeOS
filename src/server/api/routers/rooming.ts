@@ -11,6 +11,7 @@ import { todayAt } from "~/lib/guest-room";
 import { plainEmail, sendEmail } from "~/server/email";
 import { deliverImmediate } from "~/server/notify";
 import { applyImport, markSent, masterList, previewImport, removeStay, roomingList, roomingOverview, saveStay, submissionsFor, submitList, submittedNotSent } from "~/server/rooming";
+import { eventOverview } from "~/server/ops-overview";
 import { masterWorkbook } from "~/server/rooming-excel";
 
 /** The rooming list (doc §6.9): the team on the sales request, the client by their link. */
@@ -31,6 +32,8 @@ const stayInput = z.object({
   checkOut: day,
   guests: z.array(guestInput).max(20),
   arrival: z.string().max(300).default(""),
+  arrivalFlight: z.string().max(40).optional(),
+  endReason: z.enum(["NEXT_GUEST", "GAP", "EARLY_DEPARTURE"]).nullable().optional(),
   notes: z.string().max(2000).default(""),
 });
 const token = z.string().min(20).max(100);
@@ -46,6 +49,7 @@ const importRows = z
       roomNumber: z.string().max(40).nullable(),
       roomKey: z.string().max(100).nullable().optional(),
       arrival: z.string().max(300).nullable().optional(),
+      arrivalFlight: z.string().max(40).nullable().optional(),
       notes: z.string().max(2000).nullable().optional(),
     }),
   )
@@ -64,6 +68,13 @@ export const roomingRouter = createTRPCRouter({
   overview: protectedProcedure.input(z.object({ eventId: z.string() })).query(async ({ ctx, input }) => {
     const event = await ctx.db.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { timeZone: true } });
     return roomingOverview(ctx.db, input.eventId, todayAt(event.timeZone));
+  }),
+
+  /** The event's overview on Operations (doc §6.13): every booking, guest, date and flight in one list. */
+  eventOverview: protectedProcedure.input(z.object({ eventId: z.string() })).query(async ({ ctx, input }) => {
+    const event = await ctx.db.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { timeZone: true, name: true } });
+    const today = todayAt(event.timeZone);
+    return { today, event: event.name, rows: await eventOverview(ctx.db, input.eventId, today) };
   }),
 
   /** Rooming lists submitted since each property was last sent its master list (the owner 2026-12-01) — flagged on the event and the property. */

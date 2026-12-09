@@ -1,0 +1,173 @@
+import type { Prisma, PrismaClient } from "generated/prisma";
+
+import { dayKey, nightsBetween, parseDay } from "~/lib/dates";
+import { isApartmentLike } from "~/lib/scouting";
+import { endReasonLabel, guestName } from "~/lib/rooming";
+import { guestsOf, runs } from "~/server/rooming";
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+/**
+ * Where a booking stands on the day, as the team's overview sheet put it
+ * ("Checked-in", "Checked-out"): from the check-in and check-out recorded,
+ * else from the dates.
+ */
+export type OverviewStatus = "no-names" | "to-arrive" | "arriving-today" | "not-checked-in" | "in-house" | "leaving-today" | "checked-out";
+
+export type OverviewRow = {
+  /** The stay's id, or the booked run's when no one is named in it yet. */
+  id: string;
+  stayId: string | null;
+  salesRequestId: string | null;
+  status: OverviewStatus;
+  propertyId: string;
+  property: string;
+  town: string | null;
+  client: string;
+  roomType: string;
+  /** The building's own number, else the room's place in its type ("#3"). */
+  unit: string;
+  /** What the client bought for this room — the run of sold nights the stay sits in. */
+  contracted: { checkIn: string; checkOut: string; nights: number } | null;
+  /** When the guests actually come and go, from the rooming list. */
+  actual: { checkIn: string; checkOut: string; nights: number } | null;
+  occupancy: number;
+  capacity: number;
+  cleaning: string | null;
+  guests: { name: string; gender: string | null; email: string | null; nationality: string | null }[];
+  arrivalFlight: string | null;
+  arrivalTime: string | null;
+  /** Why the stay ends before the booking does, when the rooming list says. */
+  endReason: string | null;
+  notes: string | null;
+  checkedInAt: Date | null;
+  checkedOutAt: Date | null;
+};
+
+/**
+ * The event's overview (doc §6.13, the owner 2026-12-09: "a comprehensive list of all bookings,
+ * guest names etc." — the team's WOL26 Overview sheet): one line per room and stay, across every
+ * property and client — what was contracted, who actually comes and when, their flight, and where
+ * each stands today. A booked run with no one named in it yet is a line of its own.
+ */
+export async function eventOverview(db: Db, eventId: string, today: string): Promise<OverviewRow[]> {
+  const room = {
+    slotNumber: true,
+    unitNumber: true,
+    category: { select: { name: true, capacity: true, property: { select: { id: true, name: true, city: true, type: true, cleaning: true } } } },
+  } as const;
+  const [nights, stays, requests] = await Promise.all([
+    db.roomNight.findMany({
+      where: { eventId, salesState: "SOLD", clientId: { not: null } },
+      select: { slotId: true, date: true, clientId: true, salesRequestId: true, client: { select: { name: true, shortName: true } }, slot: { select: room } },
+    }),
+    db.roomingStay.findMany({
+      where: { removedAt: null, salesRequest: { eventId } },
+      orderBy: [{ checkIn: "asc" }, { createdAt: "asc" }],
+      include: { slot: { select: room }, salesRequest: { select: { id: true, clientId: true, client: { select: { name: true, shortName: true } } } } },
+    }),
+    // A night sold without its request noted still opens the client's list: it is one list per client at an event.
+    db.salesRequest.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, clientId: true } }),
+  ]);
+  const requestOf = new Map<string, string>();
+  for (const request of requests) if (!requestOf.has(request.clientId)) requestOf.set(request.clientId, request.id);
+
+  type Slot = (typeof nights)[number]["slot"];
+  const unitOf = (slot: Slot) => (slot.unitNumber ? `${isApartmentLike(slot.category.property.type) ? "Apt" : "Room"} ${slot.unitNumber}` : `#${slot.slotNumber}`);
+  const span = (checkIn: Date, checkOut: Date) => ({ checkIn: dayKey(checkIn), checkOut: dayKey(checkOut), nights: nightsBetween(checkIn, checkOut) });
+  const base = (slot: Slot, client: { name: string; shortName: string | null }) => ({
+    propertyId: slot.category.property.id,
+    property: slot.category.property.name,
+    town: slot.category.property.city,
+    client: client.shortName ?? client.name,
+    roomType: slot.category.name,
+    unit: unitOf(slot),
+    capacity: slot.category.capacity,
+    cleaning: slot.category.property.cleaning,
+  });
+
+  // The client's booked runs, room by room.
+  const booked = new Map<string, { slot: Slot; client: { name: string; shortName: string | null }; salesRequestId: string | null; dates: Date[] }>();
+  for (const night of nights) {
+    const key = `${night.slotId}|${night.clientId}`;
+    const entry = booked.get(key) ?? { slot: night.slot, client: night.client!, salesRequestId: night.salesRequestId ?? requestOf.get(night.clientId!) ?? null, dates: [] };
+    entry.salesRequestId ??= night.salesRequestId;
+    entry.dates.push(night.date);
+    booked.set(key, entry);
+  }
+  const runsOf = new Map([...booked].map(([key, entry]) => [key, runs(entry.dates)]));
+
+  const rows: OverviewRow[] = [];
+  const named = new Set<string>();
+  for (const stay of stays) {
+    const key = `${stay.slotId}|${stay.salesRequest.clientId}`;
+    const run = runsOf.get(key)?.find((one) => one.checkIn < stay.checkOut && stay.checkIn < one.checkOut) ?? null;
+    if (run) named.add(`${key}|${dayKey(run.checkIn)}`);
+    const guests = guestsOf(stay.guests);
+    const checkIn = dayKey(stay.checkIn);
+    const checkOut = dayKey(stay.checkOut);
+    const status: OverviewStatus = stay.checkedOutAt
+      ? "checked-out"
+      : stay.checkedInAt
+        ? checkOut === today
+          ? "leaving-today"
+          : checkOut < today
+            ? "checked-out"
+            : "in-house"
+        : checkIn === today
+          ? "arriving-today"
+          : checkIn > today
+            ? "to-arrive"
+            : checkOut <= today
+              ? "checked-out"
+              : "not-checked-in";
+    rows.push({
+      id: stay.id,
+      stayId: stay.id,
+      salesRequestId: stay.salesRequest.id,
+      status,
+      ...base(stay.slot, stay.salesRequest.client),
+      contracted: run ? span(run.checkIn, run.checkOut) : null,
+      actual: span(stay.checkIn, stay.checkOut),
+      occupancy: guests.length,
+      guests: guests.map((guest) => ({ name: guestName(guest), gender: guest.gender ?? null, email: guest.email ?? null, nationality: guest.nationality ?? null })),
+      arrivalFlight: stay.arrivalFlight,
+      arrivalTime: stay.arrival,
+      endReason: endReasonLabel(stay.endReason),
+      notes: stay.notes,
+      checkedInAt: stay.checkedInAt,
+      checkedOutAt: stay.checkedOutAt,
+    });
+  }
+
+  // Booked, but no one named for it yet.
+  for (const [key, entry] of booked) {
+    for (const run of runsOf.get(key) ?? []) {
+      if (named.has(`${key}|${dayKey(run.checkIn)}`)) continue;
+      const past = dayKey(run.checkOut) <= today;
+      rows.push({
+        id: `${key}|${dayKey(run.checkIn)}`,
+        stayId: null,
+        salesRequestId: entry.salesRequestId,
+        status: past ? "checked-out" : "no-names",
+        ...base(entry.slot, entry.client),
+        contracted: span(run.checkIn, run.checkOut),
+        actual: null,
+        occupancy: 0,
+        guests: [],
+        arrivalFlight: null,
+        arrivalTime: null,
+        endReason: null,
+        notes: null,
+        checkedInAt: null,
+        checkedOutAt: null,
+      });
+    }
+  }
+
+  const startOf = (row: OverviewRow) => (row.actual ?? row.contracted)!.checkIn;
+  return rows.sort((a, b) => startOf(a).localeCompare(startOf(b)) || a.property.localeCompare(b.property) || a.client.localeCompare(b.client) || a.unit.localeCompare(b.unit, undefined, { numeric: true }));
+}
+
+/** A day "2027-06-01" a number of days on. */
+export const dayAfter = (day: string, days = 1) => dayKey(new Date(parseDay(day).getTime() + days * 86_400_000));

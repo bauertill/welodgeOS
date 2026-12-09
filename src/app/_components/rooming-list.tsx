@@ -7,7 +7,7 @@ import { Popup } from "~/app/_components/popup";
 import { Card } from "~/app/_components/ui";
 import { parseDay } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
-import { changeCount, isExtraKey, roomingExtraFields, type Guest, type ListChange, type RoomingExtraKey } from "~/lib/rooming";
+import { changeCount, endsEarly, isExtraKey, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason } from "~/lib/rooming";
 import { cellDate, cellText, readSheetFile, type Cell, type ReadSheet } from "~/lib/sheet-read";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
@@ -39,7 +39,7 @@ function useRooming(mode: Mode) {
   const saveLink = api.rooming.saveStayByLink.useMutation({ onSuccess: refresh });
   const removeTeam = api.rooming.removeStay.useMutation({ onSuccess: refresh });
   const removeLink = api.rooming.removeStayByLink.useMutation({ onSuccess: refresh });
-  type StayFields = { id?: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; arrival: string; notes: string };
+  type StayFields = { id?: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; arrival: string; arrivalFlight: string; endReason?: StayEndReason | null; notes: string };
   return {
     data: (mode.salesRequestId ? team.data : shared.data) as (Omit<List, "token" | "madeAt"> & Partial<Pick<List, "token" | "madeAt">>) | undefined,
     error: mode.token ? shared.error : team.error,
@@ -209,7 +209,7 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
               <span>{property.rooms.every((room) => room.oneBed) ? "Partner" : property.rooms.some((room) => room.oneBed) ? "Sharing with / partner" : "Sharing with"}</span>
               <span>From</span>
               <span>To</span>
-              <span>Arriving</span>
+              <span>Flight · landing</span>
               <span>Notes</span>
               <span />
             </div>
@@ -334,8 +334,12 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
         <input type="date" value={draft.checkOut} onChange={(e) => setDraft({ ...draft, checkOut: e.target.value })} aria-label="To" className={box} />
       </div>
       <div>
-        <label className={label}>Arriving</label>
-        <input value={draft.arrival} onChange={(e) => setDraft({ ...draft, arrival: e.target.value })} placeholder="Time or flight" aria-label="Arriving" className={box} />
+        <label className={label}>Arriving — flight and landing time</label>
+        {/* The flight number first: with it we can follow a delay (the owner, 2026-12-09). */}
+        <div className="grid grid-cols-[1.3fr_1fr] gap-1">
+          <input value={draft.arrivalFlight} onChange={(e) => setDraft({ ...draft, arrivalFlight: e.target.value })} placeholder="Flight no." aria-label="Flight number" className={`${box} px-2`} />
+          <input value={draft.arrival} onChange={(e) => setDraft({ ...draft, arrival: e.target.value })} placeholder="Lands" aria-label="Landing time" className={`${box} px-2`} />
+        </div>
       </div>
       <div>
         <label className={label}>Notes</label>
@@ -366,6 +370,7 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
           </button>
         )}
       </div>
+      <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} className="col-span-2 md:col-span-7" team={false} />
       {(problem ?? extra) && (
         <p className={`col-span-2 text-xs md:col-span-7 ${problem ? "text-[#c03654]" : "text-[#2a4f9c]"}`}>
           {problem ??
@@ -437,7 +442,8 @@ function RoomsTable({ rooms, team, rooming, fields }: { rooms: Room[]; team: boo
                 {fields.length > 0 && <span className="text-ink-400 block text-[10px] font-light normal-case">with {fields.map((field) => field.label.toLowerCase()).join(", ")}</span>}
               </th>
             ))}
-            <th className={th}>Arriving</th>
+            <th className={th}>Flight</th>
+            <th className={th}>Lands</th>
             <th className={th}>Notes</th>
             <th className={th} aria-label="Actions" />
           </tr>
@@ -691,6 +697,8 @@ function useStayDraft({
     names: Array.from({ length: columns }, (_, i) => (stay?.guests[i] ? name(stay.guests[i]) : "")),
     details: Array.from({ length: columns }, (_, i) => Object.fromEntries(fields.map((field) => [field.key, stay?.guests[i]?.[field.key] ?? ""])) as Details),
     arrival: stay?.arrival ?? "",
+    arrivalFlight: stay?.arrivalFlight ?? "",
+    endReason: (stay?.endReason ?? "") as StayEndReason | "",
     notes: stay?.notes ?? "",
   });
   const [draft, setDraft] = useState(initial);
@@ -715,7 +723,7 @@ function useStayDraft({
     setState("saving");
     setProblem(null);
     rooming
-      .save({ id: stay?.id, slotId: room.slotId, checkIn: draft.checkIn, checkOut: draft.checkOut, guests, arrival: draft.arrival, notes: draft.notes })
+      .save({ id: stay?.id, slotId: room.slotId, checkIn: draft.checkIn, checkOut: draft.checkOut, guests, arrival: draft.arrival, arrivalFlight: draft.arrivalFlight, endReason: endsEarly(room, { id: stay?.id, ...draft }) ? draft.endReason || null : null, notes: draft.notes })
       .then(() => setState("saved"))
       .catch((error: unknown) => {
         setState("idle");
@@ -769,10 +777,11 @@ function SheetRow({
     (extra
       ? `${team ? "Extension requested" : "You asked for"} ${stay.extraNights} extra night${stay.extraNights === 1 ? "" : "s"} (${stay.extra.map((run) => range(run.checkIn, run.checkOut)).join(", ")}) — ${team ? "acquisitions has a task to get them" : "we are getting them for you and will confirm"}.`
       : null);
+  const early = !removed && Boolean(endsEarly(room, { id: stay?.id, ...draft })) && Boolean(stay || draft.names.some((one) => one.trim()));
   const flag = team && stay?.sinceSent ? `${stay.sinceSent === "removed" ? "Taken out" : stay.sinceSent === "new" ? "New" : `Changed (${stay.changes.join("; ")})`} since the version sent — by ${stay.changedBy}` : null;
   return (
     <>
-      <tr className={`${tone} ${last && !message && !flag ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId} onBlur={onBlur}>
+      <tr className={`${tone} ${last && !message && !flag && !early ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId} onBlur={onBlur}>
         {lead}
         <td className={cell}>
           <input type="date" value={draft.checkIn} disabled={removed} onChange={(e) => setDraft({ ...draft, checkIn: e.target.value })} aria-label="Check-in" className={`${input} w-36`} />
@@ -822,7 +831,10 @@ function SheetRow({
           </td>
         ))}
         <td className={cell}>
-          <input value={draft.arrival} disabled={removed} onChange={(e) => setDraft({ ...draft, arrival: e.target.value })} placeholder={!stay ? "e.g. 14:30, BA 283" : ""} aria-label="Arriving" className={input} />
+          <input value={draft.arrivalFlight} disabled={removed} onChange={(e) => setDraft({ ...draft, arrivalFlight: e.target.value })} placeholder={!stay ? "e.g. BA 283" : ""} aria-label="Flight number" className={`${input} w-24`} />
+        </td>
+        <td className={cell}>
+          <input value={draft.arrival} disabled={removed} onChange={(e) => setDraft({ ...draft, arrival: e.target.value })} placeholder={!stay ? "e.g. 14:30" : ""} aria-label="Landing time" className={`${input} w-20`} />
         </td>
         <td className={cell}>
           <input value={draft.notes} disabled={removed} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} aria-label="Notes" className={input} />
@@ -853,10 +865,11 @@ function SheetRow({
           )}
         </td>
       </tr>
-      {(message ?? flag) && (
-        <tr className={`${tone} ${last ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId}>
+      {(message ?? flag ?? (early || null)) && (
+        <tr className={`${tone} ${last ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId} onBlur={onBlur}>
           <td className="bg-white" />
-          <td colSpan={columns + 5} className="px-3 pb-2 text-xs">
+          <td colSpan={columns + 6} className="px-3 pb-2 text-xs">
+            <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} team={team} />
             {message &&
               (problem ? (
                 <p className="text-[#c03654]">{message}</p>
@@ -871,9 +884,49 @@ function SheetRow({
   );
 }
 
+/**
+ * When a stay leaves before the room's booking ends and no one follows straight on, why
+ * (the owner, 2026-12-09): a guest change — someone else comes, or the room stays empty a
+ * while first — or an early check-out. Saved with the stay when the cursor leaves it.
+ */
+function EndReasonPicker<D extends { checkIn: string; checkOut: string; endReason: StayEndReason | "" }>({
+  room,
+  stay,
+  draft,
+  setDraft,
+  team,
+  className = "",
+}: {
+  room: Room;
+  stay?: Stay;
+  draft: D;
+  setDraft: (next: D) => void;
+  team: boolean;
+  className?: string;
+}) {
+  const run = endsEarly(room, { id: stay?.id, ...draft });
+  if (!run || stay?.removed) return null;
+  const missing = !draft.endReason;
+  return (
+    <fieldset className={`my-1 rounded-lg border px-3 py-2 text-[12px] ${missing ? "border-[#f5c27a] bg-[#fff8ec]" : "border-ink-200 bg-white"} ${className}`}>
+      <legend className="text-ink-700 px-1 font-medium">
+        {team ? "Leaves" : "Leaving"} {formatDate(parseDay(draft.checkOut))}, before the booking ends ({range(run.checkIn, run.checkOut)}) — why?
+      </legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {stayEndReasons.map((one) => (
+          <label key={one.key} className="text-ink-800 flex cursor-pointer items-center gap-1.5">
+            <input type="radio" name={`end-${stay?.id ?? room.slotId}`} checked={draft.endReason === one.key} onChange={() => setDraft({ ...draft, endReason: one.key })} className="accent-brand-600" />
+            {one.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 // --- Reading the client's own spreadsheet -------------------------------------------
 
-type Field = "name" | "firstName" | "lastName" | "name2" | "checkIn" | "checkOut" | "property" | "roomType" | "roomNumber" | "group" | "arrival" | "notes" | RoomingExtraKey;
+type Field = "name" | "firstName" | "lastName" | "name2" | "checkIn" | "checkOut" | "property" | "roomType" | "roomNumber" | "group" | "arrivalFlight" | "arrival" | "notes" | RoomingExtraKey;
 const fields: { key: Field; label: string; hint?: string; guess: RegExp | RegExp[] }[] = [
   { key: "name", label: "Guest — full name", guess: /^(guest|name|full ?name|guest ?name|passenger|participant|athlete|delegate|person)( ?1)?$/i },
   { key: "firstName", label: "First name", guess: /first|given|vorname|pr[ée]nom/i },
@@ -890,7 +943,8 @@ const fields: { key: Field; label: string; hint?: string; guess: RegExp | RegExp
     hint: "Rows with the same value are the same room: on the same dates they share it, on other dates they follow each other in it. Blank rows under a line belong to it.",
     guess: /^apt\b|^apt\.? ?#|^#$|^no\.?$|share|group|pair|booking ?(ref|id)|room ?share|our room/i,
   },
-  { key: "arrival", label: "Arriving — time or flight", guess: [/^eta\b|arrival ?time|^time$/i, /flight/i] },
+  { key: "arrivalFlight", label: "Arriving flight number", guess: /^(arrival ?|arriving ?|inbound ?)?flight( ?(no|nr|number|#))?\.?$/i },
+  { key: "arrival", label: "Landing / arrival time", guess: /^eta\b|arrival ?time|landing|^time$/i },
   { key: "notes", label: "Notes", guess: /note|comment|remark|special|request/i },
   // The extra details, offered when the list asks for them.
   { key: "gender", label: "Gender", guess: /^(gender|sex)$/i },
@@ -1013,6 +1067,7 @@ function ImportSheet({ mode, year, multipleProperties, extras, onClose }: { mode
         roomNumber: here.roomNumber,
         roomKey,
         ...(map.arrival !== undefined && { arrival: text(row, "arrival") }),
+        ...(map.arrivalFlight !== undefined && { arrivalFlight: text(row, "arrivalFlight") }),
         ...(map.notes !== undefined && { notes: text(row, "notes") }),
       };
       out.push(item);
@@ -1496,7 +1551,8 @@ function VersionPopup({ version, client, onClose }: { version: Version; client: 
                   <th className="py-1.5 pr-3 font-medium">Room</th>
                   <th className="py-1.5 pr-3 font-medium">Guests</th>
                   <th className="py-1.5 pr-3 font-medium">Dates</th>
-                  <th className="py-1.5 pr-3 font-medium">Arriving</th>
+                  <th className="py-1.5 pr-3 font-medium">Flight</th>
+                  <th className="py-1.5 pr-3 font-medium">Lands</th>
                   <th className="py-1.5 font-medium">Notes</th>
                 </tr>
               </thead>
@@ -1509,6 +1565,7 @@ function VersionPopup({ version, client, onClose }: { version: Version; client: 
                       <td className="py-1.5 pr-3">{stay.room}</td>
                       <td className="text-ink-900 py-1.5 pr-3">{stay.guests.map(name).filter(Boolean).join(", ") || "—"}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{range(stay.checkIn, stay.checkOut)}</td>
+                      <td className="py-1.5 pr-3">{stay.arrivalFlight ?? ""}</td>
                       <td className="py-1.5 pr-3">{stay.arrival ?? ""}</td>
                       <td className="py-1.5">{stay.notes ?? ""}</td>
                     </tr>

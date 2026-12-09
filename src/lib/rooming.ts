@@ -19,10 +19,32 @@ export const isExtraKey = (key: string): key is RoomingExtraKey => roomingExtraF
 
 export type Guest = { firstName: string; lastName: string } & Partial<Record<RoomingExtraKey, string>>;
 
+/**
+ * Why a stay ends before the room's booking does — asked when the dates leave the room's last
+ * nights unnamed and no one follows straight on (the owner, 2026-12-09): a guest change with
+ * someone else coming, a guest change with the room empty a while first, or an early check-out.
+ */
+export const stayEndReasons = [
+  { key: "NEXT_GUEST", label: "Guest change — another guest comes in", short: "Guest change" },
+  { key: "GAP", label: "Guest change — the room stays empty for a while first", short: "Empty a while, then a new guest" },
+  { key: "EARLY_DEPARTURE", label: "Early check-out — no one after", short: "Early check-out" },
+] as const;
+export type StayEndReason = (typeof stayEndReasons)[number]["key"];
+export const endReasonLabel = (key: string | null | undefined) => stayEndReasons.find((one) => one.key === key)?.short ?? null;
+
+/** The booked run a stay starts in, when the stay leaves before it ends and no stay in the room starts on its check-out — else null. */
+export function endsEarly(room: { booked: { checkIn: string; checkOut: string }[]; stays: { id: string; checkIn: string; removed?: boolean }[] }, stay: { id?: string; checkIn: string; checkOut: string }) {
+  if (!stay.checkIn || !stay.checkOut) return null;
+  const run = room.booked.find((one) => one.checkIn <= stay.checkIn && stay.checkIn < one.checkOut);
+  if (!run || stay.checkOut >= run.checkOut) return null;
+  if (room.stays.some((other) => other.id !== stay.id && !other.removed && other.checkIn === stay.checkOut)) return null;
+  return run;
+}
+
 export const guestName = (guest: { firstName: string; lastName: string }) => [guest.firstName, guest.lastName].filter(Boolean).join(" ");
 
 /** A stay as kept in a sent version, and as compared with the list now. */
-export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; arrival: string | null; notes: string | null };
+export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; arrival: string | null; arrivalFlight?: string | null; notes: string | null };
 
 /** What changed in a stay since a version, in words — empty when nothing did. */
 export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (slotId: string) => string) {
@@ -33,6 +55,7 @@ export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (sl
   if (was.checkIn !== now.checkIn || was.checkOut !== now.checkOut) changes.push(`dates: ${dates(was)} → ${dates(now)}`);
   if (was.slotId !== now.slotId) changes.push(`room: ${roomLabel(was.slotId)} → ${roomLabel(now.slotId)}`);
   if ((was.arrival ?? "") !== (now.arrival ?? "")) changes.push(`arriving: ${was.arrival ?? "—"} → ${now.arrival ?? "—"}`);
+  if ((was.arrivalFlight ?? "") !== (now.arrivalFlight ?? "")) changes.push(`flight: ${was.arrivalFlight ?? "—"} → ${now.arrivalFlight ?? "—"}`);
   if ((was.notes ?? "") !== (now.notes ?? "")) changes.push(`notes: ${was.notes ?? "—"} → ${now.notes ?? "—"}`);
   const details = (stay: StaySnapshot) => JSON.stringify(stay.guests.map((guest) => roomingExtraFields.map((field) => guest[field.key] ?? "")));
   if (details(was) !== details(now)) changes.push("guest details");

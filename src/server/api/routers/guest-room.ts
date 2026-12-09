@@ -429,7 +429,7 @@ export const guestRoomRouter = createTRPCRouter({
         roomType: stay.slot.category.name,
         client: stay.salesRequest.client.shortName ?? stay.salesRequest.client.name,
         checkOut: stay.checkOut,
-        arrival: stay.arrival,
+        arrival: [stay.arrivalFlight, stay.arrival].filter(Boolean).join(" ") || null,
         guests: ((stay.guests as Guest[] | null) ?? []).map((guest, index) => ({ index, name: `${guest.firstName ?? ""} ${guest.lastName ?? ""}`.trim() || `Guest ${index + 1}`, email: guest.email?.trim() ?? "" })),
         token: stay.guestToken,
         sentAt: stay.guestLinkSentAt,

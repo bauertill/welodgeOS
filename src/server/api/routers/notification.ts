@@ -39,12 +39,16 @@ export const notificationRouter = createTRPCRouter({
 
   /** The morning summary: on or off, and the time zone it follows (doc §2.9). */
   summary: protectedProcedure.query(async ({ ctx }) => {
-    const me = await ctx.db.user.findUniqueOrThrow({ where: { id: ctx.session.user.id }, select: { dailySummary: true, timeZone: true } });
+    const me = await ctx.db.user.findUniqueOrThrow({ where: { id: ctx.session.user.id }, select: { dailySummary: true, summaryHour: true, timeZone: true } });
     return me;
   }),
 
-  setSummary: protectedProcedure.input(z.object({ on: z.boolean() })).mutation(({ ctx, input }) =>
-    ctx.db.user.update({ where: { id: ctx.session.user.id }, data: { dailySummary: input.on }, select: { dailySummary: true } }),
+  setSummary: protectedProcedure.input(z.object({ on: z.boolean().optional(), hour: z.number().int().min(0).max(23).optional() })).mutation(({ ctx, input }) =>
+    ctx.db.user.update({
+      where: { id: ctx.session.user.id },
+      data: { ...(input.on !== undefined && { dailySummary: input.on }), ...(input.hour !== undefined && { summaryHour: input.hour }) },
+      select: { dailySummary: true, summaryHour: true },
+    }),
   ),
 
   /** Their browser's time zone, kept so the summary comes at 8:00 their time. */
