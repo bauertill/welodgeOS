@@ -357,8 +357,9 @@ export const operationsSections: GuideSection[] = [
       "The guests' names on a room start with a **coloured dot**: green ready, red defects to fix, amber to check, blue planned, grey not inspected.",
       "**Point at a room where guests are staying** to see that room: its number and type, the guests, client, dates and arrival; where it stands, its inspection and open defects; check-in sent, passports, the key, checked in or out.",
       "Opening a hotel opens all its room types at once.",
+      "**Click** a booking to select that room's whole stay; **double-click** to take just one night. Hold **⌘** (Ctrl on Windows) and click or drag to add other rooms or dates, as in Excel — each stay keeps its own dates.",
     ],
-    keywords: "stock sheet inventory hover dot colour status room guests",
+    keywords: "stock sheet inventory hover dot colour status room guests select click double command ctrl",
   },
 ];
 

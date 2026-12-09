@@ -176,6 +176,61 @@ async function refuseOnceContracted(db: Prisma.TransactionClient, id: string, re
 }
 
 export const quotationRouter = createTRPCRouter({
+  /**
+   * The hotel's quoted rates for the chosen rooms (the owner 2026-12-09: "the same function on the
+   * acquisition side", as the client's offered rates on the sales side) — every quotation on the
+   * event but a declined one, the accepted first: the same room type first, then the hotel's others.
+   */
+  quotedRates: protectedProcedure
+    .input(z.object({ eventId: z.string(), slotIds: z.array(z.string()).max(2000) }))
+    .query(async ({ ctx, input }) => {
+      const slots = await ctx.db.roomSlot.findMany({
+        where: { id: { in: input.slotIds } },
+        select: { categoryId: true, category: { select: { propertyId: true } } },
+      });
+      const categoryIds = new Set(slots.map((slot) => slot.categoryId));
+      const propertyIds = [...new Set(slots.map((slot) => slot.category.propertyId))];
+      if (!propertyIds.length) return [];
+      const quotations = await ctx.db.quotation.findMany({
+        where: { status: { not: "DECLINED" }, scoutingEntry: { eventId: input.eventId, propertyId: { in: propertyIds } } },
+        orderBy: { createdAt: "desc" },
+        select: {
+          name: true,
+          status: true,
+          currency: true,
+          receivedOn: true,
+          createdAt: true,
+          lines: { orderBy: { position: "asc" }, select: { categoryId: true, rateCents: true, per: true, checkIn: true, checkOut: true, category: { select: { name: true } } } },
+        },
+      });
+      type Rate = { cents: number; currency: string; room: string; sameRoom: boolean; from: string; accepted: boolean };
+      const rates: Rate[] = [];
+      for (const quotation of quotations) {
+        const what = `${quotation.name} · ${formatDate(quotation.receivedOn ?? quotation.createdAt)}${quotation.status === "ACCEPTED" ? ", accepted" : ""}`;
+        for (const line of quotation.lines) {
+          rates.push({
+            cents: line.rateCents,
+            currency: quotation.currency,
+            room: `${line.category.name}${line.per === "DAY" ? " (per day)" : ""}`,
+            sameRoom: categoryIds.has(line.categoryId),
+            from: what,
+            accepted: quotation.status === "ACCEPTED",
+          });
+        }
+      }
+      // One chip per rate, room type and quotation — a quotation lists a rate once per period.
+      const seen = new Set<string>();
+      return rates
+        .filter((rate) => {
+          const key = [rate.cents, rate.currency, rate.room, rate.from].join("|");
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .sort((a, b) => Number(b.sameRoom) - Number(a.sameRoom) || Number(b.accepted) - Number(a.accepted))
+        .slice(0, 12);
+    }),
+
   /** A hotel's quotations for an event, newest first, with their totals. */
   forEntry: protectedProcedure.input(z.object({ scoutingEntryId: z.string() })).query(async ({ ctx, input }) => {
     const quotations = await ctx.db.quotation.findMany({

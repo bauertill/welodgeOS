@@ -102,6 +102,10 @@ export function InventoryGrid({
   const [focus, setFocus] = useState<CellRef | null>(null);
   const [dragging, setDragging] = useState(false);
   const [committed, setCommitted] = useState<{ anchor: CellRef; focus: CellRef } | null>(null);
+  /** Stays kept with ⌘/Ctrl while picking another, as in Excel (the owner, 2026-12-09). */
+  const [extra, setExtra] = useState<{ anchor: CellRef; focus: CellRef }[]>([]);
+  // Which drawn stay each night belongs to, for the click below (set once the blocks are worked out).
+  const blockAtRef = useRef<(number | null)[][]>([]);
   /** Every room of a hotel or a room type, for the dates shown — a buyout in two clicks (Ami, 2026-10-26). */
   const [bulk, setBulk] = useState<{ slotIds: string[] } | null>(null);
 
@@ -175,9 +179,21 @@ export function InventoryGrid({
       pointer.current = { x: e.clientX, y: e.clientY };
       cellUnderPointer();
     };
-    const onUp = () => {
+    const onUp = (e: MouseEvent) => {
       const { anchor: start, focus: end } = drag.current;
-      if (start && end) setCommitted({ anchor: start, focus: end });
+      // One click on a stay takes that room's whole stay — changing a few of its nights is rare
+      // (the owner, 2026-12-09); a double click takes just the night clicked, as before.
+      const clicked = start && end && start.rowIndex === end.rowIndex && start.dateIndex === end.dateIndex;
+      const row = clicked ? blockAtRef.current[start.rowIndex] : undefined;
+      const id = row?.[start!.dateIndex];
+      if (clicked && e.detail < 2 && row && id != null) {
+        let from = start.dateIndex;
+        let to = start.dateIndex;
+        while (from > 0 && row[from - 1] === id) from--;
+        while (to + 1 < row.length && row[to + 1] === id) to++;
+        // To the check-out day, the column after its last night.
+        setCommitted({ anchor: { rowIndex: start.rowIndex, dateIndex: from }, focus: { rowIndex: start.rowIndex, dateIndex: to + 1 } });
+      } else if (start && end) setCommitted({ anchor: start, focus: end });
       setDragging(false);
       pointer.current = null;
     };
@@ -693,6 +709,8 @@ export function InventoryGrid({
   } | null>(null);
 
 
+  blockAtRef.current = blockAt;
+
   const rectangle = (a: CellRef, b: CellRef) => {
     const rowFrom = Math.min(a.rowIndex, b.rowIndex);
     const rowTo = Math.max(a.rowIndex, b.rowIndex);
@@ -702,26 +720,20 @@ export function InventoryGrid({
   };
 
   /** Whether this column is the check-out day of the current selection. */
-  const isSelectionCheckOut = (dateIndex: number) => {
+  // The rectangle being drawn or kept, and any kept with ⌘/Ctrl before it.
+  const rectangles = () => {
     const ref = dragging ? focus : committed?.focus;
     const start = dragging ? anchor : committed?.anchor;
-    if (!ref || !start) return false;
-    const { dateFrom, dateTo } = rectangle(start, ref);
-    return dateTo > dateFrom && dateIndex === dateTo;
+    return [...extra, ...(ref && start ? [{ anchor: start, focus: ref }] : [])].map((one) => rectangle(one.anchor, one.focus));
   };
 
-  const inRectangle = (rowIndex: number, dateIndex: number) => {
-    const ref = dragging ? focus : committed?.focus;
-    const start = dragging ? anchor : committed?.anchor;
-    if (!ref || !start) return false;
-    const { rowFrom, rowTo, dateFrom, dateTo } = rectangle(start, ref);
-    return (
-      rowIndex >= rowFrom &&
-      rowIndex <= rowTo &&
-      dateIndex >= dateFrom &&
-      dateIndex <= dateTo
+  const isSelectionCheckOut = (dateIndex: number) =>
+    rectangles().some(({ dateFrom, dateTo }) => dateTo > dateFrom && dateIndex === dateTo);
+
+  const inRectangle = (rowIndex: number, dateIndex: number) =>
+    rectangles().some(
+      ({ rowFrom, rowTo, dateFrom, dateTo }) => rowIndex >= rowFrom && rowIndex <= rowTo && dateIndex >= dateFrom && dateIndex <= dateTo,
     );
-  };
 
   // What a highlighted run of days means (§5.4): the first is the check-in and
   // the last the check-out, which is not a night. A single day on its own is
@@ -747,30 +759,44 @@ export function InventoryGrid({
   }, [dragging, anchor, focus, columns]);
 
   const selection = useMemo(() => {
-    if (bulk && dates.length) return { slotIds: bulk.slotIds, checkIn: dates[0]!, checkOut: addDays(dates[dates.length - 1]!, 1) };
+    if (bulk && dates.length) return { slotIds: bulk.slotIds, checkIn: dates[0]!, checkOut: addDays(dates[dates.length - 1]!, 1), parts: [] };
     if (!committed) return null;
-    const { rowFrom, rowTo, dateFrom, dateTo } = rectangle(committed.anchor, committed.focus);
-    const slotIds = visibleRows.slice(rowFrom, rowTo + 1).map((row) => row.slotId);
-    const stay = stayOf(dateFrom, dateTo);
-    if (!slotIds.length || !stay) return null;
-    return { slotIds, checkIn: stay.checkIn, checkOut: stay.checkOut };
-  }, [bulk, dates, committed, visibleRows, columns]);
+    // Each rectangle a stay on its dates; rooms on the same dates are one stay of several rooms.
+    const parts: { slotIds: string[]; checkIn: Date; checkOut: Date }[] = [];
+    for (const one of [...extra, committed]) {
+      const { rowFrom, rowTo, dateFrom, dateTo } = rectangle(one.anchor, one.focus);
+      const slotIds = visibleRows.slice(rowFrom, rowTo + 1).map((row) => row.slotId);
+      const stay = stayOf(dateFrom, dateTo);
+      if (!slotIds.length || !stay) continue;
+      const same = parts.find((part) => part.checkIn.getTime() === stay.checkIn.getTime() && part.checkOut.getTime() === stay.checkOut.getTime());
+      if (same) same.slotIds = [...new Set([...same.slotIds, ...slotIds])];
+      else parts.push({ slotIds, checkIn: stay.checkIn, checkOut: stay.checkOut });
+    }
+    if (!parts.length) return null;
+    const slotIds = [...new Set(parts.flatMap((part) => part.slotIds))];
+    // A room picked twice on overlapping dates would be changed twice: the later pick wins.
+    return { slotIds, checkIn: parts[0]!.checkIn, checkOut: parts[0]!.checkOut, parts: parts.length > 1 ? parts : [] };
+  }, [bulk, dates, committed, extra, visibleRows, columns]);
 
   const selectedCells: SelectedCell[] = useMemo(() => {
     if (!selection) return [];
-    const found: SelectedCell[] = [];
-    for (const date of dates) {
-      if (date < selection.checkIn || date >= selection.checkOut) continue;
-      for (const slotId of selection.slotIds) {
-        const cell = cells[`${slotId}|${dayKey(date)}`];
-        if (cell) found.push({ key: `${slotId}|${dayKey(date)}`, ...cell });
+    const found = new Map<string, SelectedCell>();
+    for (const part of selection.parts.length ? selection.parts : [selection]) {
+      for (const date of dates) {
+        if (date < part.checkIn || date >= part.checkOut) continue;
+        for (const slotId of part.slotIds) {
+          const key = `${slotId}|${dayKey(date)}`;
+          const cell = cells[key];
+          if (cell) found.set(key, { key, ...cell });
+        }
       }
     }
-    return found;
+    return [...found.values()];
   }, [selection, dates, cells]);
 
   const clearSelection = () => {
     setBulk(null);
+    setExtra([]);
     setCommitted(null);
     setAnchor(null);
     setFocus(null);
@@ -1299,6 +1325,10 @@ export function InventoryGrid({
                                             setHovered(null);
                                             setDragging(true);
                                             setBulk(null);
+                                            // ⌘/Ctrl keeps what is picked and adds to it, as in Excel.
+                                            const adding = e.metaKey || e.ctrlKey;
+                                            const kept = committed;
+                                            setExtra((before) => (adding && kept ? [...before, kept] : adding ? before : []));
                                             setAnchor({ rowIndex, dateIndex });
                                             setFocus({ rowIndex, dateIndex });
                                             setCommitted(null);
@@ -1524,7 +1554,10 @@ export function InventoryGrid({
 
       {selection && (
         <InventorySidePanel
+          // A new pick is a new panel: its boxes start from what that pick holds.
+          key={selection.parts.length ? selection.parts.map((part) => `${part.slotIds.join(",")}@${dayKey(part.checkIn)}-${dayKey(part.checkOut)}`).join("|") : `${selection.slotIds.join(",")}@${dayKey(selection.checkIn)}-${dayKey(selection.checkOut)}`}
           eventId={eventId}
+          parts={selection.parts}
           slotIds={selection.slotIds}
           checkIn={selection.checkIn}
           checkOut={selection.checkOut}

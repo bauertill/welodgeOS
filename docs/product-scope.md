@@ -4870,6 +4870,12 @@ is drawn up) and the request's rate cards' selling rates. Clicking one fills in 
 its currency. The same room type comes first; the hotel's other room types follow, named
 and outlined dashed, since a room swapped late (one meeting room for another) keeps the
 rate agreed for the first.
+**The hotel's quoted rates, the same on the supplier side** (the owner, 2026-12-09: "Can we
+have the same function on the acquisition side as well?"). Under *We pay, per night* the panel
+lists the rates in the hotel's quotations for the event (§3.10) — every one but a declined
+one, *"USOPC Request · 06 Feb 2026, accepted"* — the same room type first, then the hotel's
+others dashed, accepted quotations before the rest, a day-charged line marked *(per day)*.
+Clicking one fills in the buying price and its currency.
 **Amending is just changing what differs** (Ami's feedback, 2026-10-25): when every
 selected night already is what the action makes it — bought, or blocked or sold to the
 chosen client — the panel says so ("These nights already are this. Change what you need…"),
@@ -4905,6 +4911,22 @@ that one night, since nobody checks in and out on the same day. So that a stay c
 the window's own check-out day, the sheet has one column more than it has nights: the day
 after the last night, in lighter grey. Nothing is drawn in it except the CO of stays that
 leave that day.
+
+**One click takes the whole stay; a double click one night** (the owner, 2026-12-09: "where
+there are already entries, it's rare to change only a few nights"). Clicking a night that is
+part of a stay — sold, blocked, requested, bought, on option, being negotiated — selects that
+room's whole stay as drawn (within the dates shown), check-out day included; clicking a blank
+night selects that night. **Double-click** takes just the night clicked. Dragging works as
+before.
+
+**⌘ (Ctrl on Windows) adds to the selection, as in Excel** (the owner, 2026-12-09). Hold ⌘ and
+click or drag elsewhere — another room, other dates — and what was picked stays picked; the
+panel stays open and the sheet behind it can be clicked while ⌘ is held. Rooms picked on the
+same dates are one stay of several rooms. Picked on **different dates**, the panel lists each
+stay with its own dates (*1 room · 10 Jul – 29 Jul · 19 nights*), its dates cannot be edited and
+*Different rates for different dates* is not offered; the change is applied to each stay on
+its own dates, the same way, each its own line in *What changed*. If one is refused, the ones
+before it stay done and the panel says how many.
 
 **Blank cells and extending.** A selection may include blank cells — rooms with nothing on
 them yet, or nights past the end of a stay. Any change — sell, block, buy, take an option —
@@ -6327,6 +6349,8 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.2 Exposure report | **Built** | Short, long and deadline exposure, valued per currency |
 | §5.3 Availability | **Built** | The conservative figure is the headline on both the Position and Properties tabs; the optimistic one only shows as a note when it differs |
 | §5.4 Stock sheet | **Built** | Client filter offers only the clients on the sheet (2026-11-18). A date-grid of blocks — one per client and status, labelled with check-in, check-out and rooms, CO on the check-out day, a summary on hover — edited by selecting a rectangle of nights, which scrolls the sheet when dragged past an edge. Dates and rooms stay pinned while scrolling — the hotel and room type lines too, with their rooms available and Select all (2026-11-11); the sheet opens wide enough for every night with anything on it and grows two weeks at a time when scrolled sideways to an edge (2026-11-11); the date window is remembered per event, per browser. Rooms available — a room counts when at least half its nights in view are ours and unsold, blocks counted as free — in total and per hotel and room type. Look out for counts issues (one per client, state and hotel), not room-nights, and clicking one shows only those. Rooms can be extended into new nights from a selection, as one all-or-nothing step, for contracted room types |
+| §5.4 Selecting on the stock sheet | **Built** (2026-12-09) | One click on a stay selects that room's whole stay; a double click one night; ⌘/Ctrl adds other rooms or dates to the selection, stays on different dates changed each on its own dates |
+| §5.4 Quoted rates to pick from | **Built** (2026-12-09) | Under *We pay, per night*, the hotel's quoted rates for the event (not declined), the same room type first; a click fills in price and currency |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
 | §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it |
