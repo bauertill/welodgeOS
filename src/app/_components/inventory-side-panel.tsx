@@ -12,6 +12,7 @@ import {
   Textarea,
 } from "~/app/_components/form";
 import { formatDay, formatMoney } from "~/lib/format";
+import { belowCost } from "~/lib/position";
 import { dayKey, nightsBetween, parseDay } from "~/lib/dates";
 import {
   acquisitionLabels,
@@ -374,6 +375,30 @@ export function InventorySidePanel({
   });
 
   const shows = (field: string) => actionFields[action].includes(field);
+
+  // Priced below cost (the owner 2026-12-09): what is typed, else what the nights say — the dearest
+  // buying price against the cheapest selling one — warned of before saving, never refused.
+  const typedCents = (text: string) => {
+    const value = Number(text.replace(/[\s',]/g, ""));
+    return text.trim() && Number.isFinite(value) ? Math.round(value * 100) : null;
+  };
+  const recordedBuy = known.filter((cell) => cell.buyPriceCents !== null && cell.buyCurrency);
+  const recordedSell = known.filter((cell) => cell.sellPriceCents !== null && cell.sellCurrency && cell.salesState !== "NONE" && cell.salesState !== "CANCELLED");
+  const dearest = recordedBuy.sort((a, b) => b.buyPriceCents! - a.buyPriceCents!)[0];
+  const cheapest = recordedSell.sort((a, b) => a.sellPriceCents! - b.sellPriceCents!)[0];
+  const typedBuy = shows("buyPrice") && !periodsMode ? typedCents(buyPrice) : null;
+  const typedSell = shows("sellPrice") && !periodsMode ? typedCents(sellPrice) : null;
+  const lossWarning = belowCost({
+    buyPriceCents: typedBuy ?? dearest?.buyPriceCents ?? null,
+    buyCurrency: typedBuy !== null ? buyCurrency : (dearest?.buyCurrency ?? null),
+    sellPriceCents: typedSell ?? cheapest?.sellPriceCents ?? null,
+    sellCurrency: typedSell !== null ? sellCurrency : (cheapest?.sellCurrency ?? null),
+  });
+  const lossBox = lossWarning && (typedBuy !== null || typedSell !== null) && (
+    <p role="alert" className="mt-2 rounded-lg bg-[#fff6e0] px-3 py-2 text-[13px] text-[#7a5600]">
+      ⚠️ {lossWarning}. Check the prices before you save — you can still save it as it is.
+    </p>
+  );
   const nullableDay = (value: string | null | undefined) => (value === undefined ? undefined : value === null ? null : parseDay(value));
   /** A price and its currency: sent only when either changed, and cleared together. */
   const price = (side: "buy" | "sell", amount: string, currency: string, startAmount: string, startCurrency: string) => {
@@ -832,6 +857,7 @@ export function InventorySidePanel({
                 </button>
               )}
               <FieldProblem message={fieldErrors.buyPrice} />
+              {lossBox}
             </div>
           )}
 
@@ -915,6 +941,7 @@ export function InventorySidePanel({
                 </button>
               )}
               <FieldProblem message={fieldErrors.sellPrice} />
+              {lossBox}
             </div>
           )}
 
@@ -1075,6 +1102,17 @@ function Recorded({ cells, partly = false }: { cells: SelectedCell[]; partly?: b
         {line("Sales Manager", (cell) => cell.salesOwner)}
         {line("Client notes", (cell) => cell.salesNotes)}
       </dl>
+      {(() => {
+        // Already priced below cost: said here as on the sheet (the owner 2026-12-09).
+        const losing = cells.filter((cell) => cell.salesState !== "NONE" && cell.salesState !== "CANCELLED" && belowCost(cell));
+        if (!losing.length) return null;
+        return (
+          <p className="rounded-md bg-[#fdeef2] px-2.5 py-2 text-[#a3244a]">
+            ⚠️ {belowCost(losing[0]!)}
+            {cells.length > 1 ? ` (${losing.length} of ${cells.length} nights)` : ""}.
+          </p>
+        );
+      })()}
     </div>
   );
 }

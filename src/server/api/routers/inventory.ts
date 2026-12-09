@@ -1176,6 +1176,10 @@ export const inventoryRouter = createTRPCRouter({
             dueDate: record.dueDate,
             clientName: record.clientName,
             requestedBy: record.requestedBy.map((r) => r.name),
+            buyPriceCents: record.buyPriceCents,
+            buyCurrency: record.buyCurrency,
+            sellPriceCents: record.sellPriceCents,
+            sellCurrency: record.sellCurrency,
           }),
         };
       }
@@ -1205,6 +1209,10 @@ export const inventoryRouter = createTRPCRouter({
           dueDate: record.dueDate,
           clientName: record.clientName,
           requestedBy: record.requestedBy.map((r) => r.name),
+          buyPriceCents: record.buyPriceCents,
+          buyCurrency: record.buyCurrency,
+          sellPriceCents: record.sellPriceCents,
+          sellCurrency: record.sellCurrency,
         });
         const side = night.date < input.checkIn ? edges.before : edges.after;
         side[night.slotId] = {
