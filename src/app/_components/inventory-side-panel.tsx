@@ -298,6 +298,11 @@ export function InventorySidePanel({
     { salesRequestId: chosenRequest, slotIds: [...new Set(cells.map((cell) => cell.key.split("|")[0]!))] },
     { enabled: Boolean(chosenRequest) && forRequest && cells.length > 0 },
   );
+  // What the hotel quoted for these rooms — the same, on the supplier side (the owner, 2026-12-09).
+  const quoted = api.quotation.quotedRates.useQuery(
+    { eventId, slotIds: [...new Set([...slotIds, ...cells.map((cell) => cell.key.split("|")[0]!)])] },
+    { enabled: slotIds.length > 0 },
+  );
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   // Different rates for different dates — a pre rate, the event rate, a post
@@ -911,6 +916,33 @@ export function InventorySidePanel({
                     </Select>
                   </div>
                 </Field>
+              )}
+              {!periodsMode && (quoted.data?.length ?? 0) > 0 && (
+                <div className="mt-2">
+                  <span className="text-ink-500 block text-xs font-light">Quoted by the hotel — click one to use it:</span>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {quoted.data!.map((rate) => (
+                      <button
+                        key={`${rate.cents}|${rate.currency}|${rate.room}|${rate.from}`}
+                        type="button"
+                        onClick={() => {
+                          setBuyPrice((rate.cents / 100).toFixed(2));
+                          setBuyCurrency(rate.currency);
+                        }}
+                        title={`${rate.room} — ${rate.from}`}
+                        className={`rounded-lg border px-2 py-1 text-left text-xs hover:border-brand-400 hover:bg-brand-50 ${
+                          rate.sameRoom ? "border-brand-200 bg-white" : "border-ink-200 border-dashed bg-white"
+                        }`}
+                      >
+                        <span className="text-ink-900 font-medium">{formatMoney(rate.cents, rate.currency)}</span>
+                        <span className="text-ink-500 block max-w-56 truncate font-light">
+                          {rate.sameRoom ? "" : `${rate.room} · `}
+                          {rate.from}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
               {periodsAllowed && (
                 <button
