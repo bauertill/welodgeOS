@@ -59,7 +59,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
       if (property && row.propertyId !== property) return false;
       if (client && row.client !== client) return false;
       if (words) {
-        const text = [row.property, row.town, row.client, row.roomType, row.unit, row.arrivalFlight, row.notes, ...row.guests.map((guest) => `${guest.name} ${guest.email ?? ""}`)].join(" ").toLowerCase();
+        const text = [row.property, row.town, row.client, row.roomType, row.unit, row.notes, ...row.guests.map((guest) => `${guest.name} ${guest.email ?? ""} ${guest.airport ?? ""} ${guest.flight ?? ""}`)].join(" ").toLowerCase();
         if (!text.includes(words)) return false;
       }
       if (!range) return true;
@@ -114,24 +114,17 @@ export function OpsOverview({ eventId }: { eventId: string }) {
       "Ends early because",
       "Occupancy",
       "Cleaning",
-      "Arrival flight",
-      "Landing time",
-      "Guest 1",
-      "Gender",
-      "Email",
-      "Guest 2",
-      "Gender",
-      "Email",
-      "Guest 3",
-      "Gender",
-      "Email",
+      ...[1, 2, 3].flatMap((n) => [`Guest ${n}`, "Gender", "Email", "Airport", "Flight No.", "Landing Time"]),
       "Notes",
     ];
-    const guestCells = (row: Row, i: number) => [row.guests[i]?.name ?? null, row.guests[i]?.gender ?? null, row.guests[i]?.email ?? null];
+    const guestCells = (row: Row, i: number) => {
+      const guest = row.guests[i];
+      return [guest?.name ?? null, guest?.gender ?? null, guest?.email ?? null, guest?.airport ?? null, guest?.flight ?? null, guest?.lands ?? null];
+    };
     const file = await workbook([
       {
         name: "Overview",
-        widths: [14, 28, 14, 16, 18, 10, 12, 12, 8, 12, 12, 8, 22, 9, 12, 12, 10, 22, 7, 26, 22, 7, 26, 22, 7, 26, 36],
+        widths: [14, 28, 14, 16, 18, 10, 12, 12, 8, 12, 12, 8, 22, 9, 12, ...[1, 2, 3].flatMap(() => [22, 7, 26, 9, 11, 10]), 36],
         rows: [
           header,
           ...shown.map((row) =>
@@ -151,8 +144,6 @@ export function OpsOverview({ eventId }: { eventId: string }) {
             row.endReason,
             row.occupancy || null,
             row.cleaning,
-            row.arrivalFlight,
-            row.arrivalTime,
             ...guestCells(row, 0),
             ...guestCells(row, 1),
             ...guestCells(row, 2),
@@ -225,7 +216,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
             </option>
           ))}
         </Select>
-        <Input className="w-56 py-1 text-[13px]" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Guest, flight, room…" />
+        <Input className="w-56 py-1 text-[13px]" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Guest, flight, airport, room…" />
         <button type="button" onClick={() => void download()} disabled={!shown.length} className="text-brand-700 ml-auto text-[12px] hover:underline disabled:opacity-40">
           ⬇ Excel of these {shown.length}
         </button>
@@ -246,8 +237,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
                 <th className="px-3 py-2 font-medium">Room</th>
                 <th className="px-3 py-2 font-medium">Contracted</th>
                 <th className="px-3 py-2 font-medium">Actual</th>
-                <th className="px-3 py-2 font-medium">Guests</th>
-                <th className="px-3 py-2 font-medium">Flight · lands</th>
+                <th className="px-3 py-2 font-medium">Guests · arriving</th>
                 <th className="px-3 py-2 font-medium">Cleaning</th>
                 <th className="px-3 py-2 font-medium">Notes</th>
               </tr>
@@ -302,20 +292,20 @@ export function OpsOverview({ eventId }: { eventId: string }) {
                             {guest.name}
                             {guest.gender && <span className="text-ink-500 text-[12px] font-light"> · {guest.gender}</span>}
                             {guest.email && <span className="text-ink-500 block text-[11px] font-light">{guest.email}</span>}
+                            {/* Each guest's own arrival — the flight number first, to follow a delay (2026-12-09). */}
+                            {guest.airport || guest.flight || guest.lands ? (
+                              <span className="block text-[12px] whitespace-nowrap">
+                                ✈ {guest.flight && <span className="font-medium">{guest.flight}</span>}
+                                {guest.airport && <span className="text-ink-600">{guest.flight ? " · " : ""}{guest.airport}</span>}
+                                {guest.lands && <span className="text-ink-500 font-light"> · lands {guest.lands}</span>}
+                              </span>
+                            ) : (
+                              <span className="text-ink-400 block text-[11px] font-light">no flight yet</span>
+                            )}
                           </p>
                         ))
                       ) : (
                         <span className="text-ink-400">No names yet</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {row.arrivalFlight || row.arrivalTime ? (
-                        <>
-                          <span className="text-ink-900 font-medium">{row.arrivalFlight ?? "—"}</span>
-                          {row.arrivalTime && <span className="text-ink-500 block text-[12px] font-light">lands {row.arrivalTime}</span>}
-                        </>
-                      ) : (
-                        <span className="text-ink-400">—</span>
                       )}
                     </td>
                     <td className="text-ink-700 px-3 py-2 text-[12px]">{row.cleaning ?? ""}</td>

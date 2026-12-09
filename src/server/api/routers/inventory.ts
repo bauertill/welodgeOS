@@ -24,7 +24,7 @@ import { guestName, isPlaceholderName } from "~/lib/rooming";
 import { readinessOf } from "~/lib/inspections";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { ensureBlockTasks } from "~/server/block-task";
-import { settleExtensions } from "~/server/rooming";
+import { guestsOf, settleExtensions } from "~/server/rooming";
 import { settleAcquireTasks } from "~/server/acquire";
 import {
   axisOf,
@@ -1230,7 +1230,7 @@ export const inventoryRouter = createTRPCRouter({
       const stays = shownSlots.length
         ? await ctx.db.roomingStay.findMany({
             where: { slotId: { in: shownSlots }, removedAt: null, checkIn: { lt: input.checkOut }, checkOut: { gt: input.checkIn } },
-            select: { slotId: true, checkIn: true, checkOut: true, guests: true, arrival: true, arrivalFlight: true, guestLinkSentAt: true, checkedInAt: true, checkedOutAt: true, keyHandedOver: true, passports: true },
+            select: { slotId: true, checkIn: true, checkOut: true, guests: true, guestLinkSentAt: true, checkedInAt: true, checkedOutAt: true, keyHandedOver: true, passports: true },
             orderBy: { checkIn: "asc" },
           })
         : [];
@@ -1268,7 +1268,8 @@ export const inventoryRouter = createTRPCRouter({
             .map((guest) => guestName({ firstName: guest.firstName ?? "", lastName: guest.lastName ?? "" }))
             // "TBC", "Empty": nobody named (the owner, 2026-12-09).
             .filter((name) => !isPlaceholderName(name)),
-          arrival: [stay.arrivalFlight, stay.arrival].filter(Boolean).join(" ") || null,
+          // Each guest's flight, as they may fly in apart (2026-12-09).
+          arrival: [...new Set(guestsOf(stay.guests).map((guest) => [guest.flight, guest.lands].filter(Boolean).join(" ")).filter(Boolean))].join(", ") || null,
         }))
         .filter((stay) => stay.names.length > 0);
 

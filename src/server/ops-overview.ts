@@ -34,9 +34,8 @@ export type OverviewRow = {
   occupancy: number;
   capacity: number;
   cleaning: string | null;
-  guests: { name: string; gender: string | null; email: string | null; nationality: string | null }[];
-  arrivalFlight: string | null;
-  arrivalTime: string | null;
+  /** Each guest, with their own arrival — guests sharing a room may fly in apart (2026-12-09). */
+  guests: { name: string; gender: string | null; email: string | null; nationality: string | null; airport: string | null; flight: string | null; lands: string | null }[];
   /** Why the stay ends before the booking does, when the rooming list says. */
   endReason: string | null;
   notes: string | null;
@@ -132,9 +131,15 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
       contracted: run ? span(run.checkIn, run.checkOut) : null,
       actual: span(stay.checkIn, stay.checkOut),
       occupancy: guests.length,
-      guests: guests.map((guest) => ({ name: guestName(guest), gender: guest.gender ?? null, email: guest.email ?? null, nationality: guest.nationality ?? null })),
-      arrivalFlight: stay.arrivalFlight,
-      arrivalTime: stay.arrival,
+      guests: guests.map((guest) => ({
+        name: guestName(guest),
+        gender: guest.gender ?? null,
+        email: guest.email ?? null,
+        nationality: guest.nationality ?? null,
+        airport: guest.airport ?? null,
+        flight: guest.flight ?? null,
+        lands: guest.lands ?? null,
+      })),
       endReason: endReasonLabel(stay.endReason),
       notes: stay.notes,
       checkedInAt: stay.checkedInAt,
@@ -157,8 +162,6 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
         actual: null,
         occupancy: 0,
         guests: [],
-        arrivalFlight: null,
-        arrivalTime: null,
         endReason: null,
         notes: null,
         checkedInAt: null,

@@ -7,7 +7,7 @@ import { Popup } from "~/app/_components/popup";
 import { Card } from "~/app/_components/ui";
 import { parseDay } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
-import { changeCount, endsEarly, isExtraKey, isPlaceholderName, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason } from "~/lib/rooming";
+import { arrivalOf, changeCount, endsEarly, isExtraKey, isPlaceholderName, travelFields, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason, type TravelKey } from "~/lib/rooming";
 import { cellDate, cellText, readSheetFile, type Cell, type ReadSheet } from "~/lib/sheet-read";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
@@ -39,7 +39,7 @@ function useRooming(mode: Mode) {
   const saveLink = api.rooming.saveStayByLink.useMutation({ onSuccess: refresh });
   const removeTeam = api.rooming.removeStay.useMutation({ onSuccess: refresh });
   const removeLink = api.rooming.removeStayByLink.useMutation({ onSuccess: refresh });
-  type StayFields = { id?: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; arrival: string; arrivalFlight: string; endReason?: StayEndReason | null; notes: string };
+  type StayFields = { id?: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; endReason?: StayEndReason | null; notes: string };
   return {
     data: (mode.salesRequestId ? team.data : shared.data) as (Omit<List, "token" | "madeAt"> & Partial<Pick<List, "token" | "madeAt">>) | undefined,
     error: mode.token ? shared.error : team.error,
@@ -209,7 +209,6 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
               <span>{property.rooms.every((room) => room.oneBed) ? "Partner" : property.rooms.some((room) => room.oneBed) ? "Sharing with / partner" : "Sharing with"}</span>
               <span>From</span>
               <span>To</span>
-              <span>Flight · landing</span>
               <span>Notes</span>
               <span />
             </div>
@@ -224,7 +223,7 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
 }
 
 /** The columns of a stay's line, from md up. */
-const lineGrid = "md:grid md:grid-cols-[minmax(9rem,1.2fr)_minmax(9rem,1.2fr)_9rem_9rem_minmax(7rem,0.8fr)_minmax(7rem,1fr)_3.5rem] md:items-start md:gap-2";
+const lineGrid = "md:grid md:grid-cols-[minmax(11rem,1.3fr)_minmax(11rem,1.3fr)_9rem_9rem_minmax(7rem,1fr)_3.5rem] md:items-start md:gap-2";
 
 function ClientRoom({ room, rooming, fields }: { room: Room; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const free = freeStretch(room);
@@ -266,20 +265,40 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
   const box = "w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-[14px] text-ink-900 outline-none placeholder:text-ink-300 focus:border-brand-400 focus:ring-2 focus:ring-brand-400/15";
   const label = "text-ink-500 mb-0.5 block text-[11px] md:sr-only";
   const setName = (i: number, value: string) => setDraft({ ...draft, names: draft.names.map((one, j) => (j === i ? value : one)) });
+  const small = "border-ink-200 placeholder:text-ink-300 focus:border-brand-400 min-w-0 rounded-md border bg-white px-2 py-1 text-[12px] outline-none";
+  const setDetail = (i: number, key: string, value: string) => setDraft({ ...draft, details: draft.details.map((one, j) => (j === i ? { ...one, [key]: value } : one)) });
+  // Under each name: the details the list asks for, then the guest's own arrival — airport, flight, landing
+  // time — as guests sharing a room may fly in apart (the owner, 2026-12-09).
   const details = (i: number) =>
-    fields.length > 0 && draft.names[i]?.trim() ? (
-      <div className="mt-1 grid grid-cols-2 gap-1">
-        {fields.map((field) => (
-          <input
-            key={field.key}
-            value={draft.details[i]?.[field.key] ?? ""}
-            onChange={(e) => setDraft({ ...draft, details: draft.details.map((one, j) => (j === i ? { ...one, [field.key]: e.target.value } : one)) })}
-            placeholder={field.label}
-            aria-label={`${field.label} — ${draft.names[i]}`}
-            className="border-ink-200 placeholder:text-ink-300 focus:border-brand-400 rounded-md border bg-white px-2 py-1 text-[12px] outline-none"
-          />
-        ))}
-      </div>
+    draft.names[i]?.trim() ? (
+      <>
+        {fields.length > 0 && (
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            {fields.map((field) => (
+              <input
+                key={field.key}
+                value={draft.details[i]?.[field.key] ?? ""}
+                onChange={(e) => setDetail(i, field.key, e.target.value)}
+                placeholder={field.label}
+                aria-label={`${field.label} — ${draft.names[i]}`}
+                className={small}
+              />
+            ))}
+          </div>
+        )}
+        <div className="mt-1 grid grid-cols-[1fr_1.2fr_0.9fr] gap-1" title="Arriving — the flight number above all, so we can follow a delay">
+          {travelFields.map((field) => (
+            <input
+              key={field.key}
+              value={draft.details[i]?.[field.key] ?? ""}
+              onChange={(e) => setDetail(i, field.key, e.target.value)}
+              placeholder={field.key === "airport" ? "✈ Airport" : field.placeholder}
+              aria-label={`${field.label} — ${draft.names[i]}`}
+              className={small}
+            />
+          ))}
+        </div>
+      </>
     ) : null;
   const extra = stay && stay.extraNights > 0;
   return (
@@ -334,14 +353,6 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
         <input type="date" value={draft.checkOut} onChange={(e) => setDraft({ ...draft, checkOut: e.target.value })} aria-label="To" className={box} />
       </div>
       <div>
-        <label className={label}>Arriving — flight and landing time</label>
-        {/* The flight number first: with it we can follow a delay (the owner, 2026-12-09). */}
-        <div className="grid grid-cols-[1.3fr_1fr] gap-1">
-          <input value={draft.arrivalFlight} onChange={(e) => setDraft({ ...draft, arrivalFlight: e.target.value })} placeholder="Flight no." aria-label="Flight number" className={`${box} px-2`} />
-          <input value={draft.arrival} onChange={(e) => setDraft({ ...draft, arrival: e.target.value })} placeholder="Lands" aria-label="Landing time" className={`${box} px-2`} />
-        </div>
-      </div>
-      <div>
         <label className={label}>Notes</label>
         <input value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} aria-label="Notes" className={box} />
       </div>
@@ -370,10 +381,10 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
           </button>
         )}
       </div>
-      {!nobody(draft.names) && <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} className="col-span-2 md:col-span-7" team={false} />}
-      {nobody(draft.names) && <p className="col-span-2 text-xs text-[#8a4b00] md:col-span-7">{nobodyNote(draft.names, false)}</p>}
+      {!nobody(draft.names) && <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} className="col-span-2 md:col-span-6" team={false} />}
+      {nobody(draft.names) && <p className="col-span-2 text-xs text-[#8a4b00] md:col-span-6">{nobodyNote(draft.names, false)}</p>}
       {(problem ?? extra) && (
-        <p className={`col-span-2 text-xs md:col-span-7 ${problem ? "text-[#c03654]" : "text-[#2a4f9c]"}`}>
+        <p className={`col-span-2 text-xs md:col-span-6 ${problem ? "text-[#c03654]" : "text-[#2a4f9c]"}`}>
           {problem ??
             `You asked for ${stay!.extraNights} extra night${stay!.extraNights === 1 ? "" : "s"} (${stay!.extra.map((run) => range(run.checkIn, run.checkOut)).join(", ")}) beyond your booking — we are getting them for you and will confirm.`}
         </p>
@@ -440,11 +451,11 @@ function RoomsTable({ rooms, team, rooming, fields }: { rooms: Room[]; team: boo
             {Array.from({ length: columns }, (_, i) => (
               <th key={i} className={th}>
                 {columns === 1 ? "Guest — full name" : `Guest ${i + 1}${i === 0 ? " — full name" : ""}`}
-                {fields.length > 0 && <span className="text-ink-400 block text-[10px] font-light normal-case">with {fields.map((field) => field.label.toLowerCase()).join(", ")}</span>}
+                <span className="text-ink-400 block text-[10px] font-light normal-case">
+                  with {[...fields.map((field) => field.label.toLowerCase()), "airport · Flight No. · Landing Time"].join(", ")}
+                </span>
               </th>
             ))}
-            <th className={th}>Flight</th>
-            <th className={th}>Lands</th>
             <th className={th}>Notes</th>
             <th className={th} aria-label="Actions" />
           </tr>
@@ -671,7 +682,7 @@ const splitName = (full: string) => {
   return words.length <= 1 ? { firstName: words[0] ?? "", lastName: "" } : { firstName: words.slice(0, -1).join(" "), lastName: words.at(-1)! };
 };
 
-type Details = Partial<Record<RoomingExtraKey, string>>;
+type Details = Partial<Record<RoomingExtraKey | TravelKey, string>>;
 
 /**
  * A stay being typed — or a room's empty line: the draft, kept in step with
@@ -696,9 +707,8 @@ function useStayDraft({
     checkIn: stay?.checkIn ?? start?.checkIn ?? "",
     checkOut: stay?.checkOut ?? start?.checkOut ?? "",
     names: Array.from({ length: columns }, (_, i) => (stay?.guests[i] ? name(stay.guests[i]) : "")),
-    details: Array.from({ length: columns }, (_, i) => Object.fromEntries(fields.map((field) => [field.key, stay?.guests[i]?.[field.key] ?? ""])) as Details),
-    arrival: stay?.arrival ?? "",
-    arrivalFlight: stay?.arrivalFlight ?? "",
+    // The extra details the list asks for, and each guest's own arrival — always (2026-12-09).
+    details: Array.from({ length: columns }, (_, i) => Object.fromEntries([...fields, ...travelFields].map((field) => [field.key, stay?.guests[i]?.[field.key] ?? ""])) as Details),
     endReason: (stay?.endReason ?? "") as StayEndReason | "",
     notes: stay?.notes ?? "",
   });
@@ -724,7 +734,7 @@ function useStayDraft({
     setState("saving");
     setProblem(null);
     rooming
-      .save({ id: stay?.id, slotId: room.slotId, checkIn: draft.checkIn, checkOut: draft.checkOut, guests, arrival: draft.arrival, arrivalFlight: draft.arrivalFlight, endReason: endsEarly(room, { id: stay?.id, ...draft }) ? draft.endReason || null : null, notes: draft.notes })
+      .save({ id: stay?.id, slotId: room.slotId, checkIn: draft.checkIn, checkOut: draft.checkOut, guests, endReason: endsEarly(room, { id: stay?.id, ...draft }) ? draft.endReason || null : null, notes: draft.notes })
       .then(() => setState("saved"))
       .catch((error: unknown) => {
         setState("idle");
@@ -811,7 +821,7 @@ function SheetRow({
                   aria-label={`Guest ${i + 1}`}
                   className={input}
                 />
-                {fields.length > 0 && (value.trim() || draft.details[i]?.[fields[0]!.key]) && (
+                {value.trim() && (
                   <div className="space-y-0.5 pb-1">
                     {fields.map((field) => (
                       <input
@@ -824,6 +834,20 @@ function SheetRow({
                         className={small}
                       />
                     ))}
+                    {/* Each guest's own arrival — they may fly in apart (the owner, 2026-12-09). */}
+                    <div className="grid grid-cols-[1fr_1.2fr_0.9fr] gap-0.5">
+                      {travelFields.map((field) => (
+                        <input
+                          key={field.key}
+                          value={draft.details[i]?.[field.key] ?? ""}
+                          disabled={removed}
+                          onChange={(e) => setDraft({ ...draft, details: draft.details.map((one, j) => (j === i ? { ...one, [field.key]: e.target.value } : one)) })}
+                          placeholder={field.key === "airport" ? "✈ Airport" : field.placeholder}
+                          aria-label={`Guest ${i + 1} ${field.label}`}
+                          className={`${small} min-w-0`}
+                        />
+                      ))}
+                    </div>
                   </div>
                 )}
               </>
@@ -832,12 +856,6 @@ function SheetRow({
             )}
           </td>
         ))}
-        <td className={cell}>
-          <input value={draft.arrivalFlight} disabled={removed} onChange={(e) => setDraft({ ...draft, arrivalFlight: e.target.value })} placeholder={!stay ? "e.g. BA 283" : ""} aria-label="Flight number" className={`${input} w-24`} />
-        </td>
-        <td className={cell}>
-          <input value={draft.arrival} disabled={removed} onChange={(e) => setDraft({ ...draft, arrival: e.target.value })} placeholder={!stay ? "e.g. 14:30" : ""} aria-label="Landing time" className={`${input} w-20`} />
-        </td>
         <td className={cell}>
           <input value={draft.notes} disabled={removed} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} aria-label="Notes" className={input} />
         </td>
@@ -870,7 +888,7 @@ function SheetRow({
       {(message ?? flag ?? (early || placeholder || null)) && (
         <tr className={`${tone} ${last ? "border-ink-200/60 border-b" : ""}`} data-stay={rowId} onBlur={onBlur}>
           <td className="bg-white" />
-          <td colSpan={columns + 6} className="px-3 pb-2 text-xs">
+          <td colSpan={columns + 4} className="px-3 pb-2 text-xs">
             {!placeholder && <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} team={team} />}
             {placeholder && <p className="mb-1 font-medium text-[#8a4b00]">{nobodyNote(draft.names, team)}</p>}
             {message &&
@@ -936,7 +954,7 @@ function EndReasonPicker<D extends { checkIn: string; checkOut: string; endReaso
 
 // --- Reading the client's own spreadsheet -------------------------------------------
 
-type Field = "name" | "firstName" | "lastName" | "name2" | "checkIn" | "checkOut" | "property" | "roomType" | "roomNumber" | "group" | "arrivalFlight" | "arrival" | "notes" | RoomingExtraKey;
+type Field = "name" | "firstName" | "lastName" | "name2" | "checkIn" | "checkOut" | "property" | "roomType" | "roomNumber" | "group" | "airport" | "flight" | "lands" | "notes" | RoomingExtraKey;
 const fields: { key: Field; label: string; hint?: string; guess: RegExp | RegExp[] }[] = [
   { key: "name", label: "Guest — full name", guess: /^(guest|name|full ?name|guest ?name|passenger|participant|athlete|delegate|person)( ?1)?$/i },
   { key: "firstName", label: "First name", guess: /first|given|vorname|pr[ée]nom/i },
@@ -953,8 +971,10 @@ const fields: { key: Field; label: string; hint?: string; guess: RegExp | RegExp
     hint: "Rows with the same value are the same room: on the same dates they share it, on other dates they follow each other in it. Blank rows under a line belong to it.",
     guess: /^apt\b|^apt\.? ?#|^#$|^no\.?$|share|group|pair|booking ?(ref|id)|room ?share|our room/i,
   },
-  { key: "arrivalFlight", label: "Arriving flight number", guess: /^(arrival ?|arriving ?|inbound ?)?flight( ?(no|nr|number|#))?\.?$/i },
-  { key: "arrival", label: "Landing / arrival time", guess: /^eta\b|arrival ?time|landing|^time$/i },
+  // Each guest's own arrival (2026-12-09): the airport, the flight number, the landing time.
+  { key: "airport", label: "Arrival airport", guess: /^(arrival |arriving |inbound )?airport( code)?$|^(arr(ival)? )?(iata|apt)$/i },
+  { key: "flight", label: "Arrival flight number", guess: /^(arrival ?|arriving ?|inbound ?|arr\.? ?)?flight( ?(no|nr|number|#))?\.?$/i },
+  { key: "lands", label: "Landing / arrival time", guess: /^eta\b|arrival ?time|landing|^time$/i },
   { key: "notes", label: "Notes", guess: /note|comment|remark|special|request/i },
   // The extra details, offered when the list asks for them.
   { key: "gender", label: "Gender", guess: /^(gender|sex)$/i },
@@ -1055,6 +1075,8 @@ function ImportSheet({ mode, year, multipleProperties, extras, onClose }: { mode
       // The row's details are its first guest's.
       if (guests[0]) for (const extra of extras) if (text(row, extra.key)) guests[0][extra.key] = text(row, extra.key)!;
       if (text(row, "name2")) guests.push(splitName(text(row, "name2")!));
+      // The row's arrival is its guests' — a second name on the row travels with the first.
+      for (const guest of guests) for (const field of travelFields) if (text(row, field.key)) guest[field.key] = text(row, field.key)!;
       const named = guests.filter((guest) => guest.firstName || guest.lastName);
       // A row with no one on it — a second contract line, a spacer — only sets what follows.
       if (!named.length) continue;
@@ -1076,8 +1098,7 @@ function ImportSheet({ mode, year, multipleProperties, extras, onClose }: { mode
         roomType: here.roomType,
         roomNumber: here.roomNumber,
         roomKey,
-        ...(map.arrival !== undefined && { arrival: text(row, "arrival") }),
-        ...(map.arrivalFlight !== undefined && { arrivalFlight: text(row, "arrivalFlight") }),
+        travel: travelFields.some((field) => map[field.key] !== undefined),
         ...(map.notes !== undefined && { notes: text(row, "notes") }),
       };
       out.push(item);
@@ -1561,8 +1582,7 @@ function VersionPopup({ version, client, onClose }: { version: Version; client: 
                   <th className="py-1.5 pr-3 font-medium">Room</th>
                   <th className="py-1.5 pr-3 font-medium">Guests</th>
                   <th className="py-1.5 pr-3 font-medium">Dates</th>
-                  <th className="py-1.5 pr-3 font-medium">Flight</th>
-                  <th className="py-1.5 pr-3 font-medium">Lands</th>
+                  <th className="py-1.5 pr-3 font-medium">Arriving</th>
                   <th className="py-1.5 font-medium">Notes</th>
                 </tr>
               </thead>
@@ -1575,8 +1595,7 @@ function VersionPopup({ version, client, onClose }: { version: Version; client: 
                       <td className="py-1.5 pr-3">{stay.room}</td>
                       <td className="text-ink-900 py-1.5 pr-3">{stay.guests.map(name).filter(Boolean).join(", ") || "—"}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{range(stay.checkIn, stay.checkOut)}</td>
-                      <td className="py-1.5 pr-3">{stay.arrivalFlight ?? ""}</td>
-                      <td className="py-1.5 pr-3">{stay.arrival ?? ""}</td>
+                      <td className="py-1.5 pr-3">{stay.guests.map((guest) => arrivalOf(guest)).filter(Boolean).join("; ")}</td>
                       <td className="py-1.5">{stay.notes ?? ""}</td>
                     </tr>
                   ))}

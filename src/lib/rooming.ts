@@ -17,7 +17,32 @@ export const roomingExtraFields = [
 export type RoomingExtraKey = (typeof roomingExtraFields)[number]["key"];
 export const isExtraKey = (key: string): key is RoomingExtraKey => roomingExtraFields.some((field) => field.key === key);
 
-export type Guest = { firstName: string; lastName: string } & Partial<Record<RoomingExtraKey, string>>;
+/**
+ * Each guest's own arrival — always asked, and per guest, as guests sharing a room may fly in apart
+ * (the owner, 2026-12-09: "guests can have different flights. And airport is important as well").
+ * The flight number above all: with it a delay can be followed.
+ */
+export const travelFields = [
+  { key: "airport", label: "Airport", placeholder: "Airport", max: 60 },
+  // Named so by the owner, 2026-12-09: "make it Flight No. & Landing Time".
+  { key: "flight", label: "Flight No.", placeholder: "Flight No.", max: 20 },
+  { key: "lands", label: "Landing Time", placeholder: "Landing Time", max: 40 },
+] as const;
+export type TravelKey = (typeof travelFields)[number]["key"];
+
+export type Guest = { firstName: string; lastName: string } & Partial<Record<RoomingExtraKey | TravelKey, string>>;
+
+/** A travel detail as kept: a flight number in capitals, "lh5692" → "LH5692"; an airport code too. */
+export function tidyTravel(key: TravelKey, value: string) {
+  const text = value.trim().replace(/\s+/g, " ");
+  if (key === "flight") return text.toUpperCase();
+  if (key === "airport" && /^[a-z]{3,4}$/i.test(text)) return text.toUpperCase();
+  return text;
+}
+
+/** A guest's arrival in words: "LAX · LH 5692 · lands 14:30" — empty when nothing is known. */
+export const arrivalOf = (guest: Partial<Record<TravelKey, string>>) => [guest.airport, guest.flight, guest.lands && `lands ${guest.lands}`].filter(Boolean).join(" · ");
+export const hasTravel = (guest: Partial<Record<TravelKey, string>>) => travelFields.some((field) => guest[field.key]);
 
 /**
  * Why a stay ends before the room's booking does — asked when the dates leave the room's last
@@ -67,7 +92,7 @@ export const isNamed = (guest: { firstName: string; lastName: string }) => !isPl
 export const namedGuests = <G extends { firstName: string; lastName: string }>(guests: G[]) => guests.filter(isNamed);
 
 /** A stay as kept in a sent version, and as compared with the list now. */
-export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; arrival: string | null; arrivalFlight?: string | null; notes: string | null };
+export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; notes: string | null };
 
 /** What changed in a stay since a version, in words — empty when nothing did. */
 export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (slotId: string) => string) {
@@ -77,8 +102,9 @@ export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (sl
   const dates = (stay: StaySnapshot) => formatRange(parseDay(stay.checkIn), parseDay(stay.checkOut));
   if (was.checkIn !== now.checkIn || was.checkOut !== now.checkOut) changes.push(`dates: ${dates(was)} → ${dates(now)}`);
   if (was.slotId !== now.slotId) changes.push(`room: ${roomLabel(was.slotId)} → ${roomLabel(now.slotId)}`);
-  if ((was.arrival ?? "") !== (now.arrival ?? "")) changes.push(`arriving: ${was.arrival ?? "—"} → ${now.arrival ?? "—"}`);
-  if ((was.arrivalFlight ?? "") !== (now.arrivalFlight ?? "")) changes.push(`flight: ${was.arrivalFlight ?? "—"} → ${now.arrivalFlight ?? "—"}`);
+  // Each guest's arrival — airport, flight, landing time.
+  const arriving = (stay: StaySnapshot) => stay.guests.map((guest) => arrivalOf(guest)).filter(Boolean).join("; ");
+  if (arriving(was) !== arriving(now)) changes.push(`arriving: ${arriving(was) || "—"} → ${arriving(now) || "—"}`);
   if ((was.notes ?? "") !== (now.notes ?? "")) changes.push(`notes: ${was.notes ?? "—"} → ${now.notes ?? "—"}`);
   const details = (stay: StaySnapshot) => JSON.stringify(stay.guests.map((guest) => roomingExtraFields.map((field) => guest[field.key] ?? "")));
   if (details(was) !== details(now)) changes.push("guest details");

@@ -83,7 +83,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
   // Extra details any client's list asks for get a column.
   const asked = await db.salesRequest.findMany({ where: { eventId, clientId: { in: master.clients.map((one) => one.clientId) } }, select: { roomingFields: true } });
   const extras = roomingExtraFields.filter((field) => asked.some((one) => one.roomingFields.includes(field.key)));
-  const header = ["Client", "Room no.", "Room type", "Arrival", "Departure", "Nights", ...(asksExtension ? ["Extension"] : []), "Last name", "First name", "Sharing with", ...extras.map((field) => field.label), "Arrival flight", "Landing time", "Notes", ...(previous ? [`Change since V${compared}`] : []), "We Lodge ref."];
+  const header = ["Client", "Room no.", "Room type", "Arrival", "Departure", "Nights", ...(asksExtension ? ["Extension"] : []), "Last name", "First name", "Sharing with", ...extras.map((field) => field.label), "Airport", "Flight No.", "Landing Time", "Notes", ...(previous ? [`Change since V${compared}`] : []), "We Lodge ref."];
 
   type Line = { sort: string; cells: (string | number | null)[]; changed: boolean; extension?: boolean };
   const lines: Line[] = [];
@@ -114,8 +114,10 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
           guest.firstName,
           stay.guests.filter((_, j) => j !== i).map(guestName).join(", ") || null,
           ...extras.map((field) => guest[field.key] ?? null),
-          stay.arrivalFlight ?? null,
-          stay.arrival,
+          // Each guest's own arrival (2026-12-09).
+          guest.airport ?? null,
+          guest.flight ?? null,
+          guest.lands ?? null,
           stay.notes,
           ...(previous ? [change] : []),
           `${room.category} ${room.slotNumber}`,
@@ -140,7 +142,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
             lines.push({
               sort: key(client.client, room, dayKey(start), 9),
               changed: false,
-              cells: [client.client, room.unitNumber, room.category, formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), "To be named", null, null, ...extras.map(() => null), null, null, ...(previous ? [""] : []), `${room.category} ${room.slotNumber}`],
+              cells: [client.client, room.unitNumber, room.category, formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), "To be named", null, null, ...extras.map(() => null), null, null, null, null, ...(previous ? [""] : []), `${room.category} ${room.slotNumber}`],
             });
           };
           for (const night of free) {
@@ -184,7 +186,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
       rows: [...top, header, ...lines.map((line) => line.cells)],
       headerRow,
       rowStyles,
-      widths: [20, 10, 22, 13, 13, 7, ...(asksExtension ? [48] : []), 18, 18, 24, ...extras.map(() => 16), 14, 12, 28, ...(previous ? [36] : []), 16],
+      widths: [20, 10, 22, 13, 13, 7, ...(asksExtension ? [48] : []), 18, 18, 24, ...extras.map(() => 16), 10, 12, 12, 28, ...(previous ? [36] : []), 16],
     },
   ];
 

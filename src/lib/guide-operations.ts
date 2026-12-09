@@ -79,7 +79,7 @@ export const operationsSections: GuideSection[] = [
     points: [
       "It opens on **today's check-ins and check-outs**. Switch to **Tomorrow**, **Next 7 days** or **All dates**, and to **Check-ins**, **Check-outs** or **In house**.",
       "The **tiles on top** count arriving today, arriving tomorrow, leaving today, in house tonight and **booked with no names** — click one to see those lines.",
-      "Each line: the **status**, the property and town, the client, the room number and type, the **contracted** dates (what the client bought) and the **actual** dates (from the rooming list — **amber** where they differ), the guests with gender and email, the **flight and landing time**, cleaning and notes.",
+      "Each line: the **status**, the property and town, the client, the room number and type, the **contracted** dates (what the client bought) and the **actual** dates (from the rooming list — **amber** where they differ), the guests with gender and email and **each guest's flight, airport and landing time**, cleaning and notes.",
       "**Not checked in** in red: the guests were due and nobody recorded the check-in. **No names yet** in red: a room sold with no guests named for it.",
       "Choose a **property** or a **client**, or search a guest, a flight or a room number.",
       "**Click a line** to open the client's rooming list — that is where names, dates and flights are changed.",
@@ -129,7 +129,7 @@ export const operationsSections: GuideSection[] = [
       "The rooming lists themselves — typing guests, the client's link, sending to the hotel — are worked on the sales request and the property's page, as before.",
       "**A client has submitted their list?** The event's page says so in yellow at the top, and the property's row shows *📋 Rooming list submitted*. It stays until the hotel is sent its next version.",
       "**Extension requests are yellow**: on the list, and in the hotel's Excel, bold with an *Extension* note — the extra nights still to be confirmed.",
-      "**Arriving** is two boxes: the **flight number** (\"LH 5692\" — so we can follow a delay) and the **landing time**. Ask clients for the flight number above all.",
+      "**Arriving is per guest**: under each name, **Airport**, **Flight No.** and **Landing Time** — guests sharing a room may fly in apart. The flight number above all: with it we can follow a delay.",
       "**Leaving before the booking ends?** The row asks why: *another guest comes in*, *the room stays empty for a while first*, or *early check-out — no one after*. No need for a made-up \"Empty\" guest any more. Early check-outs show on the Overview for us to follow up.",
       "**\"TBC\", \"Empty\", \"Guest 2\" are not guests.** Typed as a name, the row shows a note and its nights count as **not named** — in the counts, on the Overview and in the hotel's Excel (*To be named*). Real names only.",
     ],
