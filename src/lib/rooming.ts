@@ -33,15 +33,38 @@ export type StayEndReason = (typeof stayEndReasons)[number]["key"];
 export const endReasonLabel = (key: string | null | undefined) => stayEndReasons.find((one) => one.key === key)?.short ?? null;
 
 /** The booked run a stay starts in, when the stay leaves before it ends and no stay in the room starts on its check-out — else null. */
-export function endsEarly(room: { booked: { checkIn: string; checkOut: string }[]; stays: { id: string; checkIn: string; removed?: boolean }[] }, stay: { id?: string; checkIn: string; checkOut: string }) {
+export function endsEarly(
+  room: { booked: { checkIn: string; checkOut: string }[]; stays: { id: string; checkIn: string; removed?: boolean; guests?: { firstName: string; lastName: string }[] }[] },
+  stay: { id?: string; checkIn: string; checkOut: string },
+) {
   if (!stay.checkIn || !stay.checkOut) return null;
   const run = room.booked.find((one) => one.checkIn <= stay.checkIn && stay.checkIn < one.checkOut);
   if (!run || stay.checkOut >= run.checkOut) return null;
-  if (room.stays.some((other) => other.id !== stay.id && !other.removed && other.checkIn === stay.checkOut)) return null;
+  // Someone follows straight on — not a stay of "Empty" or "TBC" only.
+  if (room.stays.some((other) => other.id !== stay.id && !other.removed && other.checkIn === stay.checkOut && (!other.guests || other.guests.some((guest) => isNamed(guest))))) return null;
   return run;
 }
 
 export const guestName = (guest: { firstName: string; lastName: string }) => [guest.firstName, guest.lastName].filter(Boolean).join(" ");
+
+/**
+ * Words a list puts where a name is not known yet — "TBC", "Empty", "Guest 2", "XXX" — which are
+ * not a person (the owner, 2026-12-09: "the system should not count TBC or Empty as a person").
+ * Such a stay keeps its dates, but its nights count as not named.
+ */
+const PLACEHOLDER_WORDS = new Set(["tbc", "tba", "tbd", "tbn", "tbs", "empty", "vacant", "free", "none", "unknown", "unnamed", "noname", "na", "n a", "nn", "guest", "name", "names", "pending", "open", "hold", "blocked"]);
+const PLACEHOLDER_PHRASE = /^(to be (confirmed|advised|announced|named|defined|determined|decided)|not (known|named|yet named|confirmed)( yet)?|no (name|guest|one)( yet)?|name (tbc|tba|tbd|to follow)|guest (tbc|tba|tbd|\d+)|room (empty|free)|x+|\?+|-+|\.+|_+|\d+)$/;
+export function isPlaceholderName(name: string) {
+  const text = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (!text) return true;
+  if (PLACEHOLDER_PHRASE.test(text.replace(/\s+/g, " "))) return true;
+  const words = text.replace(/[^a-z0-9?x]+/g, " ").trim();
+  if (!words || PLACEHOLDER_PHRASE.test(words) || PLACEHOLDER_WORDS.has(words.replace(/ /g, ""))) return true;
+  return words.split(" ").every((word) => PLACEHOLDER_WORDS.has(word) || /^x+$/.test(word) || /^\d+$/.test(word) || /^\?+$/.test(word));
+}
+/** A guest who is a person — not "TBC", "Empty" or a blank. */
+export const isNamed = (guest: { firstName: string; lastName: string }) => !isPlaceholderName(guestName(guest));
+export const namedGuests = <G extends { firstName: string; lastName: string }>(guests: G[]) => guests.filter(isNamed);
 
 /** A stay as kept in a sent version, and as compared with the list now. */
 export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; arrival: string | null; arrivalFlight?: string | null; notes: string | null };

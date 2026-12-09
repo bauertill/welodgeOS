@@ -200,16 +200,21 @@ export const quotationRouter = createTRPCRouter({
           currency: true,
           receivedOn: true,
           createdAt: true,
+          rateIncludes: true,
+          taxes: true,
           lines: { orderBy: { position: "asc" }, select: { categoryId: true, rateCents: true, per: true, checkIn: true, checkOut: true, category: { select: { name: true } } } },
         },
       });
-      type Rate = { cents: number; currency: string; room: string; sameRoom: boolean; from: string; accepted: boolean };
+      // What we pay is the all-in: the rate with the taxes and fees the hotel adds on top (the owner, 2026-12-09).
+      type Rate = { cents: number; rateCents: number; currency: string; room: string; sameRoom: boolean; from: string; accepted: boolean };
       const rates: Rate[] = [];
       for (const quotation of quotations) {
         const what = `${quotation.name} · ${formatDate(quotation.receivedOn ?? quotation.createdAt)}${quotation.status === "ACCEPTED" ? ", accepted" : ""}`;
+        const onTop = quotation.rateIncludes.includes("TAXES") ? 0 : null;
         for (const line of quotation.lines) {
           rates.push({
-            cents: line.rateCents,
+            cents: line.rateCents + (onTop ?? taxesPerNight(line.rateCents, quotation.taxes)),
+            rateCents: line.rateCents,
             currency: quotation.currency,
             room: `${line.category.name}${line.per === "DAY" ? " (per day)" : ""}`,
             sameRoom: categoryIds.has(line.categoryId),

@@ -131,6 +131,7 @@ export const operationsSections: GuideSection[] = [
       "**Extension requests are yellow**: on the list, and in the hotel's Excel, bold with an *Extension* note — the extra nights still to be confirmed.",
       "**Arriving** is two boxes: the **flight number** (\"LH 5692\" — so we can follow a delay) and the **landing time**. Ask clients for the flight number above all.",
       "**Leaving before the booking ends?** The row asks why: *another guest comes in*, *the room stays empty for a while first*, or *early check-out — no one after*. No need for a made-up \"Empty\" guest any more. Early check-outs show on the Overview for us to follow up.",
+      "**\"TBC\", \"Empty\", \"Guest 2\" are not guests.** Typed as a name, the row shows a note and its nights count as **not named** — in the counts, on the Overview and in the hotel's Excel (*To be named*). Real names only.",
     ],
     keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version extension extra nights yellow notification",
   },

@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, nightsBetween, parseDay } from "~/lib/dates";
 import { isApartmentLike } from "~/lib/scouting";
-import { endReasonLabel, guestName } from "~/lib/rooming";
+import { endReasonLabel, guestName, isNamed } from "~/lib/rooming";
 import { guestsOf, runs } from "~/server/rooming";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -102,11 +102,13 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
   for (const stay of stays) {
     const key = `${stay.slotId}|${stay.salesRequest.clientId}`;
     const run = runsOf.get(key)?.find((one) => one.checkIn < stay.checkOut && stay.checkIn < one.checkOut) ?? null;
+    // "TBC" or "Empty" is not a guest (the owner, 2026-12-09).
+    const guests = guestsOf(stay.guests).filter(isNamed);
+    // Its line stands for the run, named or not — no second *No names yet* line for it.
     if (run) named.add(`${key}|${dayKey(run.checkIn)}`);
-    const guests = guestsOf(stay.guests);
     const checkIn = dayKey(stay.checkIn);
     const checkOut = dayKey(stay.checkOut);
-    const status: OverviewStatus = stay.checkedOutAt
+    const status: OverviewStatus = !guests.length && checkOut > today ? "no-names" : stay.checkedOutAt
       ? "checked-out"
       : stay.checkedInAt
         ? checkOut === today

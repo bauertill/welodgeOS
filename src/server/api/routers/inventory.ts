@@ -20,7 +20,7 @@ import {
 } from "~/lib/inventory";
 import { positionOf } from "~/lib/position";
 import type { BlockNight } from "~/lib/stock-blocks";
-import { guestName } from "~/lib/rooming";
+import { guestName, isPlaceholderName } from "~/lib/rooming";
 import { readinessOf } from "~/lib/inspections";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { ensureBlockTasks } from "~/server/block-task";
@@ -1266,7 +1266,8 @@ export const inventoryRouter = createTRPCRouter({
           checkOut: dayKey(stay.checkOut),
           names: (Array.isArray(stay.guests) ? (stay.guests as { firstName?: string; lastName?: string }[]) : [])
             .map((guest) => guestName({ firstName: guest.firstName ?? "", lastName: guest.lastName ?? "" }))
-            .filter(Boolean),
+            // "TBC", "Empty": nobody named (the owner, 2026-12-09).
+            .filter((name) => !isPlaceholderName(name)),
           arrival: [stay.arrivalFlight, stay.arrival].filter(Boolean).join(" ") || null,
         }))
         .filter((stay) => stay.names.length > 0);
