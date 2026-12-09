@@ -120,6 +120,7 @@ export function InventorySidePanel({
   roomCount,
   roomTypes = [],
   cells,
+  parts = [],
   onClose,
   onApplied,
 }: {
@@ -127,6 +128,11 @@ export function InventorySidePanel({
   slotIds: string[];
   checkIn: Date;
   checkOut: Date;
+  /**
+   * Stays picked apart with ⌘/Ctrl on the sheet, when they are not all on the same dates (the
+   * owner, 2026-12-09: "as in Excel"): each is changed on its own dates, the same way.
+   */
+  parts?: { slotIds: string[]; checkIn: Date; checkOut: Date }[];
   roomCount: number;
   /** How many of the selected rooms are of each room type, per hotel (Ami, 2026-11-09). */
   roomTypes?: { hotel: string; roomType: string; count: number }[];
@@ -158,7 +164,8 @@ export function InventorySidePanel({
     ? nightsBetween(effectiveCheckIn, effectiveCheckOut)
     : 0;
 
-  const totalNights = roomCount * effectiveNights;
+  const several = parts.length > 1;
+  const totalNights = several ? parts.reduce((sum, part) => sum + part.slotIds.length * nightsBetween(part.checkIn, part.checkOut), 0) : roomCount * effectiveNights;
   // The cell data the grid handed over is for the *original* selection — once
   // the range is edited it can no longer be trusted for prefill or tallies,
   // so those fall back to nothing rather than showing something stale.
@@ -188,7 +195,7 @@ export function InventorySidePanel({
   // What every selected night already says, detail by detail — the starting
   // point of each box, so what is recorded shows and only changes are sent.
   // Changing the dates keeps what is known of the nights still inside them (Ami's feedback, 2026-10-25).
-  const known = validRange ? within(cells, dayKey(effectiveCheckIn), dayKey(effectiveCheckOut)) : [];
+  const known = several ? cells : validRange ? within(cells, dayKey(effectiveCheckIn), dayKey(effectiveCheckOut)) : [];
   const start = {
     supplierRef: shared(known, (cell) => cell.supplierRef ?? ""),
     optionExpiry: shared(known, (cell) => (cell.acquisitionState === "OPTION" && cell.optionExpiry ? dayKey(cell.optionExpiry) : "")),
@@ -297,7 +304,7 @@ export function InventorySidePanel({
   // rate (doc §4.8) — in place of the one price.
   const [periodsMode, setPeriodsMode] = useState(false);
   const [periods, setPeriods] = useState<RatePeriod[]>([]);
-  const periodsAllowed = ["START_NEGOTIATION", "TAKE_OPTION", "BUY", "REQUEST", "BLOCK", "SELL", "REPRICE_BUY", "REPRICE_SELL"].includes(action);
+  const periodsAllowed = !several && ["START_NEGOTIATION", "TAKE_OPTION", "BUY", "REQUEST", "BLOCK", "SELL", "REPRICE_BUY", "REPRICE_SELL"].includes(action);
   // The first period starts on check-in and the last ends on check-out, whatever the dates become.
   useEffect(() => {
     setPeriods((current) =>
@@ -340,6 +347,30 @@ export function InventorySidePanel({
   useEffect(() => clear("salesContract"), [salesContractId]);
   useEffect(() => setFieldErrors({}), [action]);
 
+  // While ⌘/Ctrl is held the sheet behind can be clicked, to add another stay (the owner, 2026-12-09).
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    const update = (e: KeyboardEvent) => setAdding(e.metaKey || e.ctrlKey);
+    const reset = () => setAdding(false);
+    window.addEventListener("keydown", update);
+    window.addEventListener("keyup", update);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", update);
+      window.removeEventListener("keyup", update);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
+  // Just opened by a click on the sheet, a second click there is a double click — taking one night
+  // instead of the stay — so for a moment it reaches the sheet rather than closing the panel.
+  const [justOpened, setJustOpened] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setJustOpened(false), 500);
+    return () => clearTimeout(timer);
+  }, []);
+  // Several stays at once are applied one by one, without closing the panel between them.
+  const applyOne = api.inventory.applyChange.useMutation();
+  const [applyingSeveral, setApplyingSeveral] = useState(false);
   const apply = api.inventory.applyChange.useMutation({
     onSuccess: (outcome) => {
       setError(null);
@@ -426,7 +457,7 @@ export function InventorySidePanel({
     const needs = (field: PanelField, missing: boolean, message: string) => {
       if (missing && !problems[field]) problems[field] = message;
     };
-    const known = validRange ? within(cells, dayKey(effectiveCheckIn), dayKey(effectiveCheckOut)) : [];
+    const known = several ? cells : validRange ? within(cells, dayKey(effectiveCheckIn), dayKey(effectiveCheckOut)) : [];
     needs("client", shows("client") && !clientId, "Say which client this is for.");
     needs("optionExpiry", shows("optionExpiry") && !optionExpiry, "Give the option deadline.");
     needs("blockExpiry", shows("blockExpiry") && !blockExpiry, "Give the client's deadline — a block without one is inventory frozen for free.");
@@ -463,15 +494,12 @@ export function InventorySidePanel({
     const acquisitionTo = acquisitionTarget[action];
     const salesTo = salesTarget[action];
     if (acquisitionTo ?? salesTo) {
-      const existing = await utils.inventory.existingActivity.fetch({
-        eventId,
-        slotIds,
-        checkIn: effectiveCheckIn,
-        checkOut: effectiveCheckOut,
-      });
-      const activeCount = acquisitionTo
-        ? existing.acquisitionActive
-        : existing.salesActive;
+      const found = await Promise.all(
+        (several ? parts : [{ slotIds, checkIn: effectiveCheckIn, checkOut: effectiveCheckOut }]).map((part) =>
+          utils.inventory.existingActivity.fetch({ eventId, slotIds: part.slotIds, checkIn: part.checkIn, checkOut: part.checkOut }),
+        ),
+      );
+      const activeCount = found.reduce((sum, existing) => sum + (acquisitionTo ? existing.acquisitionActive : existing.salesActive), 0);
       // Amending what the nights already are needs no "update them anyway?" (Ami, 2026-10-25).
       if (
         activeCount > 0 &&
@@ -484,7 +512,7 @@ export function InventorySidePanel({
       }
     }
 
-    apply.mutate({
+    const change = {
       eventId,
       slotIds,
       checkIn: effectiveCheckIn,
@@ -516,13 +544,41 @@ export function InventorySidePanel({
       salesNotes: changed(salesNotes, clientStart(start.salesNotes)),
       salesContractId: shows("salesContract") ? changed(salesContractId, clientStart(start.salesContractId)) ?? undefined : undefined,
       salesRequestId: forRequest && chosenRequest ? chosenRequest : undefined,
-    });
+    };
+    if (!several) {
+      apply.mutate(change);
+      return;
+    }
+    // Each stay on its own dates, one after the other; the first refusal stops the rest and says
+    // how many stays were done.
+    setApplyingSeveral(true);
+    setError(null);
+    let rooms = 0;
+    let nights = 0;
+    try {
+      for (const [index, part] of parts.entries()) {
+        try {
+          const outcome = await applyOne.mutateAsync({ ...change, slotIds: part.slotIds, checkIn: part.checkIn, checkOut: part.checkOut });
+          rooms += outcome.rooms;
+          nights += outcome.nights;
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          setError(index ? `${index} of ${parts.length} stays were changed; then: ${message}` : message);
+          if (index) void utils.inventory.invalidate();
+          return;
+        }
+      }
+      setResult(`${actionLabels[action]} applied to ${rooms} ${rooms === 1 ? "room" : "rooms"} — ${nights} room-nights.`);
+      onApplied();
+    } finally {
+      setApplyingSeveral(false);
+    }
   };
 
   return (
     <>
       <div
-        className="fixed inset-0 z-30 bg-black/20"
+        className={`fixed inset-0 z-30 bg-black/20 ${adding || justOpened ? "pointer-events-none" : ""}`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -547,6 +603,17 @@ export function InventorySidePanel({
                 })()}
               </p>
             )}
+            {several ? (
+              <ul className="text-ink-700 mt-1.5 space-y-0.5 text-[13px] font-light">
+                {parts.map((part, index) => (
+                  <li key={index}>
+                    {part.slotIds.length} {part.slotIds.length === 1 ? "room" : "rooms"} · {formatDay(part.checkIn)} – {formatDay(part.checkOut)}
+                    <span className="text-ink-500"> · {nightsBetween(part.checkIn, part.checkOut)} {nightsBetween(part.checkIn, part.checkOut) === 1 ? "night" : "nights"}</span>
+                  </li>
+                ))}
+                <li className="text-ink-500 text-xs">Each stay keeps its own dates.</li>
+              </ul>
+            ) : (<>
             <div className="mt-1.5 flex items-center gap-2">
               <div className="w-36">
                 <Input
@@ -575,6 +642,7 @@ export function InventorySidePanel({
                 Adjusted from the highlighted range.
               </p>
             ) : null}
+            </>)}
           </div>
           <button
             type="button"
@@ -588,7 +656,7 @@ export function InventorySidePanel({
 
         {known.length > 0 && <Recorded cells={known} partly={dateRangeEdited && known.length < totalNights} />}
 
-        {roomCount === 1 && known.length > 0 && validRange && (
+        {roomCount === 1 && !several && known.length > 0 && validRange && (
           <MoveRoom
             eventId={eventId}
             slotId={slotIds[0]!}
@@ -1020,10 +1088,10 @@ export function InventorySidePanel({
         <div ref={footer} className="mt-4 flex items-center gap-3">
           <Button
             type="button"
-            disabled={!slotIds.length || !validRange || apply.isPending}
+            disabled={!slotIds.length || (!several && !validRange) || apply.isPending || applyingSeveral}
             onClick={() => void submit()}
           >
-            {apply.isPending ? "Applying…" : amending ? "Save changes" : actionLabels[action]}
+            {apply.isPending || applyingSeveral ? "Applying…" : amending ? "Save changes" : actionLabels[action]}
           </Button>
           <Button type="button" variant="ghost" onClick={onClose}>
             Close
