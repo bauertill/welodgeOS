@@ -3166,12 +3166,9 @@ model RoomingStay {
   slotId         String
   checkIn        DateTime     @db.Date
   checkOut       DateTime     @db.Date
-  /// The guests sharing the room for this stay: [{ firstName, lastName }].
+  /// The guests sharing the room for this stay: [{ firstName, lastName }], with the details the
+  /// list asks for and each guest's own arrival — airport, flight, landing time (2026-12-09).
   guests         Json         @default("[]")
-  /// When they arrive — the time.
-  arrival        String?
-  /// Their arriving flight, "LH 5692" — to check for a delay (the owner, 2026-12-09).
-  arrivalFlight  String?
   /// Why the stay ends before the room's booking does, when it does (the owner, 2026-12-09).
   endReason      StayEndReason?
   notes          String?

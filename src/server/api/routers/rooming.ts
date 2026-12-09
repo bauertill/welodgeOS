@@ -24,6 +24,9 @@ const guestInput = z.object({
   nationality: z.string().max(100).optional(),
   passport: z.string().max(60).optional(),
   email: z.string().max(200).optional(),
+  airport: z.string().max(60).optional(),
+  flight: z.string().max(20).optional(),
+  lands: z.string().max(40).optional(),
 });
 const stayInput = z.object({
   id: z.string().optional(),
@@ -31,8 +34,6 @@ const stayInput = z.object({
   checkIn: day,
   checkOut: day,
   guests: z.array(guestInput).max(20),
-  arrival: z.string().max(300).default(""),
-  arrivalFlight: z.string().max(40).optional(),
   endReason: z.enum(["NEXT_GUEST", "GAP", "EARLY_DEPARTURE"]).nullable().optional(),
   notes: z.string().max(2000).default(""),
 });
@@ -48,8 +49,7 @@ const importRows = z
       roomType: z.string().max(200).nullable(),
       roomNumber: z.string().max(40).nullable(),
       roomKey: z.string().max(100).nullable().optional(),
-      arrival: z.string().max(300).nullable().optional(),
-      arrivalFlight: z.string().max(40).nullable().optional(),
+      travel: z.boolean().optional(),
       notes: z.string().max(2000).nullable().optional(),
     }),
   )

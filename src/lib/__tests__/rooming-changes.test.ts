@@ -12,7 +12,6 @@ const stay = (id: string, over: Partial<SubmittedStay> = {}): SubmittedStay => (
   checkIn: "2028-07-08",
   checkOut: "2028-07-31",
   guests: [{ firstName: "Ana", lastName: "Silva" }],
-  arrival: null,
   notes: null,
   ...over,
 });
@@ -26,7 +25,7 @@ describe("what changed between two submitted rooming lists (doc §6.9)", () => {
 
   it("names a change, a stay taken out and a new one", () => {
     const before = [stay("a"), stay("b", { slotNumber: 2, room: "Room 2 · King", slotId: "slot2" })];
-    const now = [stay("a", { checkIn: "2028-07-10", arrival: "BA 283" }), stay("c", { slotNumber: 3, room: "Room 3 · King", slotId: "slot3", guests: [{ firstName: "Li", lastName: "Wei" }] })];
+    const now = [stay("a", { checkIn: "2028-07-10", guests: [{ firstName: "Ana", lastName: "Silva", flight: "BA 283" }] }), stay("c", { slotNumber: 3, room: "Room 3 · King", slotId: "slot3", guests: [{ firstName: "Li", lastName: "Wei" }] })];
     const changes = listChanges(before, now);
     expect(changes.map((one) => [one.kind, one.room])).toEqual([
       ["changed", "Room 1 · King"],

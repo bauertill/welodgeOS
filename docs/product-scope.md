@@ -5232,9 +5232,14 @@ a stay out. A guest is typed as one full name, kept as first and last name (the 
 last name), as hotels want them.
 
 **Stays.** Into each room go its **stays**: the dates, the **guests sharing the room** for those
-dates (as many as the room sleeps), when they **arrive** — the **arriving flight number** and the
-**landing time**, in two boxes (the owner, 2026-12-09: "we need flight # more than time … with flight
-# we can check when there is a delay"; until then one box took either) — and notes.
+dates (as many as the room sleeps), **each guest's own arrival** — **Airport**, **Flight No.** and
+**Landing Time**, three boxes under each guest's name — and notes. Per guest, as guests sharing a room
+may fly in apart (the owner, 2026-12-09: "guests can have different flights. And airport is important
+as well"); the flight number above all ("with flight # we can check when there is a delay"). Always
+asked, on the team's sheet and the client's link alike; a flight number is kept in capitals (*lh 5692*
+→ *LH 5692*), an airport code too (*lax* → *LAX*). Until 2026-12-09 a stay had one box for a time or
+a flight, then one flight and one landing time for the room; what was in them moved onto each of
+the room's guests.
 
 **Leaving before the booking ends** (the owner, 2026-12-09). When a stay's check-out falls before the
 end of the room's booked nights and no other stay in that room starts on that day, the row asks
@@ -5280,7 +5285,9 @@ the client's name above it are passed over — and **each column is matched** to
 heading — guest full name, or first and last name; a second guest sharing; check-in; check-out
 (*Actual check-in* is taken over a contract date); hotel (when the client has rooms at
 several); room type; the building's room number; the sheet's own **room line** (*Apt #*);
-the arriving flight number; the landing time (an ETA); notes — each changeable. Dates are read as Excel
+the arrival airport, flight number and landing time (an ETA) — the row's guests', a second name on
+the row travelling with the first; notes — each changeable. Without arrival columns, each guest's
+arrival on the list is kept. Dates are read as Excel
 stores them or as written (10/07/2028, 10 Jul 2028, 3 March2025, July 10…); where 05/07 could be
 either, the reader is asked which way round. Without dates, a room's booked dates are used.
 
@@ -5321,8 +5328,7 @@ a couple** (a King), just the one name and **+ partner** for a second (the owner
 "when it's a double room it should have sharing with; when it's a King, leave only one name, but a
 plus for a partner"); the team's sheet does the same. One bed is read from the room type's bed
 configuration ("1 King"), else its name: *King* or a single *Queen* is one bed; *Double*, *Twin*,
-*Double Queen*, suites and apartments are sharing; a room type with neither (*ROH*) is sharing — *From*, *To*, *Flight · landing* (the flight
-number and the landing time, side by side), *Notes* — and an empty line ready for the room's next free dates. On a phone each line
+*Double Queen*, suites and apartments are sharing; a room type with neither (*ROH*) is sharing — *From*, *To*, *Notes* — each guest's *Airport*, *Flight No.* and *Landing Time* under their name — and an empty line ready for the room's next free dates. On a phone each line
 stacks with its labels.
 
 **Room numbers.** Beside each room the team types **the building's own number** (*No. 4B*) once
@@ -5373,7 +5379,7 @@ glance: a few lines first — *Rooming list — Hotel Carmel*, the event and how
 version (*V2 — the latest, not yet marked as sent*), the property's check-in and check-out times,
 the number of rooms and guests (and whether anything changed since the last version) — then **one
 row per guest**: client, room number, room type, arrival, departure, nights, last name, first name,
-**sharing with**, any extra details a client's list asks for, the arrival flight, the landing time, notes, and
+**sharing with**, any extra details a client's list asks for, each guest's airport, flight number and landing time, notes, and
 our own room reference; every room booked with nights nobody is named for yet as *To be named*, so
 the hotel sees all the rooms we have there. Every row changed since the last version is **yellow**
 with a *Change since V1* column, and a second sheet, **Changes since V1**, lists each change — new,
@@ -5832,7 +5838,8 @@ every client**, from what is already in the system — nothing is typed into it:
 - **Contracted** — the run of nights sold to that client for the room, which the stay sits in; and
   **Actual** — the stay's own dates from the rooming list, **amber where they differ**, with why it ends
   early when the list says (§6.9). A stay outside anything sold shows *Beyond the booking*.
-- **Guests** — each name, gender and email where the list has them; **flight · lands**; the
+- **Guests** — each name, gender and email where the list has them, and **under each guest their own
+  arrival**: flight number, airport, landing time (*no flight yet* when none); the
   property's **cleaning**; the stay's **notes**.
 
 A booking with nobody named is a line of its own, so the list shows every room we sold, named or not.
@@ -5843,7 +5850,7 @@ A booking with nobody named is a line of its own, so the list shows every room w
 house**; a property, a client, and a search (a guest, a flight, a room). It opens on today's check-ins
 and check-outs, in date order, then by property and client. A line opens the client's rooming list,
 where changes are made. **⬇ Excel** downloads the lines shown, in the old sheet's columns
-(contracted and actual dates, up to three guests with gender and email, flight and landing time).
+(contracted and actual dates, up to three guests each with gender, email, airport, flight number and landing time).
 
 Not in it yet: the departure flight, and the transport between airport and property (§9 when wanted).
 
@@ -6417,7 +6424,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.4 Quoted rates to pick from | **Built** (2026-12-09) | Under *We pay, per night*, the hotel's quoted rates for the event (not declined), the same room type first; a click fills in price and currency; all-in, taxes and fees on top included (2026-12-09) |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
-| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it. Built 2026-12-09: the arriving flight number apart from the landing time (both in the hotel's Excel, read from a client's sheet, and through Claude); why a stay ends before the booking (guest change, empty a while, early check-out); placeholder names (TBC, Empty, Guest 2…) count as not named |
+| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it. Built 2026-12-09: each guest's own arrival — airport, Flight No., Landing Time (in the hotel's Excel, read from a client's sheet, and through Claude); why a stay ends before the booking (guest change, empty a while, early check-out); placeholder names (TBC, Empty, Guest 2…) count as not named |
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |
 | §4.8 / §7.1 Room moves; contracts matched to the stock sheet | **Built** (2026-11-27) | Move a booking to another free room at the same property, with everything on its nights and its guests; a hotel's contract page shows its nights bought and not bought, picks the rooms the contract names, offers moves when rooms don't match, and buys them under the contract in one step |
@@ -6435,7 +6442,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
-| §6.13 The overview | **Built** (2026-12-09) | First view on Operations: every booking at every property for every client in one list — status, property and town, client, room, contracted and actual dates, guests with gender and email, flight and landing time, cleaning, notes; bookings with no names as lines of their own; today / tomorrow / next 7 days / all, check-ins / check-outs / in house, by property, client and search; tiles for arriving today and tomorrow, leaving today, in house, no names; the lines shown as Excel. Not yet: departure flights, transport |
+| §6.13 The overview | **Built** (2026-12-09) | First view on Operations: every booking at every property for every client in one list — status, property and town, client, room, contracted and actual dates, guests with gender and email and each guest's own airport, flight number and landing time, cleaning, notes; bookings with no names as lines of their own; today / tomorrow / next 7 days / all, check-ins / check-outs / in house, by property, client and search; tiles for arriving today and tomorrow, leaving today, in house, no names; the lines shown as Excel. Not yet: departure flights, transport |
 | §6.11 The guests' room page | **Built** (2026-11-29; live 2026-12-02) | A private page per stay, emailed to the guests (each guest's email always asked on the rooming list, or taken in the lobby on the Check-in view) and as a QR card in the room; open from the morning of arrival (the event's time zone) to the day after check-out; a passport photo per guest first; on-site check-in on a phone — emails, send the check-in, key, checked in; the room's codes and Wi-Fi, the property's guest information, emergency numbers and our contact; *Report a problem* (with photos, urgent) as a defect from the guests, the event's team and the property's account manager told at once; the check-in inspection report, its 24 hours from the first visit on the day or the check-in, to confirm or say what does not match, then final |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |

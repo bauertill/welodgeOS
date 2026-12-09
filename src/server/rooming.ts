@@ -4,7 +4,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, eachNight } from "~/lib/dates";
 import { formatRange } from "~/lib/format";
-import { changeCount, guestName, isNamed, listChanges, roomingExtraFields, roomingUrgency, sharesOneBed, stayChanges, urgencyOrder, type Guest, type RoomingUrgency, type StayEndReason, type StaySnapshot, type SubmittedStay } from "~/lib/rooming";
+import { changeCount, guestName, isNamed, listChanges, roomingExtraFields, roomingUrgency, sharesOneBed, stayChanges, urgencyOrder, type Guest, type RoomingUrgency, type StayEndReason, type StaySnapshot, type SubmittedStay, arrivalOf, hasTravel, tidyTravel, travelFields } from "~/lib/rooming";
 import { logAudit } from "~/server/audit";
 import { HOTEL_CONTACT } from "~/server/hotel-contact";
 import { notify, requestManagers } from "~/server/notify";
@@ -30,7 +30,7 @@ export function guestsOf(json: unknown): Guest[] {
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
     .map((item) => {
       const guest: Guest = { firstName: String(item.firstName ?? "").trim(), lastName: String(item.lastName ?? "").trim() };
-      for (const field of roomingExtraFields) {
+      for (const field of [...roomingExtraFields, ...travelFields]) {
         const value = typeof item[field.key] === "string" ? (item[field.key] as string).trim() : "";
         if (value) guest[field.key] = value;
       }
@@ -78,14 +78,12 @@ async function requestOf(db: Db, salesRequestId: string) {
  */
 const scopeOf = (request: { clientId: string; eventId: string | null }) => ({ salesRequest: { clientId: request.clientId, eventId: request.eventId } });
 
-export const snapshotOf = (stay: { id: string; slotId: string; checkIn: Date; checkOut: Date; guests: unknown; arrival: string | null; arrivalFlight: string | null; notes: string | null }): StaySnapshot => ({
+export const snapshotOf = (stay: { id: string; slotId: string; checkIn: Date; checkOut: Date; guests: unknown; notes: string | null }): StaySnapshot => ({
   stayId: stay.id,
   slotId: stay.slotId,
   checkIn: dayKey(stay.checkIn),
   checkOut: dayKey(stay.checkOut),
   guests: guestsOf(stay.guests),
-  arrival: stay.arrival,
-  arrivalFlight: stay.arrivalFlight,
   notes: stay.notes,
 });
 
@@ -145,8 +143,6 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
       checkIn: string;
       checkOut: string;
       guests: Guest[];
-      arrival: string | null;
-      arrivalFlight: string | null;
       endReason: string | null;
       notes: string | null;
       removed: boolean;
@@ -227,8 +223,6 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
         checkIn: now.checkIn,
         checkOut: now.checkOut,
         guests: now.guests,
-        arrival: stay.arrival,
-        arrivalFlight: stay.arrivalFlight,
         endReason: stay.endReason,
         notes: stay.notes,
         removed: Boolean(stay.removedAt),
@@ -282,9 +276,9 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
   return list;
 }
 
-export type StayInput = { id?: string; slotId: string; checkIn: Date; checkOut: Date; guests: Guest[]; arrival: string; arrivalFlight?: string; endReason?: StayEndReason | null; notes: string };
+export type StayInput = { id?: string; slotId: string; checkIn: Date; checkOut: Date; guests: Guest[]; endReason?: StayEndReason | null; notes: string };
 
-/** Each guest as kept: the name, and the extra details this list asks for. */
+/** Each guest as kept: the name, their arrival (always asked), and the extra details this list asks for. */
 function cleanGuests(guests: Guest[], fields: string[]) {
   return guests
     .map((guest) => {
@@ -292,6 +286,10 @@ function cleanGuests(guests: Guest[], fields: string[]) {
       for (const field of roomingExtraFields) {
         const value = guest[field.key]?.trim();
         if (value && fields.includes(field.key)) clean[field.key] = value.slice(0, 200);
+      }
+      for (const field of travelFields) {
+        const value = guest[field.key] ? tidyTravel(field.key, guest[field.key]!) : "";
+        if (value) clean[field.key] = value.slice(0, field.max);
       }
       return clean;
     })
@@ -358,9 +356,6 @@ export async function saveStay(tx: Prisma.TransactionClient, salesRequestId: str
     checkIn: input.checkIn,
     checkOut: input.checkOut,
     guests,
-    arrival: input.arrival.trim() || null,
-    // Left out (an older form, Claude without it): the flight already there stays.
-    ...(input.arrivalFlight !== undefined && { arrivalFlight: input.arrivalFlight.trim().toUpperCase() || null }),
     ...(input.endReason !== undefined && { endReason: input.endReason }),
     notes: input.notes.trim() || null,
     changedById: actorId,
@@ -568,9 +563,9 @@ export type ImportRow = {
   roomNumber: string | null;
   /** The sheet's own line for a room ("Apt #"): stays with the same one go in the same room where they can. */
   roomKey?: string | null;
+  /** Whether the sheet has arrival columns (airport, flight, landing): without, each guest's arrival on the list is kept. */
+  travel?: boolean;
   /** Undefined: the sheet has no such column, so what we have is kept. */
-  arrival?: string | null;
-  arrivalFlight?: string | null;
   notes?: string | null;
 };
 
@@ -605,8 +600,6 @@ export async function previewImport(db: Db, salesRequestId: string, sheet: Impor
     room: string;
     checkIn: string;
     checkOut: string;
-    arrival: string | null;
-    arrivalFlight: string | null;
     notes: string | null;
     changes: string[];
     warning: string | null;
@@ -620,7 +613,7 @@ export async function previewImport(db: Db, salesRequestId: string, sheet: Impor
   const label = (room: (typeof rooms)[number]) => `${room.property} · ${room.category} ${room.unitNumber ? `No. ${room.unitNumber}` : `room ${room.slotNumber}`}`;
 
   for (const row of sheet) {
-    const guests = row.guests.filter((guest) => guest.firstName || guest.lastName);
+    let guests = row.guests.filter((guest) => guest.firstName || guest.lastName);
     const who = guests.map(guestName).join(", ") || "(no name)";
     if (!guests.length) {
       problems.push({ rows: row.rows, guests: who, message: "No guest name on this row." });
@@ -700,8 +693,14 @@ export async function previewImport(db: Db, salesRequestId: string, sheet: Impor
       continue;
     }
 
-    const arrival = row.arrival === undefined ? (existing?.arrival ?? null) : row.arrival;
-    const arrivalFlight = row.arrivalFlight === undefined ? (existing?.arrivalFlight ?? null) : row.arrivalFlight?.trim().toUpperCase() || null;
+    // A sheet without arrival columns keeps each guest's arrival as the list has it.
+    if (!row.travel && existing) {
+      guests = guests.map((guest) => {
+        const was = existing.guests.find((one) => personKey(one) === personKey(guest));
+        if (!was || hasTravel(guest)) return guest;
+        return { ...guest, ...Object.fromEntries(travelFields.filter((field) => was[field.key]).map((field) => [field.key, was[field.key]])) };
+      });
+    }
     const notes = row.notes === undefined ? (existing?.notes ?? null) : row.notes;
     const changes: string[] = [];
     if (existing) {
@@ -710,15 +709,15 @@ export async function previewImport(db: Db, salesRequestId: string, sheet: Impor
       if (norm(was) !== norm(who)) changes.push(`guests ${was} → ${who}`);
       if (existing.checkIn !== checkIn || existing.checkOut !== checkOut) changes.push(`dates ${fmt(existing.checkIn, existing.checkOut)} → ${fmt(checkIn, checkOut)}`);
       if (existing.slotId !== room.slotId) changes.push(`room → ${label(room)}`);
-      if ((existing.arrival ?? "") !== (arrival ?? "")) changes.push(`arrival ${existing.arrival ?? "—"} → ${arrival ?? "—"}`);
-      if ((existing.arrivalFlight ?? "") !== (arrivalFlight ?? "")) changes.push(`flight ${existing.arrivalFlight ?? "—"} → ${arrivalFlight ?? "—"}`);
+      const arriving = (list: Guest[]) => list.map((guest) => arrivalOf({ ...guest, flight: guest.flight && tidyTravel("flight", guest.flight) })).filter(Boolean).join("; ");
+      if (arriving(existing.guests) !== arriving(guests)) changes.push(`arriving ${arriving(existing.guests) || "—"} → ${arriving(guests) || "—"}`);
       if ((existing.notes ?? "") !== (notes ?? "")) changes.push("notes");
       const index = taken.findIndex((other) => other.stayId === existing.id);
       if (index >= 0) taken.splice(index, 1);
     }
     taken.push({ slotId: room.slotId, checkIn, checkOut, stayId: existing?.id ?? null });
     if (row.roomKey && !lines.has(row.roomKey)) lines.set(row.roomKey, room.slotId);
-    matched.push({ rows: row.rows, guests, action: existing ? (changes.length ? "update" : "same") : "add", stayId: existing?.id ?? null, slotId: room.slotId, room: label(room), checkIn, checkOut, arrival, arrivalFlight, notes, changes, warning });
+    matched.push({ rows: row.rows, guests, action: existing ? (changes.length ? "update" : "same") : "add", stayId: existing?.id ?? null, slotId: room.slotId, room: label(room), checkIn, checkOut, notes, changes, warning });
   }
 
   const missing = active
@@ -751,7 +750,7 @@ export async function applyImport(db: PrismaClient, salesRequestId: string, shee
         saveStay(
           tx,
           salesRequestId,
-          { id: item.stayId ?? undefined, slotId: item.slotId, checkIn: new Date(`${item.checkIn}T00:00:00Z`), checkOut: new Date(`${item.checkOut}T00:00:00Z`), guests: item.guests, arrival: item.arrival ?? "", arrivalFlight: item.arrivalFlight ?? "", notes: item.notes ?? "" },
+          { id: item.stayId ?? undefined, slotId: item.slotId, checkIn: new Date(`${item.checkIn}T00:00:00Z`), checkOut: new Date(`${item.checkOut}T00:00:00Z`), guests: item.guests, notes: item.notes ?? "" },
           actorId,
         ),
       );

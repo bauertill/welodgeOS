@@ -19,6 +19,7 @@ import { appUrl, sendEmail } from "~/server/email";
 import { deliverImmediate, notify } from "~/server/notify";
 import { STORED_FILE_PREFIX, storedFile } from "~/server/files";
 import { storedLink } from "~/lib/file-link";
+import { guestsOf } from "~/server/rooming";
 
 /**
  * The guests' room page (doc §6.11, the owner 2026-11-29): one private link per stay on the rooming
@@ -429,7 +430,7 @@ export const guestRoomRouter = createTRPCRouter({
         roomType: stay.slot.category.name,
         client: stay.salesRequest.client.shortName ?? stay.salesRequest.client.name,
         checkOut: stay.checkOut,
-        arrival: [stay.arrivalFlight, stay.arrival].filter(Boolean).join(" ") || null,
+        arrival: [...new Set(guestsOf(stay.guests).map((guest) => [guest.flight, guest.lands].filter(Boolean).join(" ")).filter(Boolean))].join(", ") || null,
         guests: ((stay.guests as Guest[] | null) ?? []).map((guest, index) => ({ index, name: `${guest.firstName ?? ""} ${guest.lastName ?? ""}`.trim() || `Guest ${index + 1}`, email: guest.email?.trim() ?? "" })),
         token: stay.guestToken,
         sentAt: stay.guestLinkSentAt,
