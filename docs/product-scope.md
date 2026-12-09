@@ -4130,8 +4130,11 @@ offer opens it as a document, as it will print.
   agreements with hotels and addenda included.
 - **A cover page** (the owner, 2026-12-01: "centre align this text… centre it on the page. Then move
   contents onto the second page and the definitions will start on the third page"): the logo, the
-  title and the parties — everything before the contents — are centred, in the middle of the first
-  page; the contents have the second page to themselves, and clause 1 starts on the third. The same
+  title and the parties — everything before the contents — are centred on the first page, from
+  its top, **well spaced** (2026-12-09, the owner: "can it have more spacing please", after our own
+  agreements): a wide gap between the parties' lines, a line written straight under another (*WE
+  LODGE AG* and its identification number) kept close to it, the long *herein represented by* lines
+  narrower, and **the signatories' names in bold**; the contents have the second page to themselves, and clause 1 starts on the third. The same
   in the PDF and the Word file; on screen the cover is centred above a line. An agreement whose
   wording has no contents has no cover page.
 - **The contents in one column** (the owner, 2026-12-08: "they should not be in 2 columns, they

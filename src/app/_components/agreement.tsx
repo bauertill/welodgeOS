@@ -61,9 +61,10 @@ export function AgreementDocument({ text }: { text: string }) {
   return (
     <article className="text-ink-900 mx-auto max-w-3xl rounded-2xl bg-white px-12 py-12 text-[13px] leading-relaxed shadow-[0_1px_3px_rgba(0,0,0,0.06)] print:max-w-none print:rounded-none print:p-0 print:shadow-none">
       {cover.length > 0 && (
-        // The cover: logo, title and parties, centred — in the middle of a page of its own on paper.
-        <section className="border-ink-200 mb-10 border-b pt-6 pb-14 text-center print:mb-0 print:flex print:h-[92vh] print:break-after-page print:flex-col print:justify-center print:border-0 print:p-0">
-          {cover.map((block) => drawBlock(block, index++, false))}
+        // The cover: logo, title and parties, centred on a page of its own on paper — from the top, airy
+        // (the owner, 2026-12-09: "can it have more spacing please", as our own agreements have it).
+        <section className="border-ink-200 mb-10 border-b pt-6 pb-14 text-center print:mb-0 print:flex print:h-[92vh] print:break-after-page print:flex-col print:justify-start print:border-0 print:p-0 print:pt-4">
+          {cover.map((block) => drawBlock(block, index++, false, true))}
         </section>
       )}
       {bySchedule(rest).map((part, p) => (
@@ -76,15 +77,15 @@ export function AgreementDocument({ text }: { text: string }) {
   );
 }
 
-function drawBlock(block: AgreementBlock, index: number, wide: boolean) {
+function drawBlock(block: AgreementBlock, index: number, wide: boolean, cover = false) {
         switch (block.kind) {
           case "title":
             // Our logo above the title, on the first page (the owner, 2026-12-01).
             return (
               <div key={index}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/agreement-logo.png" alt="We Lodge" width={193} height={48} className="mx-auto mb-8 block h-12 w-auto" />
-                <h1 className="mb-6 text-center text-2xl font-semibold tracking-wide">{block.text}</h1>
+                <img src="/agreement-logo.png" alt="We Lodge" width={193} height={48} className="mx-auto mb-14 block h-12 w-auto" />
+                <h1 className="mb-8 text-center text-xl font-semibold tracking-wide">{block.text}</h1>
               </div>
             );
           case "clause":
@@ -191,6 +192,13 @@ function drawBlock(block: AgreementBlock, index: number, wide: boolean) {
               </div>
             );
           case "paragraph":
+            // On the cover: well apart, a line written straight under another kept close to it, long lines narrower.
+            if (cover)
+              return (
+                <p key={index} className={`mx-auto max-w-xl text-[14px] leading-loose ${block.joined ? "mt-2" : "mt-9"}`}>
+                  <Inline text={block.text} />
+                </p>
+              );
             return (
               // Words straight after a signature — an "Executed by …" clause over the client's lines — keep the signatures' spacing.
               <p key={index} className="mb-2 [.agreement-sign+&]:mt-12">
