@@ -4731,6 +4731,10 @@ Each sales request has a **Services** tab, between Cost analysis and Contracting
 - **Text for the client** (when, for whom, what is included), shown on the proposal.
 - **Our notes**, never shown to the client.
 
+**The usual flow** (the owner, 2026-12-10): the supplier's quote is recorded on the event first,
+on the contractor's page (§3.11). The client's service is then made from it on their sales request,
+with our markup. One quote can price services for several clients.
+
 **Pricing from a contractor's quote.** When the supplier is a contractor, *Start from their quote*
 copies that quote's lines, prices and currency into the service. A quote with no lines comes in as
 one line *once*, at its amount. A **markup** in percent sets every client price from the supplier
@@ -4793,7 +4797,9 @@ everything else.
 
 **With Claude** (§2.10). Claude can list a request's services, add or change one — from a
 contractor's quote, a property or a named supplier, with a markup or a client price per line — and
-mark it proposed, accepted or declined. It shows the lines, both prices and the markup first and
+mark it proposed, accepted or declined. Given a contractor's quote, it copies the quote's lines,
+prices and currency, as *Start from their quote* does, so a quote's PDF can go to the contractor
+and then into a client's service in one conversation. It shows the lines, both prices and the markup first and
 waits for a yes.
 
 **Not built yet:**

@@ -299,7 +299,8 @@ export const guideSections: GuideSection[] = [
     title: "Services besides the rooms",
     lead: "Transfers, a meeting room, parking, catering: anything the client needs besides the rooms goes on the request's Services tab, sold with our markup or arranged for the client to pay the supplier directly.",
     steps: [
-      "Open the request and click **Services**, then **+ Add a service**.",
+      "First record the supplier's quote on the event: **Contractors** → the contractor → add their quote, line by line.",
+      "Then open the client's request and click **Services**, then **+ Add a service**.",
       "Say what it is, and **who the client pays**: *We sell it* (they pay us, we pay the supplier) or *Client pays the supplier* (we only arrange it).",
       "Choose the **supplier**: one of the event's contractors, one of its properties (a hotel's meeting room or parking), or type a name.",
       "From a contractor, pick **Start from their quote**: its lines and prices come in. Type a **markup** (15%) to price the client from it; change any client price by hand.",
@@ -312,7 +313,7 @@ export const guideSections: GuideSection[] = [
       "**Preview for the client** shows one service as the client would see it, even a draft.",
       "To put a service we sell into the client's agreement, tick **Put it in the client's agreement**. It is listed with the rooms in Schedules 2 and 2.1 and added to the total, so the payments cover it. It must be in the agreement's currency. Signing the agreement accepts it.",
       "Accepted services we sell show in the **Cost analysis** (in their agreement's section, or under *Additional services*) and count in the margin on the President's Briefing.",
-      "Claude can add a service for you too: give it the quote or the prices and the markup, and it shows you the lines before saving.",
+      "Claude can do both steps: give it the supplier's quote PDF and the markup, and it records the quote on the contractor and makes the client's service from it, showing you the lines before saving.",
     ],
     keywords: "services transfers airport transport meeting room parking catering contractor supplier quote markup margin proposal extra additional third party pay directly agreement cost analysis briefing claude",
   },
