@@ -5359,11 +5359,16 @@ the lines after the stay, on the client's link and on the team's list alike:
 - **Guest changes, for the team.** Whenever one guest leaves and a different one arrives the same day
   in the same room, the team's list shows *🧹 Guest change on 30 Jun — arrange a guest-change
   cleaning*. The same people staying on, with their stay split in two, is not a guest change.
-- **Nights left empty on purpose count as done.** A gap after "empty for a while" (once the next guest
-  is on the list) and the nights after an early check-out are left out of what is still to fill. On the
-  list, the room's dot turns green, the client's "rooms have their guests" count includes it, and the
-  team sees *✓ done · 10 nights left empty*. **Decision:** this is on the list itself only. The
-  Rooming lists view, the Overview and the hotel's Excel still count those nights as not named.
+- **Nights left empty on purpose count as done, everywhere** (the owner, 2026-12-10). A gap after
+  "empty for a while" (once the next guest is on the list) and the nights after an early check-out are
+  left out of what is still to fill:
+  - on the list, the room's dot turns green and the team sees *✓ done · 10 nights left empty*;
+  - the client's "rooms have their guests" count includes the room;
+  - the Rooming lists view counts those nights with the named ones, so they no longer make a list
+    *partly named* or pressing;
+  - the hotel's Excel lists them as *Empty — early check-out* or *Empty — between guests*, not *To be
+    named*;
+  - Claude's rooming-list check does not report them as nights with nobody named.
 
 **"TBC" and "Empty" are not guests** (the owner, 2026-12-09: "the system should not count TBC or
 Empty as a person"). A name that is only a placeholder — *TBC*, *TBA*, *to be confirmed*, *Empty*,
@@ -5377,11 +5382,11 @@ stay before still asks why it ends early. A guest with a real name sharing with 
 The note depends on the placeholder (the team, 2026-12-10):
 
 - **A name to be confirmed** — *TBC*, *TBA*, *to be advised*, *name to follow* and the like — means
-  someone is coming and the name follows. The client is shown when it is due, from the hotel's
-  rooming-list deadline for the event (§6.10): *Name to be confirmed — please give it by 15 May*.
-  After that date it reads *it was due 15 May. Please give it as soon as you can*. With no deadline
-  set, it reads *please give it as soon as you know it*. The team sees the same deadline.
-  **Decision:** the client is shown the hotel's own deadline, with no margin taken off for us.
+  someone is coming and the name follows. The client is asked for the name **3 days before** the
+  hotel's rooming-list deadline for the event (§6.10), so we have a margin (the owner, 2026-12-10):
+  *Name to be confirmed — please give it by 12 May*. After that date it reads *it was due 12 May.
+  Please give it as soon as you can*. With no deadline set, it reads *please give it as soon as you
+  know it*. The team sees both dates: the hotel's deadline and the day the client is asked for.
 - **A TBC button.** Beside an empty guest box on the client's list, a **TBC** button fills in *TBC*
   and saves at once.
 - **"Empty" and the like** (*Empty*, *Vacant*, *XXX*…) mean no one. The client is told: *"Empty"
