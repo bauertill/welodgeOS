@@ -1,5 +1,6 @@
 "use client";
 
+import { ClientServices } from "~/app/_components/client-services";
 import { keepPreviousData } from "@tanstack/react-query";
 import type { LostReason, SalesRequestStage, WaitingOn } from "generated/prisma";
 import Link from "next/link";
@@ -1536,6 +1537,7 @@ export function SalesRequestView({ request }: { request: FullRequest }) {
 
       {/* What the booking comes to, agreement by agreement, and its saved versions (doc §4.14). */}
       {tab === "cost" && <RequestCostAnalysis salesRequestId={request.id} />}
+      {tab === "services" && <ClientServices salesRequestId={request.id} />}
 
       {tab === "contracting" && (
         <TextSection
@@ -1578,6 +1580,8 @@ const requestTabs = [
   { key: "emails", label: "Emails" },
   { key: "offer", label: "Offer & contract" },
   { key: "cost", label: "Cost analysis" },
+  // Transfers, a meeting room, catering… besides the rooms (doc §4.15, 2026-12-10).
+  { key: "services", label: "Services" },
   { key: "contracting", label: "Contracting details" },
   { key: "tasks", label: "Tasks & quotes" },
   { key: "guest", label: "Guest information" },

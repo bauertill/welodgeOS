@@ -22,6 +22,7 @@ import { placeRouter } from "~/server/api/routers/place";
 import { propertyRouter } from "~/server/api/routers/property";
 import { providerRouter } from "~/server/api/routers/provider";
 import { contractorRouter } from "~/server/api/routers/contractor";
+import { clientServiceRouter } from "~/server/api/routers/client-service";
 import { inspectionRouter } from "~/server/api/routers/inspection";
 import { eventReportRouter } from "~/server/api/routers/event-report";
 import { siteVisitRouter } from "~/server/api/routers/site-visit";
@@ -53,6 +54,7 @@ export const appRouter = createTRPCRouter({
   property: propertyRouter,
   provider: providerRouter,
   contractor: contractorRouter,
+  clientService: clientServiceRouter,
   siteVisit: siteVisitRouter,
   eventReport: eventReportRouter,
   inspection: inspectionRouter,

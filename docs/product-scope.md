@@ -4700,6 +4700,79 @@ addendum (contracted and paid now) — which then joins the cost analysis as its
 same cost analysis on a property for what we buy (visible to the whole team); and an end-of-event
 *To invoice* summary per client.
 
+### 4.15 Services besides the rooms — transfers, meeting rooms, catering (2026-12-10)
+
+> **Built** (2026-12-10). The owner: "sometimes they require additional services, and we may
+> contract those services with a third party. In some instances, we make an offer for the client
+> where we add a markup to it, and then we pay the supplier. Or … we arrange these services for
+> the client, and the client pays the supplier directly." Ami asked how to offer services from
+> contractors, and things that are not guest rooms: a meeting room, a parking lot, catering.
+
+Each sales request has a **Services** tab, between Cost analysis and Contracting details.
+
+**A service** is one thing arranged for the client. It has:
+- **What it is**, for example *Airport transfers GIG ⇄ hotel* or *Meeting room, day of arrival*.
+- **Who the client pays**, one of two:
+  - **We sell it.** The client pays us, at our price. We pay the supplier.
+  - **Client pays the supplier.** We arrange it, and the client pays the supplier directly at the
+    supplier's price. There is no margin, and We Lodge does not invoice it.
+- **The supplier**, one of three:
+  - one of the event's **contractors** (§3.11);
+  - one of the event's **properties**, for a hotel's meeting room, parking or catering;
+  - **someone else**, named in words.
+- **Lines.** Each line has a quantity, what it is and a unit (*per trip*, *per day*, *per night*,
+  *per person*, *per hour*, *once*, or any other). It also has two prices for one unit: what the
+  supplier charges (**We pay**) and what the client pays (**Client price**). When the client pays
+  the supplier, there is only the supplier's price.
+- **One currency** for both prices.
+- **Text for the client** (when, for whom, what is included), shown on the proposal.
+- **Our notes**, never shown to the client.
+
+**Pricing from a contractor's quote.** When the supplier is a contractor, *Start from their quote*
+copies that quote's lines, prices and currency into the service. A quote with no lines comes in as
+one line *once*, at its amount. A **markup** in percent sets every client price from the supplier
+price: 367.50 at 15% gives 422.63. Each client price can still be changed by hand. The service
+remembers the quote it came from.
+
+**On the tab**, each service shows:
+- its lines with both prices and each line's markup (red when negative);
+- the client's total;
+- for a service we sell, what we pay and our margin, in money and percent.
+
+Accepted services we sell are added up at the top, per currency, with their margin. Amounts in
+different currencies are never added together.
+
+**Where a service stands with the client:**
+
+| Status | Meaning |
+| --- | --- |
+| Draft | Being put together; not on the proposal |
+| Proposed | On the proposal sent to the client |
+| Accepted | The client said yes |
+| Declined | The client said no |
+
+The buttons follow the order of the table: *Mark as proposed*, then *Client accepted* or *Client
+declined*, then *Back to proposed*. Every change is recorded in the request's History.
+
+**The proposal for the client.** *Proposal for the client →* opens a page in We Lodge's look, to
+print or save as a PDF and send.
+- It lists every proposed or accepted service, at the client's prices, with each service's total.
+- A service the client pays directly says *Arranged by We Lodge, payable directly to [supplier] at
+  their price. Not invoiced by We Lodge.*
+- It ends with the total We Lodge invoices.
+- It never shows what a supplier charges us or our margin.
+
+*Preview for the client* opens the same page for one service, even a draft.
+
+**Not built yet:**
+- Services are not in the rooms offer, the agreement, the cost analysis or the payment schedule.
+- Accepting a service does not register a contract or payments with the supplier. Accepting the
+  contractor's quote on the contractor's page (§3.11) still does that.
+- Services' margins are not yet in the President's Briefing (§2.16).
+- The offer's own "other charges" (§4.11), such as parking under the rooms, stay as they are. Use
+  them for charges that belong in the rooms agreement. Use a service for anything priced or paid
+  separately.
+
 ## 5. Reporting and derived views
 
 ### 5.1 Position per property/category/night
@@ -6516,6 +6589,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
 | §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive |
 | §4.14 Cost analysis | **Built** (2026-12-08, stage 1 of 4) | Sales request › Cost analysis: sections per agreement from the nights sold, charges, taxes, payments paid/outstanding, signed-vs-now note, rooms not under an agreement, grand total; saved versions with what changed; client link per version, printable to PDF. Additionals, the property (buying) side and the end-of-event summary are not built |
+| §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; a printable proposal at the client's prices. Not yet in the offer, agreement, cost analysis, supplier contracts or the Briefing |
 | §4.12.1 Staggered lease scenarios | **Built** (2026-11-24, staging) | A second scenario type beside move-in waves; settings and reservation list kept with the scenario; CSV upload checked line by line, *Use original list*, *Reset everything*; the reference's calculation in one tested module (the seed's figures held by tests); editor with the *Edit numbers* panel and safe autosave; read-only provider's link, dark mode, Letter print; *Decron – OBS staggered lease, 60 units* made by the migration |
 | §4.12 Stagger Planner, revised reference | **Built** (2026-11-20; 2-beds back on staging 2026-11-23) | Studio, 1-bed and 2-bed (scenarios without 2-beds take a 0 share and the default rate); defaults 20/60/20 at $4,000/$4,500/$5,500; the day-by-day chart, its tooltip and the single-block option removed; *Rental periods* first with *Wave N* rows and a legend; new story, three figures, two notes; title *Decron Apartments OBS*; *Save as PDF* (print) with the two-page Letter layout |
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |
