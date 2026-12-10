@@ -294,8 +294,29 @@ export const guideSections: GuideSection[] = [
     keywords: "cost analysis CA schedule 2.1 version versions changes total invoice pdf share booking value",
   },
   {
-    id: "day-to-day",
+    id: "services",
     number: 12,
+    title: "Services besides the rooms",
+    lead: "Transfers, a meeting room, parking, catering: anything the client needs besides the rooms goes on the request's Services tab, sold with our markup or arranged for the client to pay the supplier directly.",
+    steps: [
+      "Open the request and click **Services**, then **+ Add a service**.",
+      "Say what it is, and **who the client pays**: *We sell it* (they pay us, we pay the supplier) or *Client pays the supplier* (we only arrange it).",
+      "Choose the **supplier**: one of the event's contractors, one of its properties (a hotel's meeting room or parking), or type a name.",
+      "From a contractor, pick **Start from their quote**: its lines and prices come in. Type a **markup** (15%) to price the client from it; change any client price by hand.",
+      "Add the text for the client (when, for whom, what is included), then **Add service**.",
+      "**Mark as proposed**, then **Proposal for the client →**: print it or save it as a PDF and send it. When they answer, click **Client accepted** or **Client declined**.",
+    ],
+    points: [
+      "The proposal shows the client's prices only. What the supplier charges us and our margin never appear on it.",
+      "A service the client pays directly shows on the proposal as *payable directly to the supplier, at their price*. We Lodge does not invoice it.",
+      "**Preview for the client** shows one service as the client would see it, even a draft.",
+      "Services are not in the rooms offer or agreement yet. Charges that belong in the rooms agreement, like parking with the rooms, still go under the offer's *other charges*.",
+    ],
+    keywords: "services transfers airport transport meeting room parking catering contractor supplier quote markup margin proposal extra additional third party pay directly",
+  },
+  {
+    id: "day-to-day",
+    number: 13,
     title: "Day to day",
     lead: "Start every day on Sales → Requests: red follow-ups first, then keep each request's next step current.",
     points: [
@@ -312,7 +333,7 @@ export const guideSections: GuideSection[] = [
   },
   {
     id: "claude",
-    number: 13,
+    number: 14,
     title: "Working with Claude",
     lead: "Connect Claude to WeLodge OS and it can look things up and make everyday changes for you, as you and under the site's rules.",
     steps: [

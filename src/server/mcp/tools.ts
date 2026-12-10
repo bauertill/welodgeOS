@@ -1269,7 +1269,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         nights += room.nights;
         named += room.named;
         const live = room.stays.filter((stay) => !stay.removed);
-        if (live.length && room.named < room.nights) issues.push(`${where}: ${room.nights - room.named} of ${room.nights} booked nights have nobody named.`);
+        if (live.length && room.named + room.leftEmpty < room.nights) issues.push(`${where}: ${room.nights - room.named - room.leftEmpty} of ${room.nights} booked nights have nobody named.`);
         for (const stay of live) {
           const who = stay.guests.map(fullName).join(", ") || "nobody named";
           if (stay.extraNights) issues.push(`${where}: ${who} asks for ${stay.extraNights} extra night${stay.extraNights === 1 ? "" : "s"} beyond the booking (${stay.extra.map((run) => `${run.checkIn} → ${run.checkOut}`).join(", ")}) — an extension request for acquisitions.`);
@@ -1292,7 +1292,7 @@ export function welodgeServer(person: Person, headers: Headers) {
           type: room.category,
           sleeps: room.capacity,
           booked: room.booked.map((run) => `${run.checkIn} → ${run.checkOut}`),
-          nightsNamed: `${room.named} of ${room.nights}`,
+          nightsNamed: `${room.named} of ${room.nights}${room.leftEmpty ? ` (${room.leftEmpty} left empty on purpose)` : ""}`,
           stays: room.stays.map((stay) => ({
             stayId: stay.id,
             guests: stay.guests,

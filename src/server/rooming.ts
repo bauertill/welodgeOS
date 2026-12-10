@@ -4,7 +4,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, eachNight } from "~/lib/dates";
 import { formatRange } from "~/lib/format";
-import { changeCount, guestName, isNamed, listChanges, roomingExtraFields, roomingUrgency, sharesOneBed, stayChanges, urgencyOrder, type Guest, type RoomingUrgency, type StayEndReason, type StaySnapshot, type SubmittedStay, arrivalOf, hasTravel, tidyTravel, travelFields } from "~/lib/rooming";
+import { changeCount, guestName, isNamed, leftEmptyNights, listChanges, roomingExtraFields, roomingUrgency, sharesOneBed, stayChanges, urgencyOrder, type Guest, type RoomingUrgency, type StayEndReason, type StaySnapshot, type SubmittedStay, arrivalOf, hasTravel, tidyTravel, travelFields } from "~/lib/rooming";
 import { logAudit } from "~/server/audit";
 import { HOTEL_CONTACT } from "~/server/hotel-contact";
 import { notify, requestManagers } from "~/server/notify";
@@ -141,7 +141,9 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
     booked: { checkIn: string; checkOut: string }[];
     nights: number;
     named: number;
-    /** The hotel's rooming-list deadline: when names still "to be confirmed" are due. */
+    /** Nights left empty on purpose — after an early check-out, or between guests: done, not to name. */
+    leftEmpty: number;
+    /** The hotel's rooming-list deadline: when names still "to be confirmed" are due (the client is asked 3 days before). */
     namesDue: string | null;
     stays: {
       id: string;
@@ -177,6 +179,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
           booked: [],
           nights: 0,
           named: 0,
+          leftEmpty: 0,
           namesDue: dueAt.get(property.id) ?? null,
           stays: [],
         },
@@ -241,6 +244,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
       });
     }
     entry.room.named = covered.size;
+    entry.room.leftEmpty = [...leftEmptyNights(sold, entry.room.stays).keys()].filter((night) => !covered.has(night)).length;
   }
 
   type PropertyList = {
@@ -962,6 +966,24 @@ export async function roomingOverview(db: Db, eventId: string, today: string) {
     if (!nightsSold) continue;
     if (!named.has(key)) named.set(key, new Set());
     for (const night of eachNight(stay.checkIn, stay.checkOut)) if (nightsSold.has(dayKey(night))) named.get(key)!.add(dayKey(night));
+  }
+
+  // Nights left empty on purpose count as done, like named ones (the owner, 2026-12-10).
+  const staysOf = new Map<string, typeof stays>();
+  for (const stay of stays) {
+    const key = `${stay.salesRequest.clientId}:${stay.slotId}`;
+    staysOf.set(key, [...(staysOf.get(key) ?? []), stay]);
+  }
+  for (const [key, theirs] of staysOf) {
+    const nightsSold = sold.get(key);
+    if (!nightsSold) continue;
+    const empty = leftEmptyNights(
+      nightsSold,
+      theirs.map((stay) => ({ id: stay.id, checkIn: dayKey(stay.checkIn), checkOut: dayKey(stay.checkOut), endReason: stay.endReason, guests: guestsOf(stay.guests), removed: Boolean(stay.removedAt) })),
+    );
+    if (!empty.size) continue;
+    if (!named.has(key)) named.set(key, new Set());
+    for (const night of empty.keys()) named.get(key)!.add(night);
   }
 
   type Tally = { rooms: number; nights: number; named: number; firstArrival: string | null };

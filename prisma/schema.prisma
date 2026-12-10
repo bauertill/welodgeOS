@@ -340,6 +340,8 @@ model Property {
   contracts       Contract[]
   /// Our old proposals and what the property sent us — offers, fact sheets (doc §3.14).
   documents       PropertyDocument[]
+  /// Services it supplies to clients — a meeting room, parking, catering (doc §4.15).
+  clientServices  ClientService[]
   /// Contractors who furnish, clean or otherwise serve it (doc §3.11).
   contractors     ContractorProperty[]
 
@@ -574,6 +576,7 @@ model Contractor {
   tasks      Task[]
   quotes     ContractorQuote[]
   files      ContractorFile[]
+  clientServices ClientService[]
 
   @@unique([eventId, name])
   @@index([eventId])
@@ -606,6 +609,8 @@ model ContractorQuote {
   /// What it is made of, when quoted line by line (transport: each vehicle
   /// type and how many). With lines, the total is their sum; without, the amount.
   lines        ContractorQuoteLine[]
+  /// Client services priced from it (doc §4.15).
+  clientServices ClientService[]
 
   @@index([contractorId])
 }
@@ -624,6 +629,79 @@ model ContractorQuoteLine {
   position       Int             @default(0)
 
   @@index([quoteId])
+}
+
+/// Who the client pays for a service (doc §4.15, the owner 2026-12-10).
+enum ServicePayment {
+  /// We sell it to the client, usually with a markup, and pay the supplier ourselves.
+  THROUGH_US
+  /// We arrange it; the client pays the supplier directly.
+  DIRECT
+}
+
+/// Where a client service stands with the client (doc §4.15).
+enum ServiceStatus {
+  /// Being put together; not shown to the client yet.
+  DRAFT
+  /// In the proposal sent to the client.
+  PROPOSED
+  ACCEPTED
+  DECLINED
+}
+
+/// A service arranged for a client besides the rooms (doc §4.15, the owner 2026-12-10:
+/// "they require additional services, and we may contract those services with a third party"):
+/// airport transfers, a meeting room, parking, catering. Supplied by one of the event's
+/// contractors, by a property, or by someone named in words; priced line by line, with what
+/// the supplier charges and what the client pays.
+model ClientService {
+  id             String           @id @default(cuid())
+  salesRequest   SalesRequest     @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
+  salesRequestId String
+  /// "Airport transfers GIG ⇄ hotel"
+  title          String
+  payment        ServicePayment   @default(THROUGH_US)
+  status         ServiceStatus    @default(DRAFT)
+  contractor     Contractor?      @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  contractorId   String?
+  property       Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyId     String?
+  /// The supplier in words, when it is neither a contractor nor a property in OS.
+  supplierName   String?
+  /// The contractor's quote it was priced from, if any.
+  quote          ContractorQuote? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  quoteId        String?
+  /// Both prices are in it: the supplier's and the client's.
+  currency       String
+  /// What the client is told: when, for whom, what is included.
+  description    String?
+  /// For us only: never on the client's proposal.
+  notes          String?
+  lines          ClientServiceLine[]
+  createdBy      User?            @relation("ClientServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([salesRequestId])
+}
+
+/// One line of a client service: "2 × Car, GIG airport → hotel, per trip".
+model ClientServiceLine {
+  id             String        @id @default(cuid())
+  service        ClientService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId      String
+  description    String
+  /// What one is: "per trip", "per day", "per person", "once".
+  unit           String?
+  quantity       Int
+  /// What the supplier charges for one, in the service's currency.
+  costCents      Int
+  /// What the client pays for one. Paid directly, it is the supplier's price.
+  priceCents     Int
+  position       Int           @default(0)
+
+  @@index([serviceId])
 }
 
 /// What a document on a property is (doc §3.14).
@@ -1476,6 +1554,7 @@ model User {
   taskLinks              TaskLink[]           @relation("TaskLinkAddedBy")
   propertyDocuments      PropertyDocument[]   @relation("PropertyDocumentAddedBy")
   contractorQuotes       ContractorQuote[]    @relation("ContractorQuoteCreatedBy")
+  clientServices         ClientService[]      @relation("ClientServiceCreatedBy")
   contractorFiles        ContractorFile[]     @relation("ContractorFileAddedBy")
   siteVisits             SiteVisit[]          @relation("SiteVisitAuthor")
   storedFiles            StoredFile[]         @relation("StoredFileUploadedBy")
@@ -1982,6 +2061,8 @@ model SalesRequest {
   updatedAt          DateTime              @updatedAt
   tasks              Task[]
   rateCards          RateCard[]
+  /// Services arranged for the client besides the rooms — transfers, a meeting room, catering (doc §4.15).
+  services           ClientService[]
   /// The hotels' quotations for this request's group (doc §3.10).
   quotations         Quotation[]
   /// Binding offers to the client, made from their rate card answer (doc §4.11).

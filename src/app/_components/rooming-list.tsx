@@ -7,7 +7,7 @@ import { Popup } from "~/app/_components/popup";
 import { Card } from "~/app/_components/ui";
 import { parseDay } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
-import { arrivalOf, changeCount, endsEarly, isExtraKey, isNamed, isPlaceholderName, isToBeConfirmed, travelFields, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason, type TravelKey } from "~/lib/rooming";
+import { arrivalOf, changeCount, clientNamesDue, endsEarly, isExtraKey, isNamed, isPlaceholderName, isToBeConfirmed, travelFields, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason, type TravelKey } from "~/lib/rooming";
 import { cellDate, cellText, readSheetFile, type Cell, type ReadSheet } from "~/lib/sheet-read";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
@@ -65,7 +65,7 @@ export function RoomingList(mode: Mode) {
   const fields = roomingExtraFields.filter((field) => rooming.data!.fields.includes(field.key));
   const allRooms = properties.flatMap((property) => property.rooms);
   const nights = allRooms.reduce((sum, room) => sum + room.nights, 0);
-  const named = allRooms.reduce((sum, room) => sum + room.named, 0);
+  const named = allRooms.reduce((sum, room) => sum + room.named + room.leftEmpty, 0);
   const asked = allRooms.flatMap((room) => room.stays).filter((stay) => !stay.removed && stay.extraNights > 0);
   const askedNights = asked.reduce((sum, stay) => sum + stay.extraNights, 0);
 
@@ -519,7 +519,7 @@ export function MasterRoomingList({ propertyId, eventId: chosen }: { propertyId:
   const rooms = master.clients.flatMap((client) => client.rooms);
   const changes = rooms.flatMap((room) => room.stays).filter((stay) => stay.sinceSent).length;
   const nights = rooms.reduce((sum, room) => sum + room.nights, 0);
-  const named = rooms.reduce((sum, room) => sum + room.named, 0);
+  const named = rooms.reduce((sum, room) => sum + room.named + room.leftEmpty, 0);
   const download = `/api/rooming/master/${current}/${propertyId}`;
   const next = (master.version ?? 0) + 1;
   return (
@@ -673,11 +673,8 @@ function bandsOf(room: Room): Band[] {
   return bands;
 }
 
-/** Nights the list leaves empty on purpose — after an early check-out, or between guests. */
-const nightsBetween = (from: string, to: string) => Math.max(0, Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 864e5));
-const emptyOnPurpose = (room: Room) => bandsOf(room).reduce((sum, band) => sum + (band.kind !== "CHANGE" && band.to ? nightsBetween(band.from, band.to) : 0), 0);
-/** Every night named, or left empty on purpose. */
-const roomDone = (room: Room) => room.named + emptyOnPurpose(room) >= room.nights;
+/** Every night named, or left empty on purpose (counted on the server, the same everywhere). */
+const roomDone = (room: Room) => room.named + room.leftEmpty >= room.nights;
 
 type Line =
   | { stay: Stay; start?: undefined; band?: undefined; at: string; rank: number }
@@ -742,7 +739,7 @@ const bandTone = (band: Band) => (band.kind === "CHANGE" ? "border-[#bcd0f5] bg-
 
 function RoomRows({ room, columns, team, rooming, fields }: { room: Room; columns: number; team: boolean; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const free = freeStretch(room);
-  const empty = emptyOnPurpose(room);
+  const empty = room.leftEmpty;
   const full = room.named + empty >= room.nights;
   const unused = room.nights - room.named - empty;
   const roomCell = (
@@ -1030,8 +1027,16 @@ const nobodyNote = (names: string[], team: boolean, due: string | null) => {
   if (names.filter((one) => one.trim()).some(isToBeConfirmed)) {
     const day = due ? formatDate(parseDay(due)) : null;
     const late = due ? due < new Date().toISOString().slice(0, 10) : false;
-    if (team) return { warn: true, text: `Name to be confirmed — ${day ? `the hotel's rooming-list deadline ${late ? "was" : "is"} ${day}` : "no rooming-list deadline set for this hotel"}. These nights count as not named yet.` };
-    return { warn: true, text: day ? (late ? `Name to be confirmed — it was due ${day}. Please give it as soon as you can.` : `Name to be confirmed — please give it by ${day}.`) : "Name to be confirmed — please give it as soon as you know it: the hotel needs every name before arrival." };
+    if (team)
+      return {
+        warn: true,
+        text: `Name to be confirmed — ${day ? `the hotel's rooming-list deadline ${late ? "was" : "is"} ${day}; the client is asked for it by ${formatDate(parseDay(clientNamesDue(due!)))}` : "no rooming-list deadline set for this hotel"}. These nights count as not named yet.`,
+      };
+    // The client is asked a few days before the hotel's deadline (the owner, 2026-12-10).
+    const ask = due ? clientNamesDue(due) : null;
+    const askDay = ask ? formatDate(parseDay(ask)) : null;
+    const overdue = ask ? ask < new Date().toISOString().slice(0, 10) : false;
+    return { warn: true, text: askDay ? (overdue ? `Name to be confirmed — it was due ${askDay}. Please give it as soon as you can.` : `Name to be confirmed — please give it by ${askDay}.`) : "Name to be confirmed — please give it as soon as you know it: the hotel needs every name before arrival." };
   }
   return {
     warn: false,

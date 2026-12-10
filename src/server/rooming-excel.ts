@@ -4,7 +4,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, eachNight, nightsBetween, parseDay } from "~/lib/dates";
 import { formatDate } from "~/lib/format";
-import { guestName, isNamed, roomingExtraFields, stayChanges, type StaySnapshot } from "~/lib/rooming";
+import { guestName, isNamed, leftEmptyNights, roomingExtraFields, stayChanges, type StaySnapshot } from "~/lib/rooming";
 import { STYLE, workbook, type Sheet } from "~/lib/xlsx";
 import { masterList, snapshotOf, snapshotsOf } from "~/server/rooming";
 
@@ -132,25 +132,34 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
       for (const room of client.rooms) {
         roomCount++;
         const named = new Set(current.filter((stay) => stay.slotId === room.slotId).flatMap((stay) => eachNight(parseDay(stay.checkIn), parseDay(stay.checkOut)).map(dayKey)));
+        // Nights left empty on purpose go as such, not *To be named* (the owner, 2026-12-10).
+        const sold = new Set(room.booked.flatMap((booked) => eachNight(parseDay(booked.checkIn), parseDay(booked.checkOut)).map(dayKey)));
+        const empty = leftEmptyNights(sold, room.stays);
+        const labelOf = (night: Date) => {
+          const reason = empty.get(dayKey(night));
+          return reason === "EARLY_DEPARTURE" ? "Empty — early check-out" : reason === "GAP" ? "Empty — between guests" : "To be named";
+        };
         for (const booked of room.booked) {
           const free = eachNight(parseDay(booked.checkIn), parseDay(booked.checkOut)).filter((night) => !named.has(dayKey(night)));
           let start: Date | null = null;
           let last: Date | null = null;
+          let label = "";
           const flush = () => {
             if (!start || !last) return;
             const out = new Date(last.getTime() + 864e5);
             lines.push({
               sort: key(client.client, room, dayKey(start), 9),
               changed: false,
-              cells: [client.client, room.unitNumber, room.category, formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), "To be named", null, null, ...extras.map(() => null), null, null, null, null, ...(previous ? [""] : []), `${room.category} ${room.slotNumber}`],
+              cells: [client.client, room.unitNumber, room.category, formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), label, null, null, ...extras.map(() => null), null, null, null, null, ...(previous ? [""] : []), `${room.category} ${room.slotNumber}`],
             });
           };
           for (const night of free) {
-            if (last && night.getTime() - last.getTime() === 864e5) last = night;
+            if (last && night.getTime() - last.getTime() === 864e5 && labelOf(night) === label) last = night;
             else {
               flush();
               start = night;
               last = night;
+              label = labelOf(night);
             }
           }
           flush();

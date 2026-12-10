@@ -1,0 +1,565 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
+import { Popup } from "~/app/_components/popup";
+import { PrintButton } from "~/app/_components/print-button";
+import { markupOf, paymentLabel, serviceStatuses, servicePayments, serviceTotals, serviceUnits, statusOf, withMarkup, type ServicePaymentKey, type ServiceStatusKey } from "~/lib/client-services";
+import { CURRENCIES } from "~/lib/currency";
+import { formatDate, formatMoney } from "~/lib/format";
+import { api, type RouterOutputs } from "~/trpc/react";
+
+type Service = RouterOutputs["clientService"]["list"][number];
+type Suppliers = RouterOutputs["clientService"]["suppliers"];
+
+const cents = (text: string) => {
+  const value = Number(text.replace(/[^\d.,-]/g, "").replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
+  return Number.isFinite(value) ? Math.round(value * 100) : NaN;
+};
+const amount = (value: number) => (value / 100).toFixed(2);
+const percent = (value: number) => {
+  const rounded = Math.round(value * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%`;
+};
+
+/**
+ * Services for the client besides the rooms (doc §4.15, the owner 2026-12-10: "sometimes they
+ * require additional services, and we may contract those services with a third party"): airport
+ * transfers, a meeting room, parking, catering. Each is supplied by one of the event's
+ * contractors, a property, or someone named; sold through us with a markup, or arranged by us
+ * and paid by the client to the supplier directly. Proposed to the client on a page of its own.
+ */
+export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
+  const services = api.clientService.list.useQuery({ salesRequestId });
+  const [editing, setEditing] = useState<Service | "new" | null>(null);
+  const rows = services.data ?? [];
+  const shown = rows.filter((service) => service.status === "PROPOSED" || service.status === "ACCEPTED");
+
+  // What we earn on what the client accepted, per currency — never added across currencies.
+  const earned = new Map<string, { price: number; margin: number }>();
+  for (const service of rows) {
+    if (service.status !== "ACCEPTED" || service.payment !== "THROUGH_US") continue;
+    const totals = serviceTotals(service.lines, service.payment);
+    const sum = earned.get(service.currency) ?? { price: 0, margin: 0 };
+    earned.set(service.currency, { price: sum.price + totals.priceCents, margin: sum.margin + totals.marginCents });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-ink-500 max-w-2xl text-[13px] font-light">
+          Anything the client needs besides the rooms: transfers, a meeting room, parking, catering. Price it from a contractor's quote, a property or any supplier, then sell it with our markup, or arrange it for the client
+          to pay the supplier directly.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {shown.length > 0 && (
+            <Link href={`/sales/${salesRequestId}/services`} target="_blank" className="border-ink-200 text-ink-700 hover:bg-ink-50 rounded-full border bg-white px-4 py-2 text-[13px] font-light">
+              Proposal for the client →
+            </Link>
+          )}
+          <Button onClick={() => setEditing("new")}>+ Add a service</Button>
+        </div>
+      </div>
+
+      {earned.size > 0 && (
+        <p className="text-ink-700 text-[13px]">
+          Accepted, sold through us:{" "}
+          {[...earned].map(([currency, sum]) => `${formatMoney(sum.price, currency)} (margin ${formatMoney(sum.margin, currency)})`).join(" · ")}
+        </p>
+      )}
+
+      {services.isLoading ? (
+        <p className="text-ink-500 text-[13px] font-light">Loading…</p>
+      ) : rows.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => setEditing("new")}
+          className="border-ink-300 text-ink-500 hover:border-brand-300 hover:text-brand-700 w-full rounded-xl border border-dashed px-4 py-10 text-[13px] font-light"
+        >
+          No services yet. Add airport transfers, a meeting room, parking or catering for this client.
+        </button>
+      ) : (
+        rows.map((service) => <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} onEdit={() => setEditing(service)} />)
+      )}
+
+      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; salesRequestId: string; onEdit: () => void }) {
+  const utils = api.useUtils();
+  const refresh = () => (void utils.clientService.list.invalidate({ salesRequestId }), void utils.audit.invalidate());
+  const setStatus = api.clientService.setStatus.useMutation({ onSuccess: refresh });
+  const remove = api.clientService.remove.useMutation({ onSuccess: refresh });
+  const direct = service.payment === "DIRECT";
+  const totals = serviceTotals(service.lines, service.payment);
+  const status = statusOf(service.status);
+  const supplier = service.contractor ? (
+    <Link href={`/events/${service.contractor.eventId}/contractors/${service.contractor.id}`} className="text-brand-700 hover:underline">
+      {service.contractor.name}
+    </Link>
+  ) : service.property ? (
+    <Link href={`/properties/${service.property.id}`} className="text-brand-700 hover:underline">
+      {service.property.name}
+    </Link>
+  ) : (
+    (service.supplierName ?? "no supplier chosen")
+  );
+  const next: { to: ServiceStatusKey; label: string }[] =
+    service.status === "DRAFT"
+      ? [{ to: "PROPOSED", label: "Mark as proposed" }]
+      : service.status === "PROPOSED"
+        ? [
+            { to: "ACCEPTED", label: "Client accepted" },
+            { to: "DECLINED", label: "Client declined" },
+          ]
+        : [{ to: "PROPOSED", label: "Back to proposed" }];
+  const th = "text-ink-500 px-2 py-1.5 text-left text-[11px] font-medium tracking-wide uppercase";
+  const td = "px-2 py-1.5 align-top";
+
+  return (
+    <section className="border-ink-200/70 rounded-xl border bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-ink-900 text-[15px] font-medium">{service.title}</h3>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${status.style}`}>{status.label}</span>
+            <span className={`rounded-full border px-2 py-0.5 text-[11px] ${direct ? "border-[#f5c27a] text-[#8a4b00]" : "border-brand-200 text-brand-700"}`}>{paymentLabel(service.payment)}</span>
+          </div>
+          <p className="text-ink-500 mt-0.5 text-xs font-light">
+            Supplier: {supplier}
+            {service.quote && <> · from their quote “{service.quote.title}”</>} · added by {service.createdBy?.name ?? service.createdBy?.email ?? "someone"}, {formatDate(service.createdAt)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-ink-900 text-[16px] font-medium">{formatMoney(totals.priceCents, service.currency)}</p>
+          <p className="text-ink-500 text-xs font-light">
+            {direct
+              ? "paid by the client to the supplier"
+              : `we pay ${formatMoney(totals.costCents, service.currency)} · margin ${formatMoney(totals.marginCents, service.currency)}${totals.costCents ? ` (${percent((totals.marginCents / totals.costCents) * 100)})` : ""}`}
+          </p>
+        </div>
+      </div>
+
+      {service.description && <p className="text-ink-700 mt-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
+
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-[13px]">
+          <thead>
+            <tr className="border-ink-200/70 border-b">
+              <th className={`${th} w-12`}>Qty</th>
+              <th className={th}>What</th>
+              <th className={`${th} text-right`}>{direct ? "Supplier's price" : "We pay"}</th>
+              {!direct && <th className={`${th} text-right`}>Client price</th>}
+              {!direct && <th className={`${th} text-right`}>Markup</th>}
+              <th className={`${th} text-right`}>Client total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {service.lines.map((line) => {
+              const markup = markupOf(line);
+              return (
+                <tr key={line.id} className="border-ink-100 border-b last:border-0">
+                  <td className={`${td} text-ink-700`}>{line.quantity} ×</td>
+                  <td className={`${td} text-ink-900`}>
+                    {line.description}
+                    {line.unit && <span className="text-ink-500 font-light"> · {line.unit}</span>}
+                  </td>
+                  <td className={`${td} text-ink-700 text-right whitespace-nowrap`}>{formatMoney(line.costCents, service.currency)}</td>
+                  {!direct && <td className={`${td} text-ink-900 text-right whitespace-nowrap`}>{formatMoney(line.priceCents, service.currency)}</td>}
+                  {!direct && <td className={`${td} text-right whitespace-nowrap ${markup !== null && markup < 0 ? "text-[#c03654]" : "text-ink-500"}`}>{markup === null ? "—" : percent(markup)}</td>}
+                  <td className={`${td} text-ink-900 text-right whitespace-nowrap`}>{formatMoney(line.quantity * line.priceCents, service.currency)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {service.notes && <p className="text-ink-500 mt-2 text-xs font-light whitespace-pre-line">Our notes: {service.notes}</p>}
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+        <button type="button" onClick={onEdit} className="text-brand-700 hover:underline">
+          Edit
+        </button>
+        {next.map((one) => (
+          <button key={one.to} type="button" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: service.id, status: one.to })} className="text-brand-700 font-medium hover:underline disabled:opacity-50">
+            {one.label}
+          </button>
+        ))}
+        <Link href={`/sales/${salesRequestId}/services?ids=${service.id}`} target="_blank" className="text-ink-700 hover:underline">
+          Preview for the client
+        </Link>
+        <button type="button" onClick={() => window.confirm(`Remove “${service.title}”?`) && remove.mutate({ id: service.id })} className="text-[#c03654] hover:underline">
+          Remove
+        </button>
+      </div>
+    </section>
+  );
+}
+
+type LineDraft = { description: string; unit: string; quantity: string; cost: string; price: string };
+const emptyLine = (): LineDraft => ({ description: "", unit: "per trip", quantity: "1", cost: "", price: "" });
+
+function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: string; service: Service | null; onClose: () => void }) {
+  const utils = api.useUtils();
+  const suppliers = api.clientService.suppliers.useQuery({ salesRequestId });
+  const save = api.clientService.save.useMutation({
+    onSuccess: () => {
+      void utils.clientService.list.invalidate({ salesRequestId });
+      void utils.audit.invalidate();
+      onClose();
+    },
+  });
+  const [title, setTitle] = useState(service?.title ?? "");
+  const [payment, setPayment] = useState<ServicePaymentKey>(service?.payment ?? "THROUGH_US");
+  const [supplier, setSupplier] = useState(service?.contractorId ? `c:${service.contractorId}` : service?.propertyId ? `p:${service.propertyId}` : service?.supplierName ? "other" : "");
+  const [supplierName, setSupplierName] = useState(service?.supplierName ?? "");
+  const [quoteId, setQuoteId] = useState(service?.quoteId ?? "");
+  const [currency, setCurrency] = useState(service?.currency ?? "USD");
+  const [description, setDescription] = useState(service?.description ?? "");
+  const [notes, setNotes] = useState(service?.notes ?? "");
+  const [markup, setMarkup] = useState("");
+  const [lines, setLines] = useState<LineDraft[]>(
+    service?.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.costCents), price: amount(line.priceCents) })) ?? [emptyLine()],
+  );
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const direct = payment === "DIRECT";
+  const contractor = supplier.startsWith("c:") ? suppliers.data?.contractors.find((one) => one.id === supplier.slice(2)) : undefined;
+  const markupValue = markup.trim() === "" ? null : Number(markup.replace(",", "."));
+  const priced = (line: LineDraft, value = markupValue) => (value !== null && Number.isFinite(value) && line.cost.trim() && Number.isFinite(cents(line.cost)) ? amount(withMarkup(cents(line.cost), value)) : line.price);
+  const setLine = (index: number, change: Partial<LineDraft>) =>
+    setLines(lines.map((line, i) => {
+      if (i !== index) return line;
+      const next = { ...line, ...change };
+      // A new supplier price carries the markup to the client's price.
+      return "cost" in change && markupValue !== null ? { ...next, price: priced(next) } : next;
+    }));
+
+  /** A contractor's quote: its lines become the service's, at the supplier's prices. */
+  const fromQuote = (id: string) => {
+    setQuoteId(id);
+    const quote = contractor?.quotes.find((one) => one.id === id);
+    if (!quote) return;
+    setCurrency(quote.currency);
+    if (!title.trim()) setTitle(quote.title);
+    const copied: LineDraft[] = quote.lines.length
+      ? quote.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.unitPriceCents), price: amount(line.unitPriceCents) }))
+      : [{ description: quote.title, unit: "once", quantity: "1", cost: amount(quote.amountCents ?? 0), price: amount(quote.amountCents ?? 0) }];
+    setLines(markupValue !== null ? copied.map((line) => ({ ...line, price: priced(line) })) : copied);
+  };
+
+  const submit = () => {
+    setProblem(null);
+    const parsed = lines
+      .filter((line) => line.description.trim() || line.cost.trim() || line.price.trim())
+      .map((line) => ({ description: line.description.trim(), unit: line.unit.trim() || undefined, quantity: Number(line.quantity), costCents: cents(line.cost || "0"), priceCents: direct ? cents(line.cost || "0") : cents(line.price || line.cost || "0") }));
+    if (parsed.some((line) => !Number.isInteger(line.quantity) || line.quantity < 1)) return setProblem("Each line needs a whole number of at least 1.");
+    if (parsed.some((line) => !Number.isFinite(line.costCents) || !Number.isFinite(line.priceCents))) return setProblem("A price could not be read — type it like 367.50.");
+    save.mutate({
+      id: service?.id,
+      salesRequestId,
+      title: title.trim(),
+      payment,
+      contractorId: supplier.startsWith("c:") ? supplier.slice(2) : null,
+      propertyId: supplier.startsWith("p:") ? supplier.slice(2) : null,
+      supplierName: supplier === "other" ? supplierName.trim() || undefined : undefined,
+      quoteId: supplier.startsWith("c:") && quoteId ? quoteId : null,
+      currency,
+      description: description.trim() || undefined,
+      notes: notes.trim() || undefined,
+      lines: parsed,
+    });
+  };
+
+  const totals = serviceTotals(
+    lines.map((line) => ({ quantity: Number(line.quantity) || 0, costCents: cents(line.cost || "0") || 0, priceCents: direct ? cents(line.cost || "0") || 0 : cents(line.price || line.cost || "0") || 0 })),
+    payment,
+  );
+  const cell = "border-ink-200 focus:border-brand-400 w-full min-w-0 rounded-md border bg-white px-2 py-1.5 text-[13px] outline-none";
+
+  return (
+    <Popup title={service ? "Edit service" : "Add a service"} subtitle="Something the client needs besides the rooms, from a contractor, a property or another supplier." onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
+          <Field label="What it is">
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Airport transfers GIG ⇄ hotel" />
+          </Field>
+          <Field label="Currency">
+            <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {CURRENCIES.map((one) => (
+                <option key={one}>{one}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        <fieldset>
+          <legend className="text-ink-700 mb-1.5 text-[13px] font-medium">Who the client pays</legend>
+          <div className="grid gap-2 md:grid-cols-2">
+            {servicePayments.map((one) => (
+              <label key={one.key} className={`flex cursor-pointer gap-2 rounded-lg border px-3 py-2 text-[13px] ${payment === one.key ? "border-brand-400 bg-brand-50" : "border-ink-200 bg-white"}`}>
+                <input type="radio" name="payment" checked={payment === one.key} onChange={() => setPayment(one.key)} className="accent-brand-600 mt-0.5" />
+                <span>
+                  <span className="text-ink-900 block font-medium">{one.label}</span>
+                  <span className="text-ink-500 block text-xs font-light">{one.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="Supplier">
+            <Select
+              value={supplier}
+              onChange={(e) => {
+                setSupplier(e.target.value);
+                setQuoteId("");
+              }}
+            >
+              <option value="">Choose…</option>
+              {(suppliers.data?.contractors.length ?? 0) > 0 && (
+                <optgroup label="Contractors at this event">
+                  {suppliers.data!.contractors.map((one) => (
+                    <option key={one.id} value={`c:${one.id}`}>
+                      {one.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {(suppliers.data?.properties.length ?? 0) > 0 && (
+                <optgroup label="Properties at this event">
+                  {suppliers.data!.properties.map((one) => (
+                    <option key={one.id} value={`p:${one.id}`}>
+                      {one.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <option value="other">Someone else — type the name</option>
+            </Select>
+          </Field>
+          {supplier === "other" ? (
+            <Field label="Supplier's name">
+              <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="Rio Catering Ltda." />
+            </Field>
+          ) : contractor ? (
+            <Field label="Start from their quote — optional" hint={contractor.quotes.length ? "Its lines and prices are copied in; change them as you like." : "This contractor has no quotes yet."}>
+              <Select value={quoteId} onChange={(e) => fromQuote(e.target.value)} disabled={!contractor.quotes.length}>
+                <option value="">No quote</option>
+                {contractor.quotes.map((quote) => (
+                  <option key={quote.id} value={quote.id}>
+                    {quote.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <div />
+          )}
+        </div>
+
+        {!direct && (
+          <Field label="Markup — optional" hint="Applied to each line's supplier price to give the client's price. A client price can still be changed by hand." className="max-w-xs">
+            <div className="flex items-center gap-2">
+              <Input
+                value={markup}
+                onChange={(e) => {
+                  setMarkup(e.target.value);
+                  const value = e.target.value.trim() === "" ? null : Number(e.target.value.replace(",", "."));
+                  if (value !== null && Number.isFinite(value)) setLines(lines.map((line) => ({ ...line, price: priced(line, value) })));
+                }}
+                placeholder="15"
+                inputMode="decimal"
+                className="w-24"
+              />
+              <span className="text-ink-500 text-[13px]">%</span>
+            </div>
+          </Field>
+        )}
+
+        <div>
+          <span className="text-ink-700 mb-1.5 block text-[13px] font-medium">Lines</span>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="text-ink-500 text-left text-[11px] font-medium tracking-wide uppercase">
+                  <th className="w-16 px-1 py-1">Qty</th>
+                  <th className="px-1 py-1">What</th>
+                  <th className="w-32 px-1 py-1">Unit</th>
+                  <th className="w-28 px-1 py-1">{direct ? "Supplier's price" : "We pay (each)"}</th>
+                  {!direct && <th className="w-28 px-1 py-1">Client price (each)</th>}
+                  <th className="w-8" />
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((line, index) => (
+                  <tr key={index}>
+                    <td className="px-1 py-1">
+                      <input value={line.quantity} onChange={(e) => setLine(index, { quantity: e.target.value })} inputMode="numeric" aria-label="Quantity" className={cell} />
+                    </td>
+                    <td className="px-1 py-1">
+                      <input value={line.description} onChange={(e) => setLine(index, { description: e.target.value })} placeholder="Car, GIG airport → hotel, up to 4 pax" aria-label="What" className={cell} />
+                    </td>
+                    <td className="px-1 py-1">
+                      <input value={line.unit} onChange={(e) => setLine(index, { unit: e.target.value })} list="service-units" aria-label="Unit" className={cell} />
+                    </td>
+                    <td className="px-1 py-1">
+                      <input value={line.cost} onChange={(e) => setLine(index, { cost: e.target.value })} inputMode="decimal" placeholder="0.00" aria-label="Supplier price" className={cell} />
+                    </td>
+                    {!direct && (
+                      <td className="px-1 py-1">
+                        <input value={line.price} onChange={(e) => setLine(index, { price: e.target.value })} inputMode="decimal" placeholder={line.cost || "0.00"} aria-label="Client price" className={cell} />
+                      </td>
+                    )}
+                    <td className="px-1 py-1 text-center">
+                      {lines.length > 1 && (
+                        <button type="button" onClick={() => setLines(lines.filter((_, i) => i !== index))} className="text-ink-400 text-lg leading-none hover:text-[#c03654]" aria-label="Remove line">
+                          ×
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <datalist id="service-units">
+              {serviceUnits.map((unit) => (
+                <option key={unit} value={unit} />
+              ))}
+            </datalist>
+          </div>
+          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+            <button type="button" onClick={() => setLines([...lines, emptyLine()])} className="text-brand-700 text-[13px] hover:underline">
+              + Add a line
+            </button>
+            <p className="text-ink-700 text-[13px]">
+              Client pays <span className="font-medium">{formatMoney(totals.priceCents, currency)}</span>
+              {!direct && (
+                <>
+                  {" "}
+                  · we pay {formatMoney(totals.costCents, currency)} · margin{" "}
+                  <span className={totals.marginCents < 0 ? "text-[#c03654]" : "text-[#0a7a47]"}>{formatMoney(totals.marginCents, currency)}</span>
+                </>
+              )}
+              {direct && " — to the supplier, directly"}
+            </p>
+          </div>
+        </div>
+
+        <Field label="For the client — optional" hint="Shown on the proposal: when, for whom, what is included.">
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Arrivals 30 Jun – 3 Jul. Prices include all taxes, waiting time up to 60 minutes." />
+        </Field>
+        <Field label="Our notes — optional" hint="Never shown to the client.">
+          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+        </Field>
+
+        <FormError message={problem ?? friendlyError(save.error)} />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={submit} disabled={save.isPending || !title.trim()}>
+            {save.isPending ? "Saving…" : service ? "Save" : "Add service"}
+          </Button>
+        </div>
+      </div>
+    </Popup>
+  );
+}
+
+/**
+ * The proposal for the client (doc §4.15): the services at the client's prices, in our look, to
+ * print or save as a PDF and send. What a supplier charges us and our margin never show; a service
+ * the client pays for directly shows the supplier's price and who to pay.
+ */
+export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: string; ids?: string[] }) {
+  const proposal = api.clientService.proposal.useQuery({ salesRequestId, ids });
+  if (proposal.isLoading) return <p className="text-ink-500 p-10 text-sm font-light">Loading…</p>;
+  if (!proposal.data) return <p className="p-10 text-sm text-[#c03654]">{proposal.error?.message ?? "Not found."}</p>;
+  const { client, contact, event, services } = proposal.data;
+  const ours = new Map<string, number>();
+  for (const service of services) {
+    if (service.payment !== "THROUGH_US") continue;
+    ours.set(service.currency, (ours.get(service.currency) ?? 0) + service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0));
+  }
+  const th = "border-b border-[#1e2e5d]/20 px-2 py-2 text-left text-[11px] font-bold tracking-wide text-[#1e2e5d] uppercase";
+  const td = "border-b border-[#1e2e5d]/10 px-2 py-2 align-top";
+
+  return (
+    <div className="mx-auto max-w-3xl bg-white px-8 py-10 font-[Lato,sans-serif] text-[#1e2e5d] print:max-w-none print:px-0 print:py-0">
+      <div className="mb-6 flex justify-end print:hidden">
+        <PrintButton />
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/agreement-logo.png" alt="We Lodge" width={193} height={48} className="mb-8 h-10 w-auto" />
+      <p className="text-[12px] font-bold tracking-[0.15em] text-[#614fc9] uppercase">Additional services</p>
+      <h1 className="mt-1 text-[26px] font-bold">{event ?? "Your stay"}</h1>
+      <p className="mt-1 text-[14px]">
+        For {client}
+        {contact ? `, attention of ${contact}` : ""} · {formatDate(new Date())}
+      </p>
+
+      {services.length === 0 ? (
+        <p className="mt-10 text-[14px]">No services are proposed yet.</p>
+      ) : (
+        <div className="mt-8 space-y-8">
+          {services.map((service) => {
+            const total = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
+            return (
+              <section key={service.id} className="break-inside-avoid">
+                <h2 className="text-[17px] font-bold">{service.title}</h2>
+                {service.description && <p className="mt-1 text-[13px] whitespace-pre-line">{service.description}</p>}
+                <table className="mt-3 w-full text-[13px]">
+                  <thead>
+                    <tr>
+                      <th className={`${th} w-14`}>Qty</th>
+                      <th className={th}>Service</th>
+                      <th className={`${th} text-right`}>Price</th>
+                      <th className={`${th} text-right`}>Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {service.lines.map((line, index) => (
+                      <tr key={index}>
+                        <td className={td}>{line.quantity} ×</td>
+                        <td className={td}>
+                          {line.description}
+                          {line.unit && <span className="text-[#1e2e5d]/70"> · {line.unit}</span>}
+                        </td>
+                        <td className={`${td} text-right whitespace-nowrap`}>{formatMoney(line.priceCents, service.currency)}</td>
+                        <td className={`${td} text-right whitespace-nowrap`}>{formatMoney(line.quantity * line.priceCents, service.currency)}</td>
+                      </tr>
+                    ))}
+                    <tr>
+                      <td colSpan={3} className="px-2 py-2 text-right font-bold">
+                        Total
+                      </td>
+                      <td className="px-2 py-2 text-right font-bold whitespace-nowrap">{formatMoney(total, service.currency)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                {service.payment === "DIRECT" && (
+                  <p className="mt-1 rounded-md bg-[#cefa05]/40 px-3 py-2 text-[12px]">
+                    Arranged by We Lodge, payable directly to {service.supplier ?? "the supplier"} at their price. Not invoiced by We Lodge.
+                  </p>
+                )}
+              </section>
+            );
+          })}
+          {ours.size > 0 && (
+            <p className="border-t-2 border-[#1e2e5d] pt-3 text-right text-[15px] font-bold">
+              Invoiced by We Lodge: {[...ours].map(([currency, sum]) => formatMoney(sum, currency)).join(" + ")}
+            </p>
+          )}
+        </div>
+      )}
+      <p className="mt-10 text-[11px] text-[#1e2e5d]/70">Prices as quoted on the date above, subject to availability until confirmed.</p>
+    </div>
+  );
+}

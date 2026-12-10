@@ -97,6 +97,40 @@ export function isToBeConfirmed(name: string) {
   const text = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   return isPlaceholderName(name) && TO_CONFIRM.test(text);
 }
+/** How many days before the hotel's rooming-list deadline a client is asked for a name still "TBC" (the owner, 2026-12-10: "3 days margin"). */
+export const NAMES_MARGIN_DAYS = 3;
+/** The day a client is asked for names by: the hotel's deadline less our margin. */
+export const clientNamesDue = (hotelDeadline: string) => new Date(Date.parse(`${hotelDeadline}T00:00:00Z`) - NAMES_MARGIN_DAYS * 864e5).toISOString().slice(0, 10);
+
+const dayAfter = (key: string) => new Date(Date.parse(`${key}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+
+/**
+ * The nights a room is left empty on purpose, by the reason on the stay before (the owner,
+ * 2026-12-10: they count as done everywhere): after an early check-out, to the end of the booked
+ * run or the next stay; after "empty a while", to the next guest's check-in — only once that
+ * guest is on the list. Keyed by night ("2028-07-20"), with the reason.
+ */
+export function leftEmptyNights(
+  sold: Set<string>,
+  stays: { id: string; checkIn: string; checkOut: string; endReason: string | null; guests: { firstName: string; lastName: string }[]; removed?: boolean }[],
+) {
+  const empty = new Map<string, "GAP" | "EARLY_DEPARTURE">();
+  const live = stays.filter((stay) => !stay.removed);
+  for (const stay of live) {
+    const reason = stay.endReason;
+    if ((reason !== "GAP" && reason !== "EARLY_DEPARTURE") || !sold.has(stay.checkIn) || !stay.guests.some(isNamed)) continue;
+    const next = live.filter((other) => other.id !== stay.id && other.checkIn >= stay.checkOut).sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
+    if (next?.checkIn === stay.checkOut || (reason === "GAP" && !next)) continue;
+    const nights: string[] = [];
+    let night = stay.checkOut;
+    for (; sold.has(night) && (!next || night < next.checkIn); night = dayAfter(night)) nights.push(night);
+    // "Empty a while" counts only when the next guest arrives in the same booked run.
+    if (reason === "GAP" && night !== next!.checkIn) continue;
+    for (const one of nights) empty.set(one, reason);
+  }
+  return empty;
+}
+
 /** A guest who is a person — not "TBC", "Empty" or a blank. */
 export const isNamed = (guest: { firstName: string; lastName: string }) => !isPlaceholderName(guestName(guest));
 export const namedGuests = <G extends { firstName: string; lastName: string }>(guests: G[]) => guests.filter(isNamed);
