@@ -4629,6 +4629,9 @@ on the sales request"). Rooms are offered as offers (§4.11). Only an offer that
 artifact, and Claude starts it from a template (**offer_page_template**), changing the content,
 never the look. Other pages (presentations,
 comparisons) keep We Lodge's general look above. The services proposal (§4.15) uses the same look.
+On a phone (2026-12-10), an offer's tables keep only the first column and the subtotal; the rest —
+rooms, dates, nights, rate, or quantity, unit and price each — is written under the first cell, so
+nothing has to be scrolled sideways. Printed or on a computer, the full table shows.
 
 **Made elsewhere.** *+ New artifact* takes an HTML file (in Claude, an artifact downloaded as
 HTML) or pasted HTML, with a title (taken from the page's own when left blank), who it is for,

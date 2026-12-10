@@ -792,6 +792,8 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
   }
   const th = "px-3 py-2.5 text-[11px] font-medium tracking-wide text-white uppercase whitespace-nowrap";
   const td = "px-3 py-2.5 align-top text-[13px]";
+  // On a phone only the service and its subtotal are columns; the rest is said under it (2026-12-10).
+  const wide = "hidden sm:table-cell";
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 px-4 pt-6 pb-20 sm:px-8 sm:pt-10 print:max-w-none print:p-0">
@@ -842,32 +844,37 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
                 </h2>
                 {service.description && <p className="text-ink-700 mb-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
                 <div className="overflow-x-auto rounded-xl print:overflow-visible">
-                  <table className="w-full min-w-[560px] text-left print:min-w-0">
+                  <table className="w-full text-left sm:min-w-[560px] print:min-w-0">
                     <thead className="bg-brand-500">
                       <tr>
                         <th className={th}>Service</th>
-                        <th className={th}>Unit</th>
-                        <th className={`${th} text-right`}>Quantity</th>
-                        <th className={`${th} text-right`}>Price each</th>
+                        <th className={`${th} ${wide}`}>Unit</th>
+                        <th className={`${th} ${wide} text-right`}>Quantity</th>
+                        <th className={`${th} ${wide} text-right`}>Price each</th>
                         <th className={`${th} text-right`}>Subtotal</th>
                       </tr>
                     </thead>
                     <tbody className="divide-ink-200/70 divide-y">
                       {service.lines.map((line, index) => (
                         <tr key={index}>
-                          <td className={`${td} text-ink-900 font-medium`}>{line.description}</td>
-                          <td className={`${td} text-ink-700`}>{line.unit}</td>
-                          <td className={`${td} text-right`}>{line.quantity}</td>
-                          <td className={`${td} text-right whitespace-nowrap`}>{money(line.priceCents)}</td>
+                          <td className={`${td} text-ink-900 font-medium`}>
+                            {line.description}
+                            <span className="text-ink-500 mt-0.5 block text-xs font-light sm:hidden">
+                              {line.quantity} × {money(line.priceCents)}
+                              {line.unit ? ` ${line.unit}` : ""}
+                            </span>
+                          </td>
+                          <td className={`${td} ${wide} text-ink-700`}>{line.unit}</td>
+                          <td className={`${td} ${wide} text-right`}>{line.quantity}</td>
+                          <td className={`${td} ${wide} text-right whitespace-nowrap`}>{money(line.priceCents)}</td>
                           <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.quantity * line.priceCents)}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr className="bg-brand-50">
-                        <td className={`${td} text-ink-900 font-semibold`} colSpan={4}>
-                          Total
-                        </td>
+                        <td className={`${td} text-ink-900 font-semibold`}>Total</td>
+                        <td className={`${td} ${wide}`} colSpan={3} />
                         <td className={`${td} text-ink-900 text-right text-[15px] font-semibold whitespace-nowrap`}>{money(total)}</td>
                       </tr>
                     </tfoot>
