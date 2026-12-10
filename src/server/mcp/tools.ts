@@ -52,7 +52,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
-        "Services for a client besides the rooms — airport transfers, a meeting room, parking, catering — go on their sales request's Services tab, never into an artifact (the owner, 2026-12-10). The usual flow: record the contractor's quote on the event (add_contractor_quote, from their PDF), then make the client's service from it on the sales request (save_service with contractorId and quoteId, and the markup). The tools: list_services to see them, save_service to add or change one (from a contractor's quote, a property or a named supplier; sold by us with a markup, or paid by the client to the supplier directly; optionally in the agreement), set_service_status when it is proposed, accepted or declined. Show the person the lines, both prices and the markup before saving. A proposal for the client never shows our costs or margin.",
+        "Services for a client besides the rooms — airport transfers, a meeting room, parking, catering — go on their sales request's Services tab, never into an artifact (the owner, 2026-12-10). The usual flow: record the contractor's quote on the event (add_contractor_quote, from their PDF), then make the client's service from it on the sales request (save_service with contractorId and quoteId, and the markup). The tools: list_services to see them, save_service to add or change one (from a contractor's quote, a property or a named supplier; sold by us with a markup, or paid by the client to the supplier directly; optionally in the agreement), set_service_status when it is proposed, accepted or declined, and save_services_page for what applies to all of them (an opening, and notes like Vehicles, Included, To book). Show the person the lines, both prices and the markup before saving. A proposal for the client never shows our costs or margin.",
         "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. An offer of SERVICES to a client — transfers, a meeting room, parking, catering — is never an artifact: make it on the client's sales request with save_service (from the contractor's quote, with the markup), and the Services tab's proposal page is what is sent. Rooms are offered with make_offer. Only an offer that fits neither starts from offer_page_template, keeping its look exactly, so every offer looks the same. Other pages, in We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
         "Rooming lists: when the person shares a client's rooming list (Excel, CSV, PDF, an email), find the client's sales request at the event, read the file stay by stay — guests sharing a room together, with their dates, hotel, room type and room number as the file gives them — and run check_rooming_list. Show the person what would be added, changed, not placed (and why), missing from the file, and any problems; only after their yes run update_rooming_list, which saves it as the client's next version and says what changed since the last. Take guests out (takeOutMissing) only when the person says the file is the whole list.",
         "When the person shares a PDF — a hotel's quotation (their proposal to us), a contractor's quote (add_contractor_quote), a signed contract, a property's fact sheet — read it, find the event, property, client or contract it belongs to (search before adding, so nothing is added twice), then show the person in a short list what you will add and ask them to confirm before writing. Never guess a figure or a date the PDF does not give: leave it out and say so. Terms that do not fit a field go, in words, into the notes or terms. Afterwards say what you added, with the link.",
@@ -867,8 +867,9 @@ export function welodgeServer(person: Person, headers: Headers) {
     "The services on a sales request besides the rooms — transfers, a meeting room, parking, catering: each with its supplier, who the client pays (THROUGH_US: we sell it with our markup; DIRECT: the client pays the supplier), its status, whether it is in the agreement, its lines with the supplier's and the client's price, and the totals and margin.",
     { salesRequestId: z.string() },
     read,
-    async ({ salesRequestId }) =>
-      (await caller.clientService.list({ salesRequestId })).map((service) => {
+    async ({ salesRequestId }) => ({
+      page: await caller.clientService.page({ salesRequestId }),
+      services: (await caller.clientService.list({ salesRequestId })).map((service) => {
         const rate = rateOf(service);
         const totals = serviceTotals(service.lines, service.payment, rate);
         return {
@@ -893,6 +894,7 @@ export function welodgeServer(person: Person, headers: Headers) {
           marginPercent: service.payment === "THROUGH_US" && totals.costInClientCents ? Math.round((totals.marginCents / totals.costInClientCents) * 1000) / 10 : null,
         };
       }),
+    }),
   );
 
   tool(
@@ -973,6 +975,23 @@ export function welodgeServer(person: Person, headers: Headers) {
         margin: service.payment === "THROUGH_US" ? `${totals.marginCents / 100} ${currency}` : null,
         link: `/sales/${service.salesRequestId}#services`,
       };
+    },
+  );
+
+  tool(
+    "save_services_page",
+    "The text of a sales request's services proposal for the client, for all its services: an opening section at the top (introTitle, 'The service' when empty, and intro text), notes shown once at the bottom side by side (each a heading and its points — Vehicles, Included, To book, Conditions), and hideTotal to hide the total We Lodge invoices (for prices the client picks per group). Only what is given changes; notes replace the notes. Put what applies to every service here, not in each service's description.",
+    {
+      salesRequestId: z.string(),
+      introTitle: z.string().max(200).optional(),
+      intro: z.string().max(4000).optional(),
+      notes: z.array(z.object({ heading: z.string().max(120), points: z.array(z.string().max(600)).max(30) })).max(12).optional(),
+      hideTotal: z.boolean().optional(),
+    },
+    write,
+    async ({ salesRequestId, ...page }) => {
+      await caller.clientService.savePage({ salesRequestId, ...page });
+      return { saved: await caller.clientService.page({ salesRequestId }), proposal: `/sales/${salesRequestId}/services` };
     },
   );
 

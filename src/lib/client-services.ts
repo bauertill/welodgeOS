@@ -21,6 +21,20 @@ export const serviceStatuses: { key: ServiceStatusKey; label: string; style: str
 ];
 export const statusOf = (key: ServiceStatusKey) => serviceStatuses.find((one) => one.key === key)!;
 
+/** A notes section of the services proposal: "Vehicles", "Included", "To book" with its points. */
+export type ProposalNote = { heading: string; points: string[] };
+
+/** Notes as stored, tidied: no empty headings or points. */
+export function notesOf(value: unknown): ProposalNote[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((one) => ({
+      heading: typeof one?.heading === "string" ? one.heading.trim() : "",
+      points: Array.isArray(one?.points) ? (one.points as unknown[]).filter((p): p is string => typeof p === "string").map((p) => p.trim()).filter(Boolean) : [],
+    }))
+    .filter((one) => one.heading || one.points.length);
+}
+
 /** The units a line is usually priced in — any other can be typed. */
 export const serviceUnits = ["per trip", "per day", "per night", "per person", "per hour", "once"];
 

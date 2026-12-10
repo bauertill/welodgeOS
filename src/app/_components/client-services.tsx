@@ -110,8 +110,146 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
         </>
       )}
 
+      {rows.length > 0 && <ProposalPage salesRequestId={salesRequestId} />}
+
       {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} choices={choices} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+/**
+ * The proposal page's own text, for all its services (doc §4.15, 2026-12-10): an opening section,
+ * notes shown once at the bottom (Vehicles, Included, To book…), and whether the total shows.
+ */
+function ProposalPage({ salesRequestId }: { salesRequestId: string }) {
+  const page = api.clientService.page.useQuery({ salesRequestId });
+  const [open, setOpen] = useState(false);
+  if (!page.data) return null;
+  const { introTitle, intro, notes, hideTotal } = page.data;
+  const empty = !intro && notes.length === 0 && !hideTotal;
+  return (
+    <section className="border-ink-200/70 rounded-xl border border-dashed bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-ink-900 text-[15px] font-medium">Text for the whole proposal</h3>
+          <p className="text-ink-500 mt-0.5 text-xs font-light">An opening at the top and notes once at the bottom of the client's proposal, for all the services: vehicles, what is included, how to book, conditions.</p>
+        </div>
+        <button type="button" onClick={() => setOpen(true)} className="text-brand-700 text-[13px] hover:underline">
+          {empty ? "+ Add text" : "Edit"}
+        </button>
+      </div>
+      {!empty && (
+        <div className="text-ink-700 mt-3 space-y-1 text-[13px] font-light">
+          {intro && (
+            <p>
+              <span className="text-ink-900 font-medium">{introTitle || "The service"}:</span> {intro.length > 160 ? `${intro.slice(0, 160)}…` : intro}
+            </p>
+          )}
+          {notes.length > 0 && (
+            <p>
+              <span className="text-ink-900 font-medium">Notes:</span> {notes.map((note) => `${note.heading || "Untitled"} (${note.points.length})`).join(" · ")}
+            </p>
+          )}
+          {hideTotal && <p className="text-ink-500">The total We Lodge invoices is hidden from the client.</p>}
+        </div>
+      )}
+      {open && <ProposalPageEditor salesRequestId={salesRequestId} page={page.data} onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
+type PageData = RouterOutputs["clientService"]["page"];
+
+function ProposalPageEditor({ salesRequestId, page, onClose }: { salesRequestId: string; page: PageData; onClose: () => void }) {
+  const utils = api.useUtils();
+  const save = api.clientService.savePage.useMutation({
+    onSuccess: () => {
+      void utils.clientService.page.invalidate({ salesRequestId });
+      void utils.audit.invalidate();
+      onClose();
+    },
+  });
+  const [introTitle, setIntroTitle] = useState(page.introTitle ?? "");
+  const [intro, setIntro] = useState(page.intro ?? "");
+  const [hideTotal, setHideTotal] = useState(page.hideTotal);
+  const [notes, setNotes] = useState(page.notes.length ? page.notes.map((note) => ({ heading: note.heading, points: note.points.join("\n") })) : [{ heading: "", points: "" }]);
+  const setNote = (index: number, change: Partial<{ heading: string; points: string }>) => setNotes(notes.map((note, i) => (i === index ? { ...note, ...change } : note)));
+  const move = (index: number, by: number) => {
+    const next = [...notes];
+    const [one] = next.splice(index, 1);
+    next.splice(index + by, 0, one!);
+    setNotes(next);
+  };
+
+  return (
+    <Popup title="Text for the whole proposal" subtitle="Shown once on the client's proposal, for all the services." onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
+          <Field label="Opening heading — optional" hint="The service, when left empty.">
+            <Input value={introTitle} onChange={(e) => setIntroTitle(e.target.value)} placeholder="The service" />
+          </Field>
+          <Field label="Opening text — optional" hint="At the top of the page, before the services.">
+            <Textarea value={intro} onChange={(e) => setIntro(e.target.value)} rows={3} placeholder="Private transfers between the airport and the hotel, operated through the hotel's concierge. Your driver waits in the arrivals hall with a name sign." />
+          </Field>
+        </div>
+
+        <div>
+          <span className="text-ink-700 mb-1 block text-[13px] font-medium">Notes at the bottom</span>
+          <p className="text-ink-500 mb-2 text-xs font-light">Each with a heading and its points, one per line. Shown side by side, after the last service.</p>
+          <div className="space-y-3">
+            {notes.map((note, index) => (
+              <div key={index} className="border-ink-200 rounded-lg border p-3">
+                <div className="flex items-center gap-2">
+                  <Input value={note.heading} onChange={(e) => setNote(index, { heading: e.target.value })} placeholder={["Vehicles", "Included", "To book", "Conditions"][index % 4]} aria-label="Heading" className="flex-1" />
+                  <button type="button" disabled={index === 0} onClick={() => move(index, -1)} className="text-ink-500 px-1 disabled:opacity-30" aria-label="Move up">
+                    ↑
+                  </button>
+                  <button type="button" disabled={index === notes.length - 1} onClick={() => move(index, 1)} className="text-ink-500 px-1 disabled:opacity-30" aria-label="Move down">
+                    ↓
+                  </button>
+                  <button type="button" onClick={() => setNotes(notes.filter((_, i) => i !== index))} className="text-ink-400 px-1 text-lg leading-none hover:text-[#c03654]" aria-label="Remove section">
+                    ×
+                  </button>
+                </div>
+                <Textarea value={note.points} onChange={(e) => setNote(index, { points: e.target.value })} rows={3} placeholder={"One point per line\nAnother point"} aria-label="Points" className="mt-2" />
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={() => setNotes([...notes, { heading: "", points: "" }])} className="text-brand-700 mt-2 text-[13px] hover:underline">
+            + Add a section
+          </button>
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-2 text-[13px]">
+          <input type="checkbox" checked={hideTotal} onChange={(e) => setHideTotal(e.target.checked)} className="accent-brand-600 mt-0.5" />
+          <span>
+            <span className="text-ink-900 font-medium">Hide the total We Lodge invoices</span>
+            <span className="text-ink-500 block text-xs font-light">For prices the client picks per group, where adding them up would confuse.</span>
+          </span>
+        </label>
+
+        <FormError message={friendlyError(save.error)} />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate({
+                salesRequestId,
+                introTitle: introTitle.trim() || null,
+                intro: intro.trim() || null,
+                notes: notes.map((note) => ({ heading: note.heading.trim(), points: note.points.split("\n").map((line) => line.replace(/^[\s•\-*]+/, "").trim()).filter(Boolean) })),
+                hideTotal,
+              })
+            }
+          >
+            Save
+          </Button>
+        </div>
+      </div>
+    </Popup>
   );
 }
 
@@ -640,7 +778,7 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
   const proposal = api.clientService.proposal.useQuery({ salesRequestId, ids });
   if (proposal.isLoading) return <p className="text-ink-500 p-10 text-sm font-light">Loading…</p>;
   if (!proposal.data) return <p className="p-10 text-sm text-[#c03654]">{proposal.error?.message ?? "Not found."}</p>;
-  const { client, contact, event, services } = proposal.data;
+  const { client, contact, event, services, introTitle, intro, notes, hideTotal } = proposal.data;
   // Options of one choice are never added together: only an option chosen, or the only one left, counts.
   const optionsOf = (choice: string) => services.filter((one) => one.choice === choice);
   const undecided = [...new Set(services.map((one) => one.choice).filter((one): one is string => Boolean(one)))].filter((choice) => optionsOf(choice).length > 1);
@@ -673,6 +811,14 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
           {/* eslint-disable-next-line @next/next/no-img-element -- an SVG needs no optimisation */}
           <img src="/welodge-logo.svg" alt="We Lodge" width={784} height={146} className="mt-1 h-7 w-auto shrink-0" />
         </header>
+
+        {/* The page's opening, for all its services (doc §4.15). */}
+        {intro && (
+          <section className="mt-6 break-inside-avoid">
+            <h2 className="text-ink-900 mb-1 text-[15px] font-semibold">{introTitle || "The service"}</h2>
+            <p className="text-ink-700 text-[13px] leading-relaxed font-light whitespace-pre-line">{intro}</p>
+          </section>
+        )}
 
         {services.length === 0 ? (
           <p className="text-ink-700 mt-6 text-[14px] font-light">No services are proposed yet.</p>
@@ -738,14 +884,30 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
           })
         )}
 
+        {/* Notes for all the services, once: Vehicles, Included, To book… side by side. */}
+        {notes.length > 0 && (
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 print:grid-cols-2">
+            {notes.map((note, index) => (
+              <section key={index} className="break-inside-avoid">
+                {note.heading && <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">{note.heading}</h2>}
+                <ul className="text-ink-700 list-outside list-disc space-y-0.5 pl-4 text-[13px] font-light">
+                  {note.points.map((point, p) => (
+                    <li key={p}>{point}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+
         <section className="bg-brand-50/70 mt-6 rounded-xl px-5 py-4 break-inside-avoid">
-          {ours.size > 0 && (
+          {!hideTotal && ours.size > 0 && (
             <p className="text-ink-900 text-[14px] font-medium">
               Invoiced by We Lodge: {[...ours].map(([currency, sum]) => formatMoney(sum, currency)).join(" + ")}
               {undecided.length > 0 && `, plus the option chosen for ${undecided.join(" and ")}`}
             </p>
           )}
-          {ours.size === 0 && undecided.length > 0 && <p className="text-ink-900 text-[14px] font-medium">Invoiced by We Lodge: the option chosen for {undecided.join(" and ")}.</p>}
+          {!hideTotal && ours.size === 0 && undecided.length > 0 && <p className="text-ink-900 text-[14px] font-medium">Invoiced by We Lodge: the option chosen for {undecided.join(" and ")}.</p>}
           <p className="text-ink-700 mt-1 text-[13px] font-light">Once you are happy with it, tell your contact at We Lodge and we confirm each service with the supplier.</p>
           <p className="text-ink-500 mt-2 text-[11px] font-light">Prices as quoted on the date above, subject to availability until confirmed. We Lodge · welodge.net</p>
         </section>
