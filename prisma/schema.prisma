@@ -687,6 +687,9 @@ model ClientService {
   /// "Group B": car or van (the owner, 2026-12-10). Never added together; accepting one declines
   /// the others. Empty for a service on its own.
   choice         String?
+  /// A heading on the client's proposal over several services, like "Airport transfers GIG ⇄
+  /// Othon Palace" over its groups and options (the owner, 2026-12-10). Empty: on its own.
+  section        String?
   /// What the client is told: when, for whom, what is included.
   description    String?
   /// For us only: never on the client's proposal.

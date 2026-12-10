@@ -51,7 +51,9 @@ li{margin:2px 0}
 .closing .lead{margin:0;color:var(--ink-900);font-size:14px;font-weight:500}
 .closing .then{margin:4px 0 0;color:var(--ink-700);font-size:13px;font-weight:300}
 .closing .fine{margin:8px 0 0;color:var(--ink-500);font-size:11px;font-weight:300}
-@media(max-width:640px){.page{padding:16px 12px 48px}article{padding:24px 18px}table.wide{min-width:560px}}
+@media(max-width:640px){.page{padding:16px 12px 48px}article{padding:24px 18px}.wide-only{display:none}}
+.phone-only{display:none;color:var(--ink-500);font-size:12px;font-weight:300}
+@media(max-width:640px){.phone-only{display:block}}
 @media print{body{background:#fff}.page{padding:0;max-width:none}.toolbar{display:none}article{box-shadow:none;border-radius:0;padding:0}thead,tfoot tr,.choose,.closing{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <div class="page">
@@ -72,15 +74,15 @@ li{margin:2px 0}
       <p class="text"><!-- DESCRIPTION --></p>
     </section>
 
-    <!-- One section per item, group or option. Each table: what, details, quantity/unit, price each, subtotal; a total row. A table of more than three columns has class="wide" (it scrolls on a phone); a narrower one fits without it. -->
+    <!-- One section per item, group or option. Each table: what, details, quantity/unit, price each, subtotal; a total row. On a phone only the first and last columns show: give the middle columns class="wide-only" (th and td) and repeat their facts under the first cell in <span class="phone-only">. -->
     <section>
       <h2><!-- TITLE, e.g. Group A — 3 passengers with luggage --><small><!-- e.g. Car, up to 4 passengers --></small></h2>
-      <div class="table"><table class="wide">
-        <thead><tr><th>Service</th><th>Unit</th><th class="r">Quantity</th><th class="r">Price each</th><th class="r">Subtotal</th></tr></thead>
+      <div class="table"><table>
+        <thead><tr><th>Service</th><th class="wide-only">Unit</th><th class="r wide-only">Quantity</th><th class="r wide-only">Price each</th><th class="r">Subtotal</th></tr></thead>
         <tbody>
-          <tr><td class="what">Arrival: airport → hotel</td><td>per vehicle</td><td class="r">1</td><td class="r">USD 85.00</td><td class="r money">USD 85.00</td></tr>
+          <tr><td class="what">Arrival: airport → hotel<span class="phone-only">1 × US$ 85.00 per vehicle</span></td><td class="wide-only">per vehicle</td><td class="r wide-only">1</td><td class="r wide-only">US$ 85.00</td><td class="r money">US$ 85.00</td></tr>
         </tbody>
-        <tfoot><tr><td colspan="4">Total</td><td class="r">USD 85.00</td></tr></tfoot>
+        <tfoot><tr><td>Total</td><td class="wide-only" colspan="3"></td><td class="r">US$ 85.00</td></tr></tfoot>
       </table></div>
       <p class="note"><!-- Optional condition for this item --></p>
     </section>

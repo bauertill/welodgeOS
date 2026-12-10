@@ -38,6 +38,8 @@ const serviceInput = z.object({
   inAgreement: z.boolean().default(false),
   /** Options the client chooses one of share a choice, like "Group B". */
   choice: z.string().trim().max(120).optional(),
+  /** A heading on the proposal over several services, like "Airport transfers GIG ⇄ hotel". */
+  section: z.string().trim().max(200).optional(),
   description: z.string().trim().max(4000).optional(),
   notes: z.string().trim().max(4000).optional(),
   lines: z.array(lineInput).min(1, "A service needs at least one line").max(100),
@@ -151,6 +153,7 @@ export const clientServiceRouter = createTRPCRouter({
       // Only what we sell can be in the client's agreement with us.
       inAgreement: input.payment === "THROUGH_US" && input.inAgreement,
       choice: input.choice || null,
+      section: input.section || null,
       description: input.description || null,
       notes: input.notes || null,
     };
@@ -228,6 +231,7 @@ export const clientServiceRouter = createTRPCRouter({
         payment: service.payment,
         currency: service.currency,
         choice: service.choice,
+        section: service.section,
         // Who to pay, when it is not us.
         supplier: service.payment === "DIRECT" ? supplierOf(service) : null,
         lines: service.lines.map((line) => ({ description: line.description, unit: line.unit, quantity: line.quantity, priceCents: line.priceCents })),

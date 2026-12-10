@@ -38,6 +38,8 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
   const rows = services.data ?? [];
   /** Options of a choice, numbered in the order added (doc §4.15). */
   const choices = [...new Set(rows.map((service) => service.choice).filter((one): one is string => Boolean(one)))];
+  /** Proposal headings over several services, in the order first used. */
+  const sections = [...new Set(rows.map((service) => service.section).filter((one): one is string => Boolean(one)))];
   const optionOf = (service: Service) => (service.choice ? rows.filter((one) => one.choice === service.choice).indexOf(service) + 1 : null);
   const shown = rows.filter((service) => service.status === "PROPOSED" || service.status === "ACCEPTED");
 
@@ -86,25 +88,40 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
         </button>
       ) : (
         <>
-          {rows
-            .filter((service) => !service.choice)
-            .map((service) => (
-              <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />
-            ))}
-          {/* Options the client chooses one of, together under their choice. */}
-          {choices.map((choice) => {
-            const options = rows.filter((service) => service.choice === choice);
-            const chosen = options.find((service) => service.status === "ACCEPTED");
-            return (
-              <div key={choice} className="border-brand-200 space-y-3 rounded-2xl border border-dashed p-3">
-                <p className="text-ink-900 px-1 text-[13px] font-medium">
-                  {choice} — {options.length} {options.length === 1 ? "option" : "options"}, the client chooses one
-                  {chosen && <span className="text-[#1f7a4d]"> · chose {chosen.title}</span>}
-                </p>
-                {options.map((service) => (
-                  <ServiceCard key={service.id} service={service} option={optionOf(service)} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />
-                ))}
+          {/* Under each proposal heading, its services and options; then those on their own. */}
+          {[...sections, null].map((section) => {
+            const these = rows.filter((service) => (service.section ?? null) === section);
+            if (!these.length) return null;
+            // In the order added; a choice's options together where its first one was added.
+            const block = (
+              <>
+                {these.map((service, index) => {
+                  if (!service.choice)
+                    return <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />;
+                  if (these.findIndex((one) => one.choice === service.choice) !== index) return null;
+                  const options = rows.filter((one) => one.choice === service.choice);
+                  const chosen = options.find((one) => one.status === "ACCEPTED");
+                  return (
+                    <div key={`choice-${service.choice}`} className="border-brand-200 space-y-3 rounded-2xl border border-dashed p-3">
+                      <p className="text-ink-900 px-1 text-[13px] font-medium">
+                        {service.choice} — {options.length} {options.length === 1 ? "option" : "options"}, the client chooses one
+                        {chosen && <span className="text-[#1f7a4d]"> · chose {chosen.title}</span>}
+                      </p>
+                      {options.map((one) => (
+                        <ServiceCard key={one.id} service={one} option={optionOf(one)} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(one)} />
+                      ))}
+                    </div>
+                  );
+                })}
+              </>
+            );
+            return section ? (
+              <div key={section} className="space-y-3">
+                <h3 className="text-ink-900 border-ink-200 border-b pb-1 text-[15px] font-semibold">{section}</h3>
+                {block}
               </div>
+            ) : (
+              <Fragment key="alone">{block}</Fragment>
             );
           })}
         </>
@@ -112,7 +129,7 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
 
       {rows.length > 0 && <ProposalPage salesRequestId={salesRequestId} />}
 
-      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} choices={choices} onClose={() => setEditing(null)} />}
+      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} choices={choices} sections={sections} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -385,7 +402,21 @@ function ServiceCard({ service, option = null, salesRequestId, agreementCurrency
 type LineDraft = { description: string; unit: string; quantity: string; cost: string; price: string };
 const emptyLine = (): LineDraft => ({ description: "", unit: "per trip", quantity: "1", cost: "", price: "" });
 
-function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, onClose }: { salesRequestId: string; service: Service | null; agreementCurrency: string | null; choices: string[]; onClose: () => void }) {
+function ServiceEditor({
+  salesRequestId,
+  service,
+  agreementCurrency,
+  choices,
+  sections,
+  onClose,
+}: {
+  salesRequestId: string;
+  service: Service | null;
+  agreementCurrency: string | null;
+  choices: string[];
+  sections: string[];
+  onClose: () => void;
+}) {
   const utils = api.useUtils();
   const suppliers = api.clientService.suppliers.useQuery({ salesRequestId });
   const save = api.clientService.save.useMutation({
@@ -408,6 +439,7 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
   const [supplierCurrency, setSupplierCurrency] = useState(service?.supplierCurrency ?? service?.currency ?? "USD");
   const [rateInput, setRateInput] = useState(service?.exchangeRate ? String(service.exchangeRate) : "");
   const [choice, setChoice] = useState(service?.choice ?? "");
+  const [section, setSection] = useState(service?.section ?? "");
   const [lines, setLines] = useState<LineDraft[]>(
     service?.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.costCents), price: amount(line.priceCents) })) ?? [emptyLine()],
   );
@@ -485,6 +517,7 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
       exchangeRate: twoCurrencies ? rate : null,
       inAgreement: payment === "THROUGH_US" && inAgreement,
       choice: choice.trim() || undefined,
+      section: section.trim() || undefined,
       description: description.trim() || undefined,
       notes: notes.trim() || undefined,
       lines: parsed,
@@ -732,6 +765,18 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
         )}
 
         <Field
+          label="Heading on the proposal — optional"
+          hint="Services with the same heading are shown under it, like Airport transfers GIG ⇄ Othon Palace over Group A, Group B and Group C. Then name the service by what is its own: Group A — 3 passengers."
+        >
+          <Input value={section} onChange={(e) => setSection(e.target.value)} placeholder="Airport transfers GIG ⇄ hotel" list="service-sections" />
+          <datalist id="service-sections">
+            {sections.map((one) => (
+              <option key={one} value={one} />
+            ))}
+          </datalist>
+        </Field>
+
+        <Field
           label="One of several options — optional"
           hint="Give options the client chooses between the same name, like Group B: car or van. They are shown as Option 1, 2… and never added together; when the client chooses one, the others are declined."
         >
@@ -782,8 +827,9 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
   // Options of one choice are never added together: only an option chosen, or the only one left, counts.
   const optionsOf = (choice: string) => services.filter((one) => one.choice === choice);
   const undecided = [...new Set(services.map((one) => one.choice).filter((one): one is string => Boolean(one)))].filter((choice) => optionsOf(choice).length > 1);
-  // A choice's options together, where its first one was added.
-  const ordered = services.flatMap((service, index) => (!service.choice ? [service] : services.findIndex((one) => one.choice === service.choice) === index ? optionsOf(service.choice) : []));
+  // A choice's options together, where its first one was added; then each heading's services together.
+  const byChoice = services.flatMap((service, index) => (!service.choice ? [service] : services.findIndex((one) => one.choice === service.choice) === index ? optionsOf(service.choice) : []));
+  const ordered = byChoice.flatMap((service, index) => (!service.section ? [service] : byChoice.findIndex((one) => one.section === service.section) === index ? byChoice.filter((one) => one.section === service.section) : []));
   const ours = new Map<string, number>();
   for (const service of services) {
     if (service.payment !== "THROUGH_US") continue;
@@ -792,6 +838,8 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
   }
   const th = "px-3 py-2.5 text-[11px] font-medium tracking-wide text-white uppercase whitespace-nowrap";
   const td = "px-3 py-2.5 align-top text-[13px]";
+  // On a phone only the service and its subtotal are columns; the rest is said under it (2026-12-10).
+  const wide = "hidden sm:table-cell";
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 px-4 pt-6 pb-20 sm:px-8 sm:pt-10 print:max-w-none print:p-0">
@@ -823,55 +871,104 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
         {services.length === 0 ? (
           <p className="text-ink-700 mt-6 text-[14px] font-light">No services are proposed yet.</p>
         ) : (
-          ordered.map((service) => {
+          ordered.map((service, index) => {
             const options = service.choice ? optionsOf(service.choice) : [];
             const option = options.length > 1 ? options.indexOf(service) + 1 : null;
             const total = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
             const money = (cents: number) => formatMoney(cents, service.currency);
+            // A heading over several services (2026-12-10): "Airport transfers GIG ⇄ hotel", then its groups.
+            const opensSection = Boolean(service.section) && ordered[index - 1]?.section !== service.section;
+            const under = Boolean(service.section);
+            // One of each line: no quantity column, the price says its unit ("Price per trip"), as on the PDF offers.
+            const single = service.lines.every((line) => line.quantity === 1);
+            const units = [...new Set(service.lines.map((line) => line.unit ?? ""))];
+            const priceHeading = single && units.length === 1 && units[0] ? `Price ${units[0]}` : "Price";
+            const short = service.description && service.description.length <= 90 && !service.description.includes("\n");
+            const Heading = under ? "h3" : "h2";
             return (
               <Fragment key={service.id}>
+              {opensSection && (
+                <h2 className="text-ink-900 border-ink-200/70 mt-8 border-b pb-2 text-[18px] font-semibold first:mt-6">{service.section}</h2>
+              )}
               {option === 1 && (
                 <p className="bg-brand-50 text-ink-900 mt-6 rounded-xl px-5 py-3 text-[14px] font-medium">
-                  {service.choice} — {options.length} options, choose one. Each has its own price.
+                  {service.choice}: {options.length} options, choose one. Each has its own price.
                 </p>
               )}
               <section className="mt-6 break-inside-avoid">
-                <h2 className="text-ink-900 mb-1 text-[15px] font-semibold">
-                  {option !== null ? `${service.choice} · Option ${option} — ` : ""}
+                <Heading className="text-ink-900 mb-2 text-[15px] font-semibold">
+                  {/* "Group B · Option 1 — Car": the choice's name up to its dash, as on the PDF offers. */}
+                  {option !== null ? `${service.choice!.split(" — ")[0]} · Option ${option} — ` : ""}
                   {service.title}
-                </h2>
-                {service.description && <p className="text-ink-700 mb-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
+                  {short && <span className="text-ink-500 ml-2 text-[13px] font-light">{service.description}</span>}
+                </Heading>
+                {service.description && !short && <p className="text-ink-700 -mt-1 mb-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
                 <div className="overflow-x-auto rounded-xl print:overflow-visible">
-                  <table className="w-full min-w-[560px] text-left print:min-w-0">
+                  {single ? (
+                    <table className="w-full text-left">
+                      <thead className="bg-brand-500">
+                        <tr>
+                          <th className={th}>Service</th>
+                          <th className={`${th} text-right`}>{priceHeading}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-ink-200/70 divide-y">
+                        {service.lines.map((line, l) => (
+                          <tr key={l}>
+                            <td className={`${td} text-ink-900 font-medium`}>
+                              {line.description}
+                              {units.length > 1 && line.unit && <span className="text-ink-500 font-light"> · {line.unit}</span>}
+                            </td>
+                            <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.priceCents)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      {service.lines.length > 1 && (
+                        <tfoot>
+                          <tr className="bg-brand-50">
+                            <td className={`${td} text-ink-900 font-semibold`}>Total</td>
+                            <td className={`${td} text-ink-900 text-right text-[15px] font-semibold whitespace-nowrap`}>{money(total)}</td>
+                          </tr>
+                        </tfoot>
+                      )}
+                    </table>
+                  ) : (
+                  <table className="w-full text-left sm:min-w-[560px] print:min-w-0">
                     <thead className="bg-brand-500">
                       <tr>
                         <th className={th}>Service</th>
-                        <th className={th}>Unit</th>
-                        <th className={`${th} text-right`}>Quantity</th>
-                        <th className={`${th} text-right`}>Price each</th>
+                        <th className={`${th} ${wide}`}>Unit</th>
+                        <th className={`${th} ${wide} text-right`}>Quantity</th>
+                        <th className={`${th} ${wide} text-right`}>Price each</th>
                         <th className={`${th} text-right`}>Subtotal</th>
                       </tr>
                     </thead>
                     <tbody className="divide-ink-200/70 divide-y">
-                      {service.lines.map((line, index) => (
-                        <tr key={index}>
-                          <td className={`${td} text-ink-900 font-medium`}>{line.description}</td>
-                          <td className={`${td} text-ink-700`}>{line.unit}</td>
-                          <td className={`${td} text-right`}>{line.quantity}</td>
-                          <td className={`${td} text-right whitespace-nowrap`}>{money(line.priceCents)}</td>
+                      {service.lines.map((line, l) => (
+                        <tr key={l}>
+                          <td className={`${td} text-ink-900 font-medium`}>
+                            {line.description}
+                            <span className="text-ink-500 mt-0.5 block text-xs font-light sm:hidden">
+                              {line.quantity} × {money(line.priceCents)}
+                              {line.unit ? ` ${line.unit}` : ""}
+                            </span>
+                          </td>
+                          <td className={`${td} ${wide} text-ink-700`}>{line.unit}</td>
+                          <td className={`${td} ${wide} text-right`}>{line.quantity}</td>
+                          <td className={`${td} ${wide} text-right whitespace-nowrap`}>{money(line.priceCents)}</td>
                           <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.quantity * line.priceCents)}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr className="bg-brand-50">
-                        <td className={`${td} text-ink-900 font-semibold`} colSpan={4}>
-                          Total
-                        </td>
+                        <td className={`${td} text-ink-900 font-semibold`}>Total</td>
+                        <td className={`${td} ${wide}`} colSpan={3} />
                         <td className={`${td} text-ink-900 text-right text-[15px] font-semibold whitespace-nowrap`}>{money(total)}</td>
                       </tr>
                     </tfoot>
                   </table>
+                  )}
                 </div>
                 {service.payment === "DIRECT" && (
                   <p className="text-ink-700 mt-2 text-[13px] font-light">

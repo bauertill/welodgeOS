@@ -11,6 +11,9 @@ import { api } from "~/trpc/server";
  */
 const th = "px-3 py-2.5 text-[11px] font-medium tracking-wide text-white uppercase whitespace-nowrap";
 const td = "px-3 py-2.5 align-top text-[13px]";
+/** On a phone only the room and its subtotal are columns; the rest is said under the room (2026-12-10). */
+const wide = "hidden sm:table-cell";
+const phoneOnly = "text-ink-500 mt-0.5 block text-xs font-light sm:hidden";
 
 export const metadata = { title: "Offer — We Lodge", robots: { index: false, follow: false } };
 
@@ -160,16 +163,16 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
   const money = (cents: number) => formatMoney(cents, currency);
   return (
           <div className="overflow-x-auto rounded-xl print:overflow-visible">
-            <table className="w-full min-w-[720px] text-left print:min-w-0">
+            <table className="w-full text-left sm:min-w-[720px] print:min-w-0">
               <thead className="bg-brand-500">
                 <tr>
-                  {!oneProperty && <th className={th}>Property</th>}
+                  {!oneProperty && <th className={`${th} ${wide}`}>Property</th>}
                   <th className={th}>Room type</th>
-                  <th className={`${th} text-right`}>Rooms</th>
-                  <th className={th}>Check-in</th>
-                  <th className={th}>Check-out</th>
-                  <th className={`${th} text-right`}>Nights</th>
-                  <th className={`${th} text-right`}>Per room per night</th>
+                  <th className={`${th} ${wide} text-right`}>Rooms</th>
+                  <th className={`${th} ${wide}`}>Check-in</th>
+                  <th className={`${th} ${wide}`}>Check-out</th>
+                  <th className={`${th} ${wide} text-right`}>Nights</th>
+                  <th className={`${th} ${wide} text-right`}>Per room per night</th>
                   <th className={`${th} text-right`}>Subtotal</th>
                 </tr>
               </thead>
@@ -177,45 +180,48 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
                 {lines.map((line) => (
                   <tr key={line.id}>
                     {!oneProperty && (
-                      <td className={`${td} text-ink-900 font-medium`}>
+                      <td className={`${td} ${wide} text-ink-900 font-medium`}>
                         {line.property}
                         {line.city && <span className="text-ink-500 block text-xs font-light">{line.city}</span>}
                       </td>
                     )}
-                    <td className={`${td} ${oneProperty ? "text-ink-900 font-medium" : "text-ink-700"}`}>{line.roomType}</td>
-                    <td className={`${td} text-right`}>{line.rooms}</td>
-                    <td className={`${td} whitespace-nowrap`}>{formatDate(line.checkIn)}</td>
-                    <td className={`${td} whitespace-nowrap`}>{formatDate(line.checkOut)}</td>
-                    <td className={`${td} text-right`}>
+                    <td className={`${td} ${oneProperty ? "text-ink-900 font-medium" : "text-ink-700"}`}>
+                      {!oneProperty && <span className="text-ink-900 block font-medium sm:hidden">{line.property}</span>}
+                      {line.roomType}
+                      <span className={phoneOnly}>
+                        {line.rooms} {line.rooms === 1 ? "room" : "rooms"} · {formatDate(line.checkIn)} – {formatDate(line.checkOut)} · {line.nights} {line.nights === 1 ? "night" : "nights"} · {money(line.rateCents)} per room per night
+                      </span>
+                    </td>
+                    <td className={`${td} ${wide} text-right`}>{line.rooms}</td>
+                    <td className={`${td} ${wide} whitespace-nowrap`}>{formatDate(line.checkIn)}</td>
+                    <td className={`${td} ${wide} whitespace-nowrap`}>{formatDate(line.checkOut)}</td>
+                    <td className={`${td} ${wide} text-right`}>
                       {line.nights}
                       {line.rooms > 1 && <span className="text-ink-500 block text-xs font-light">{line.roomNights} room-nights</span>}
                     </td>
-                    <td className={`${td} text-right whitespace-nowrap`}>{money(line.rateCents)}</td>
+                    <td className={`${td} ${wide} text-right whitespace-nowrap`}>{money(line.rateCents)}</td>
                     <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.totalCents)}</td>
                   </tr>
                 ))}
                 {/* Parking and other charges besides the rooms (2026-12-01). */}
                 {extras.map((extra) => (
                   <tr key={extra.id}>
-                    {oneProperty ? (
-                      <td className={`${td} text-ink-900 font-medium`}>
-                        {extra.name}
-                        {extra.forWhat && <span className="text-ink-500 block text-xs font-light">{extra.forWhat}</span>}
-                      </td>
-                    ) : (
-                      <>
-                        <td className={`${td} text-ink-900 font-medium`}>{extra.name}</td>
-                        <td className={`${td} text-ink-700`}>{extra.forWhat}</td>
-                      </>
-                    )}
-                    <td className={`${td} text-right`}>{extra.quantity}</td>
-                    <td className={`${td} whitespace-nowrap`}>{formatDate(extra.fromDate)}</td>
-                    <td className={`${td} whitespace-nowrap`}>{formatDate(extra.untilDate)}</td>
-                    <td className={`${td} text-right`}>
+                    {!oneProperty && <td className={`${td} ${wide} text-ink-900 font-medium`}>{extra.name}</td>}
+                    <td className={`${td} ${oneProperty ? "text-ink-900 font-medium" : "text-ink-700"}`}>
+                      <span className={oneProperty ? "" : "text-ink-900 font-medium sm:hidden"}>{extra.name}</span>
+                      {extra.forWhat && <span className={oneProperty ? "text-ink-500 block text-xs font-light" : "block sm:inline"}>{extra.forWhat}</span>}
+                      <span className={phoneOnly}>
+                        {extra.quantity} · {formatDate(extra.fromDate)} – {formatDate(extra.untilDate)} · {money(extra.rateCents)} each per {extra.per === "DAY" ? "day" : "night"}
+                      </span>
+                    </td>
+                    <td className={`${td} ${wide} text-right`}>{extra.quantity}</td>
+                    <td className={`${td} ${wide} whitespace-nowrap`}>{formatDate(extra.fromDate)}</td>
+                    <td className={`${td} ${wide} whitespace-nowrap`}>{formatDate(extra.untilDate)}</td>
+                    <td className={`${td} ${wide} text-right`}>
                       {extra.units}
                       {extra.per === "DAY" && <span className="text-ink-500 block text-xs font-light">{extra.units === 1 ? "day" : "days"}</span>}
                     </td>
-                    <td className={`${td} text-right whitespace-nowrap`}>
+                    <td className={`${td} ${wide} text-right whitespace-nowrap`}>
                       {money(extra.rateCents)}
                       <span className="text-ink-500 block text-xs font-light">each per {extra.per === "DAY" ? "day" : "night"}</span>
                     </td>
@@ -225,15 +231,19 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
               </tbody>
               <tfoot>
                 <tr className="bg-brand-50">
-                  <td className={`${td} text-ink-900 font-semibold`} colSpan={oneProperty ? 1 : 2}>
+                  <td className={`${td} text-ink-900 font-semibold`}>
                     {label}
+                    <span className={phoneOnly}>
+                      {lines.reduce((sum, line) => sum + line.rooms, 0)} rooms · {lines.reduce((sum, line) => sum + line.roomNights, 0)} room-nights
+                    </span>
                   </td>
-                  <td className={`${td} text-right font-semibold`}>{lines.reduce((sum, line) => sum + line.rooms, 0)}</td>
-                  <td className={td} colSpan={2} />
-                  <td className={`${td} text-right`}>
+                  {!oneProperty && <td className={`${td} ${wide}`} />}
+                  <td className={`${td} ${wide} text-right font-semibold`}>{lines.reduce((sum, line) => sum + line.rooms, 0)}</td>
+                  <td className={`${td} ${wide}`} colSpan={2} />
+                  <td className={`${td} ${wide} text-right`}>
                     <span className="text-ink-500 text-xs font-light whitespace-nowrap">{lines.reduce((sum, line) => sum + line.roomNights, 0)} room-nights</span>
                   </td>
-                  <td className={td} />
+                  <td className={`${td} ${wide}`} />
                   <td className={`${td} text-ink-900 text-right text-[15px] font-semibold whitespace-nowrap`}>{money(totalCents)}</td>
                 </tr>
               </tfoot>
