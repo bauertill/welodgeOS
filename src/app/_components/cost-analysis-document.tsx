@@ -112,15 +112,32 @@ function Section({ section, forClient }: { section: CaSection; forClient: boolea
                 <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(extra.totalCents)}</td>
               </tr>
             ))}
+            {/* Services besides the rooms — transfers, a meeting room (doc §4.15, 2026-12-10). */}
+            {(section.services ?? []).flatMap((service, s) =>
+              service.lines.map((line, index) => (
+                <tr key={`s${s}-${index}`}>
+                  <td className={`${td} text-ink-900 font-medium`}>{index === 0 ? service.title : ""}</td>
+                  <td className={`${td} text-ink-700`}>{line.description}</td>
+                  <td className={`${td} text-right`}>{line.quantity}</td>
+                  <td className={td} colSpan={2} />
+                  <td className={`${td} text-ink-500 text-right text-xs font-light`}>{line.unit}</td>
+                  <td className={`${td} text-right whitespace-nowrap`}>
+                    {money(line.priceCents)}
+                    <span className="text-ink-500 block text-xs font-light">each</span>
+                  </td>
+                  <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.totalCents)}</td>
+                </tr>
+              )),
+            )}
           </tbody>
           <tfoot className="text-[13px]">
             <tr className="bg-brand-50/70">
               <td className={`${td} text-ink-900 font-semibold`} colSpan={2}>
                 Total
               </td>
-              <td className={`${td} text-right font-semibold`}>{roomCount}</td>
+              <td className={`${td} text-right font-semibold`}>{section.lines.length ? roomCount : ""}</td>
               <td className={td} colSpan={2} />
-              <td className={`${td} text-ink-500 text-right text-xs font-light whitespace-nowrap`}>{section.roomNights === 1 ? "1 room-night" : `${section.roomNights} room-nights`}</td>
+              <td className={`${td} text-ink-500 text-right text-xs font-light whitespace-nowrap`}>{section.lines.length ? (section.roomNights === 1 ? "1 room-night" : `${section.roomNights} room-nights`) : ""}</td>
               <td className={td} />
               <td className={`${td} text-ink-900 text-right font-semibold whitespace-nowrap`}>{money(section.netCents)}</td>
             </tr>
@@ -145,7 +162,7 @@ function Section({ section, forClient }: { section: CaSection; forClient: boolea
       </div>
       {changed && !forClient && (
         <p className="mt-2 rounded-lg bg-[#fff6e0] px-3 py-2 text-[12px] font-light text-[#7a5600]">
-          Signed at {money(section.signedNetCents!)} — the rooms sold under it now come to {money(section.netCents)} ({section.netCents > section.signedNetCents! ? "+" : "−"}
+          Signed at {money(section.signedNetCents!)} — what is under it now comes to {money(section.netCents)} ({section.netCents > section.signedNetCents! ? "+" : "−"}
           {money(Math.abs(section.netCents - section.signedNetCents!))}). The payments below are still worked out from the signed total.
         </p>
       )}

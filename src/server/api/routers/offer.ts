@@ -11,6 +11,7 @@ import { DEFAULT_HOTEL_AGREEMENT_TEMPLATE } from "~/lib/hotel-agreement-template
 import { addDays, dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
 import { formatDate, formatMoney } from "~/lib/format";
 import { extraTotal, extraUnits, offerOptions, type OfferExtraTerms } from "~/lib/offers";
+import { agreementServices, servicesTotal } from "~/server/client-services";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { cutSummary } from "~/lib/cancellation";
 import { cancellationInput, paymentInput } from "~/server/api/routers/quotation";
@@ -211,6 +212,10 @@ async function filledAgreement(db: PrismaClient, offerId: string) {
       rateCents: line.rateCents,
     })),
     extras: offer.extras,
+    services: (await agreementServices(db, request.id, offer.currency)).map((service) => ({
+      title: service.title,
+      lines: service.lines.map((line) => ({ description: line.description, unit: line.unit, quantity: line.quantity, priceCents: line.priceCents })),
+    })),
     payments: offer.payments,
     cancellations: offer.cancellations,
     noCancellation: offer.noCancellation,
@@ -360,7 +365,12 @@ async function closeOffer(
   choiceFirst(offer);
   const request = offer.salesRequest;
   if (!request.eventId || !request.event) throw new TRPCError({ code: "BAD_REQUEST", message: "The request has no event." });
-  const total = offerTotal(offer.lines, offer.extras);
+  // The agreement's total: the rooms, the other charges, and any services ticked for it (doc §4.15).
+  const inAgreement = await agreementServices(tx, request.id, offer.currency);
+  const total = offerTotal(offer.lines, offer.extras) + servicesTotal(inAgreement);
+  // Signed — or vouched for — the services in the agreement are accepted with it.
+  if (inAgreement.some((service) => service.status !== "ACCEPTED"))
+    await tx.clientService.updateMany({ where: { id: { in: inAgreement.map((service) => service.id) } }, data: { status: "ACCEPTED" } });
   const signedOn = how.signed ? how.signedOn : null;
   const contract = await tx.contract.create({
     data: {

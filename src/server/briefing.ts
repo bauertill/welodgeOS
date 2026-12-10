@@ -34,7 +34,7 @@ export async function presidentsBriefing(db: PrismaClient) {
   const now = today();
   await lockContractRates(db);
 
-  const [events, rates, offers, contracts, payments, cutoffs, requests, sold] = await Promise.all([
+  const [events, rates, offers, contracts, payments, cutoffs, requests, sold, services] = await Promise.all([
     db.event.findMany({ orderBy: { startDate: "asc" }, select: { id: true, name: true, startDate: true, endDate: true, status: true, currency: true } }),
     usdRates(),
     db.offer.findMany({
@@ -94,7 +94,30 @@ export async function presidentsBriefing(db: PrismaClient) {
       },
     }),
     db.roomNight.groupBy({ by: ["clientId", "eventId", "salesState"], where: { clientId: { not: null }, salesState: { in: ["SOLD", "BLOCKED"] } }, _count: true }),
+    // Services the client accepted and pays us for (doc §4.15): they count in revenue, cost and margin.
+    db.clientService.findMany({
+      where: { payment: "THROUGH_US", status: "ACCEPTED" },
+      select: { salesRequestId: true, currency: true, salesRequest: { select: { eventId: true } }, lines: { select: { quantity: true, costCents: true, priceCents: true } } },
+    }),
   ]);
+
+  /**
+   * Accepted services we sell, by event and by request (the owner, 2026-12-10: "no need to be so
+   * specific in the president's briefing but it will count towards the margin for sure").
+   */
+  type ServiceMoney = { revenue: Money[]; cost: Money[]; margin: Money[] };
+  const serviceByEvent = new Map<string, ServiceMoney>();
+  const serviceMarginByRequest = new Map<string, Money[]>();
+  for (const service of services) {
+    const price = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
+    const cost = service.lines.reduce((sum, line) => sum + line.quantity * line.costCents, 0);
+    const money = (cents: number): Money[] => [{ currency: service.currency, cents }];
+    serviceMarginByRequest.set(service.salesRequestId, sumMoney([serviceMarginByRequest.get(service.salesRequestId) ?? [], money(price - cost)]));
+    const eventId = service.salesRequest.eventId;
+    if (!eventId) continue;
+    const was = serviceByEvent.get(eventId) ?? { revenue: [], cost: [], margin: [] };
+    serviceByEvent.set(eventId, { revenue: sumMoney([was.revenue, money(price)]), cost: sumMoney([was.cost, money(cost)]), margin: sumMoney([was.margin, money(price - cost)]) });
+  }
 
   /**
    * Money in US dollars at today's rate (the owner, 2026-12-09: "should be all in USD, let's use the
@@ -120,8 +143,15 @@ export async function presidentsBriefing(db: PrismaClient) {
   const attentionDeadlines = [];
   for (const event of events) {
     const nights = (await db.roomNight.findMany({ where: { eventId: event.id }, include: nightInclude, orderBy: [{ slotId: "asc" }, { date: "asc" }] })).map(flatten);
+    const extra = serviceByEvent.get(event.id);
     if (!nights.length) {
-      position.push({ event, summary: null, money: null, usd: null });
+      position.push({
+        event,
+        summary: null,
+        money: null,
+        services: extra ?? null,
+        usd: extra ? { revenue: toUsd(extra.revenue), cost: toUsd(extra.cost), margin: toUsd(extra.margin), pipelineMargin: [], costAtRisk: [] } : null,
+      });
       continue;
     }
     const figures = financials(nights, rates);
@@ -129,10 +159,12 @@ export async function presidentsBriefing(db: PrismaClient) {
       event,
       summary: summarise(nights),
       money: figures,
+      services: extra ?? null,
+      // Rooms and accepted services together.
       usd: {
-        revenue: toUsd(figures.contractedRevenue),
-        cost: toUsd(figures.committedCost),
-        margin: toUsd(figures.realisedMargin),
+        revenue: toUsd(sumMoney([figures.contractedRevenue, extra?.revenue ?? []])),
+        cost: toUsd(sumMoney([figures.committedCost, extra?.cost ?? []])),
+        margin: toUsd(sumMoney([figures.realisedMargin, extra?.margin ?? []])),
         pipelineMargin: toUsd(figures.pipelineMargin),
         costAtRisk: toUsd(figures.costAtRisk),
       },
@@ -331,7 +363,7 @@ export async function presidentsBriefing(db: PrismaClient) {
       // Under its own contract where it has one — two contracts at one event are told apart.
       roomNightsSold: request.contracts.length ? request.contracts.reduce((sum, one) => sum + (contractNights.get(one.id) ?? 0), 0) : (nights?.sold ?? 0),
       roomNightsBlocked: nights?.blocked ?? 0,
-      margin: toUsd(sumMoney(request.contracts.map((one) => contractMargin.get(one.id) ?? []))),
+      margin: toUsd(sumMoney([...request.contracts.map((one) => contractMargin.get(one.id) ?? []), serviceMarginByRequest.get(request.id) ?? []])),
     });
   }
   const clientRows = [...clients.values()].map((row) => {
@@ -406,9 +438,9 @@ export async function presidentsBriefing(db: PrismaClient) {
     /** The day of the exchange rates every US-dollar figure uses. */
     rateDate: rates?.date ?? null,
     totals: {
-      revenue: toUsd(sumMoney(withPosition.map((one) => one.money!.contractedRevenue))),
-      cost: toUsd(sumMoney(withPosition.map((one) => one.money!.committedCost))),
-      margin: toUsd(sumMoney(withPosition.map((one) => one.money!.realisedMargin))),
+      revenue: toUsd(sumMoney([...withPosition.map((one) => one.money!.contractedRevenue), ...[...serviceByEvent.values()].map((one) => one.revenue)])),
+      cost: toUsd(sumMoney([...withPosition.map((one) => one.money!.committedCost), ...[...serviceByEvent.values()].map((one) => one.cost)])),
+      margin: toUsd(sumMoney([...withPosition.map((one) => one.money!.realisedMargin), ...[...serviceByEvent.values()].map((one) => one.margin)])),
       costAtRisk: toUsd(sumMoney(withPosition.map((one) => one.money!.costAtRisk))),
       received: toUsd(asMoney(money.CLIENT.paid)),
       receivable: toUsd(asMoney(money.CLIENT.open)),

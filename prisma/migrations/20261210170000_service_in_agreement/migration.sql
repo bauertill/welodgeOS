@@ -1,0 +1,1 @@
+ALTER TABLE "ClientService" ADD COLUMN "inAgreement" BOOLEAN NOT NULL DEFAULT false;

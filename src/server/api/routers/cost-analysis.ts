@@ -3,14 +3,20 @@ import { type Prisma, type PrismaClient } from "generated/prisma";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import { changesBetween, linesFrom, totalsOf, type CaExtra, type CaSection, type CaSnapshot } from "~/lib/cost-analysis";
+import { changesBetween, linesFrom, totalsOf, type CaExtra, type CaSection, type CaService, type CaSnapshot } from "~/lib/cost-analysis";
 import { dayKey } from "~/lib/dates";
 import { paymentAmount, percent } from "~/lib/finance";
 import { extraTotal, extraUnits } from "~/lib/offers";
+import { agreementServices } from "~/server/client-services";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
 
 type Db = PrismaClient | Prisma.TransactionClient;
+
+const asService = (service: { title: string; inAgreement: boolean; lines: { description: string; unit: string | null; quantity: number; priceCents: number }[] }): CaService => {
+  const lines = service.lines.map((line) => ({ description: line.description, unit: line.unit, quantity: line.quantity, priceCents: line.priceCents, totalCents: line.quantity * line.priceCents }));
+  return { title: service.title, inAgreement: service.inAgreement, lines, totalCents: lines.reduce((sum, line) => sum + line.totalCents, 0) };
+};
 
 /**
  * The request a client's cost analysis belongs to (doc §4.14): the one with the main agreement.
@@ -73,6 +79,8 @@ export async function costAnalysisOf(db: Db, rootId: string): Promise<CaSnapshot
     : [];
 
   const sections: CaSection[] = [];
+  /** Services already in an agreement's section. */
+  const shown = new Set<string>();
   const contracts = [...mains.map((c, i) => ({ c, title: mains.length > 1 ? `Main agreement ${i + 1}` : "Main agreement" })), ...addenda.map((c, i) => ({ c, title: `Addendum ${i + 1}` }))];
   for (const { c, title } of contracts) {
     const nights = await db.roomNight.findMany({ where: { salesContractId: c.id, salesState: "SOLD" }, select: nightSelect });
@@ -88,7 +96,11 @@ export async function costAnalysisOf(db: Db, rootId: string): Promise<CaSnapshot
       rateCents: extra.rateCents,
       totalCents: extraTotal(extra),
     }));
-    const netCents = lines.reduce((sum, line) => sum + line.totalCents, 0) + extras.reduce((sum, extra) => sum + extra.totalCents, 0);
+    // Services written into this agreement (doc §4.15): in its total, so its payments cover them.
+    const currency = c.currency ?? nights.find((n) => n.sellCurrency)?.sellCurrency ?? "USD";
+    const services = c.salesRequestId ? (await agreementServices(db, c.salesRequestId, currency)).map(asService) : [];
+    for (const service of services) shown.add(service.title + "|" + c.salesRequestId);
+    const netCents = lines.reduce((sum, line) => sum + line.totalCents, 0) + extras.reduce((sum, extra) => sum + extra.totalCents, 0) + services.reduce((sum, service) => sum + service.totalCents, 0);
     sections.push({
       key: c.id,
       title,
@@ -97,6 +109,7 @@ export async function costAnalysisOf(db: Db, rootId: string): Promise<CaSnapshot
       currency: c.currency ?? nights.find((n) => n.sellCurrency)?.sellCurrency ?? "USD",
       lines,
       extras,
+      services,
       roomNights: nights.length,
       netCents,
       signedNetCents: c.totalCents,
@@ -146,6 +159,36 @@ export async function costAnalysisOf(db: Db, rootId: string): Promise<CaSnapshot
         payments: [],
       });
     }
+  }
+
+  // Services the client accepted and pays us for, outside any agreement (doc §4.15, the owner 2026-12-10:
+  // "it should be added to the cost analysis as well") — a section per currency.
+  const accepted = await db.clientService.findMany({
+    where: { salesRequestId: { in: requestIds }, payment: "THROUGH_US", status: "ACCEPTED" },
+    orderBy: { createdAt: "asc" },
+    include: { lines: { orderBy: { position: "asc" } } },
+  });
+  const outside = new Map<string, CaService[]>();
+  for (const service of accepted) {
+    if (shown.has(service.title + "|" + service.salesRequestId)) continue;
+    outside.set(service.currency, [...(outside.get(service.currency) ?? []), asService({ ...service, inAgreement: false })]);
+  }
+  for (const [currency, services] of outside) {
+    sections.push({
+      key: `services-${currency}`,
+      title: outside.size > 1 ? `Additional services (${currency})` : "Additional services",
+      contractName: null,
+      signedOn: null,
+      currency,
+      lines: [],
+      extras: [],
+      services,
+      roomNights: 0,
+      netCents: services.reduce((sum, service) => sum + service.totalCents, 0),
+      signedNetCents: null,
+      taxCents: null,
+      payments: [],
+    });
   }
 
   return { clientName: root.tradeName?.trim() || root.client.name, eventName: root.event?.name ?? null, sections, totals: totalsOf(sections) };

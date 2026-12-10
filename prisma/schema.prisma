@@ -673,6 +673,9 @@ model ClientService {
   quoteId        String?
   /// Both prices are in it: the supplier's and the client's.
   currency       String
+  /// Written into the client's agreement, with the rooms (the owner, 2026-12-10: "optional, it can
+  /// go into the agreement, not always"). Only for a service we sell, in the offer's currency.
+  inAgreement    Boolean          @default(false)
   /// What the client is told: when, for whom, what is included.
   description    String?
   /// For us only: never on the client's proposal.

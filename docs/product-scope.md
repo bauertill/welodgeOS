@@ -997,6 +997,8 @@ sales vs acquisitions").
   sales pipeline — requests per stage and their value; a click on a stage lists its requests:
   client, event, value, owner, last change. The position per event, and the **money by event**
   in US dollars. An event with no rooms on the stock sheet shows dashes.
+  Accepted services we sell (§4.15) count in the revenue, cost and margin, per event and per
+  client, with no list of their own (the owner, 2026-12-10).
 - **Agreements** — every **client agreement**, newest first, with its status: *Draft* (made,
   not sent), *Sent — awaiting signature*, *Offer expired, not signed* (its holding date passed),
   *Signed*, *Trusted — signed copy to come* (§4.11 trust guarantee), *Withdrawn*, and *Signed
@@ -4613,6 +4615,17 @@ client link on and gives it — only when the person says so; Claude is told nev
 buying rates, margins, costs or other clients on a page for a client or a provider.
 **list_artifacts** finds them. Every change is in the history "— via Claude".
 
+**One look for every offer** (the owner, 2026-12-10: "the offer looks so different from our room
+offers … moving forward we need to keep a standard look for offers"). Every offer or proposal a
+client sees looks like the room offer's page (§4.11): a white page with *Offer · what it is*, the
+event, *Prepared for [client] on [date]* and the We Lodge logo at the top right; a section per item,
+group or option, each a table with a purple header and a light-purple total row; options the client
+chooses between announced with *n options — choose one* and never added together; *Included*,
+*Conditions* and the like as short lists side by side; and a closing box with how long it holds and
+what happens next. Claude gets this page as a template (**offer_page_template**) and starts every
+offer or proposal page from it, changing the content, never the look. Other pages (presentations,
+comparisons) keep We Lodge's general look above. The services proposal (§4.15) uses the same look.
+
 **Made elsewhere.** *+ New artifact* takes an HTML file (in Claude, an artifact downloaded as
 HTML) or pasted HTML, with a title (taken from the page's own when left blank), who it is for,
 the event and a line on what it is. *Replace the page* on an artifact uploads a new one.
@@ -4656,7 +4669,8 @@ US$429,640 over 1,012 room-nights, as its spreadsheet did.
   under that contract: a room's nights in a row at one rate are one stay, and stays of the same
   room type, dates and rate are one line with its number of rooms (*26 Queen Rooms, 8–31 Jul,
   $420*). A room type at several rates, as FDFA's, is a line per period. The offer's other charges
-  (parking) follow as rows. Under the table its total and room-nights; taxes and the total with
+  (parking) follow as rows, then any services written into that agreement (§4.15, 2026-12-10).
+  Other accepted services we sell are a section of their own, *Additional services*. Under the table its total and room-nights; taxes and the total with
   taxes when the contract has taxes on top; then the contract's payments, each *Paid* (with its
   date) or *Outstanding*.
 - **When the rooms no longer match what was signed** — one cancelled, one added under the same
@@ -4728,6 +4742,10 @@ Each sales request has a **Services** tab, between Cost analysis and Contracting
 - **Text for the client** (when, for whom, what is included), shown on the proposal.
 - **Our notes**, never shown to the client.
 
+**The usual flow** (the owner, 2026-12-10): the supplier's quote is recorded on the event first,
+on the contractor's page (§3.11). The client's service is then made from it on their sales request,
+with our markup. One quote can price services for several clients.
+
 **Pricing from a contractor's quote.** When the supplier is a contractor, *Start from their quote*
 copies that quote's lines, prices and currency into the service. A quote with no lines comes in as
 one line *once*, at its amount. A **markup** in percent sets every client price from the supplier
@@ -4754,8 +4772,8 @@ different currencies are never added together.
 The buttons follow the order of the table: *Mark as proposed*, then *Client accepted* or *Client
 declined*, then *Back to proposed*. Every change is recorded in the request's History.
 
-**The proposal for the client.** *Proposal for the client →* opens a page in We Lodge's look, to
-print or save as a PDF and send.
+**The proposal for the client.** *Proposal for the client →* opens a page in the same look as the
+room offer (§4.13, *One look for every offer*), to print or save as a PDF and send.
 - It lists every proposed or accepted service, at the client's prices, with each service's total.
 - A service the client pays directly says *Arranged by We Lodge, payable directly to [supplier] at
   their price. Not invoiced by We Lodge.*
@@ -4764,14 +4782,41 @@ print or save as a PDF and send.
 
 *Preview for the client* opens the same page for one service, even a draft.
 
+**In the agreement — optional** (the owner, 2026-12-10: "it can go into the agreement, not always
+however"). A service we sell can be ticked *Put it in the client's agreement*. Then:
+- it is listed in the agreement's Schedule 2 under *Additional Services*, line by line, and in the
+  Schedule 2.1 table with the rooms;
+- its price is added to the agreement's total, so the payment schedule (its percentages) covers it;
+- when the agreement is signed, or vouched for by an admin, the service is marked accepted, and the
+  contract registered from the offer carries the total with the service in it.
+
+Only a proposed or accepted service goes in, and only in the agreement's own currency: a service in
+another currency is left out, with a warning on its card, until both are in one currency. A service
+the client pays to the supplier directly is never in our agreement. Not ticked, a service stays on
+its own proposal, as before.
+
+**In the cost analysis** (§4.14). A service written into an agreement is shown in that agreement's
+section, its lines under the rooms, and counted in its total. Every other accepted service we sell
+is shown in its own section, *Additional services* (one per currency), and counted in the client's
+total. A saved version's changes list says when a service was added or gone. Services the client
+pays directly are not in the cost analysis.
+
+**In the President's Briefing** (§2.16). There is no list of services. Accepted services we sell
+count in the revenue, cost and margin: the totals at the top, each event's row in *Sales against
+acquisitions*, and each client's and booking's margin. They are converted to US dollars like
+everything else.
+
+**With Claude** (§2.10). Claude can list a request's services, add or change one — from a
+contractor's quote, a property or a named supplier, with a markup or a client price per line — and
+mark it proposed, accepted or declined. Given a contractor's quote, it copies the quote's lines,
+prices and currency, as *Start from their quote* does, so a quote's PDF can go to the contractor
+and then into a client's service in one conversation. It shows the lines, both prices and the markup first and
+waits for a yes.
+
 **Not built yet:**
-- Services are not in the rooms offer, the agreement, the cost analysis or the payment schedule.
 - Accepting a service does not register a contract or payments with the supplier. Accepting the
   contractor's quote on the contractor's page (§3.11) still does that.
-- Services' margins are not yet in the President's Briefing (§2.16).
-- The offer's own "other charges" (§4.11), such as parking under the rooms, stay as they are. Use
-  them for charges that belong in the rooms agreement. Use a service for anything priced or paid
-  separately.
+- The offer's own "other charges" (§4.11), such as parking under the rooms, stay as they are.
 
 ## 5. Reporting and derived views
 
@@ -6587,9 +6632,9 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 Provider fills in its contracting details by link | **Built** (2026-12-03) | Under Details on the provider's page: Email it to the provider, Copy link, See what they see, Switch off, Just make / Make a new link; the provider's form (company, US bank details, who signs; US bank details also added to every property's, provider's and contractor's contracting details beside IBAN and BIC) with no sign-in; sent details land on the provider, its history and the bell of whoever made the link |
 | §4.11 Not interested on the sales list | **Built** (2026-11-20) | Each open row on the Sales requests list ends in *Not interested* instead of *Delete*: it closes the request as Lost/Declined with the new reason *Not interested* (also under Mark as…), reopenable from its page. Delete stays only on the request's own page |
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
-| §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive |
+| §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive; offers and proposals from one standard template, the room offer's look (2026-12-10) |
 | §4.14 Cost analysis | **Built** (2026-12-08, stage 1 of 4) | Sales request › Cost analysis: sections per agreement from the nights sold, charges, taxes, payments paid/outstanding, signed-vs-now note, rooms not under an agreement, grand total; saved versions with what changed; client link per version, printable to PDF. Additionals, the property (buying) side and the end-of-event summary are not built |
-| §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; a printable proposal at the client's prices. Not yet in the offer, agreement, cost analysis, supplier contracts or the Briefing |
+| §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; a printable proposal at the client's prices; optionally in the agreement (Schedules 2 and 2.1, its total and payments); accepted ones in the cost analysis and the Briefing's revenue and margin; Claude can list, add and update them. Not yet: supplier contracts on accept |
 | §4.12.1 Staggered lease scenarios | **Built** (2026-11-24, staging) | A second scenario type beside move-in waves; settings and reservation list kept with the scenario; CSV upload checked line by line, *Use original list*, *Reset everything*; the reference's calculation in one tested module (the seed's figures held by tests); editor with the *Edit numbers* panel and safe autosave; read-only provider's link, dark mode, Letter print; *Decron – OBS staggered lease, 60 units* made by the migration |
 | §4.12 Stagger Planner, revised reference | **Built** (2026-11-20; 2-beds back on staging 2026-11-23) | Studio, 1-bed and 2-bed (scenarios without 2-beds take a 0 share and the default rate); defaults 20/60/20 at $4,000/$4,500/$5,500; the day-by-day chart, its tooltip and the single-block option removed; *Rental periods* first with *Wave N* rows and a legend; new story, three figures, two notes; title *Decron Apartments OBS*; *Save as PDF* (print) with the two-page Letter layout |
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |

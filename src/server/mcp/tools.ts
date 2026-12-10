@@ -7,6 +7,7 @@ import { unitInput, visitInput } from "~/lib/site-visits";
 import { createCaller } from "~/server/api/root";
 import { actingVia } from "~/server/audit";
 import { db } from "~/server/db";
+import { OFFER_PAGE_TEMPLATE } from "~/lib/offer-page-template";
 
 /**
  * What Claude can do in WeLodge OS (doc §2.10), as the person who connected
@@ -50,7 +51,8 @@ export function welodgeServer(person: Person, headers: Headers) {
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
-        "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. In We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
+        "Services for a client besides the rooms — airport transfers, a meeting room, parking, catering — go on their sales request's Services tab. The usual flow: record the contractor's quote on the event (add_contractor_quote, from their PDF), then make the client's service from it on the sales request (save_service with contractorId and quoteId, and the markup). The tools: list_services to see them, save_service to add or change one (from a contractor's quote, a property or a named supplier; sold by us with a markup, or paid by the client to the supplier directly; optionally in the agreement), set_service_status when it is proposed, accepted or declined. Show the person the lines, both prices and the markup before saving. A proposal for the client never shows our costs or margin.",
+        "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. An OFFER or PROPOSAL to a client — rooms, transfers, any service with prices — always starts from offer_page_template and keeps its look exactly, so every offer looks the same; and where the services can go on the client's sales request (save_service), its proposal page is the offer to send. Other pages, in We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
         "Rooming lists: when the person shares a client's rooming list (Excel, CSV, PDF, an email), find the client's sales request at the event, read the file stay by stay — guests sharing a room together, with their dates, hotel, room type and room number as the file gives them — and run check_rooming_list. Show the person what would be added, changed, not placed (and why), missing from the file, and any problems; only after their yes run update_rooming_list, which saves it as the client's next version and says what changed since the last. Take guests out (takeOutMissing) only when the person says the file is the whole list.",
         "When the person shares a PDF — a hotel's quotation (their proposal to us), a contractor's quote (add_contractor_quote), a signed contract, a property's fact sheet — read it, find the event, property, client or contract it belongs to (search before adding, so nothing is added twice), then show the person in a short list what you will add and ask them to confirm before writing. Never guess a figure or a date the PDF does not give: leave it out and say so. Terms that do not fit a field go, in words, into the notes or terms. Afterwards say what you added, with the link.",
       ].join("\n"),
@@ -846,6 +848,116 @@ export function welodgeServer(person: Person, headers: Headers) {
         lines: lines?.map(({ unitPrice, ...line }) => ({ ...line, unitPriceCents: Math.round(unitPrice * 100) })),
       });
       return { quoteId: created.id };
+    },
+  );
+
+  tool(
+    "offer_page_template",
+    "The standard look for any offer or proposal page for a client (transfers, services, anything priced): a complete HTML document in the same style as the room offers. Start every such page from it, fill the marked parts, delete what is not needed, and keep its styles as they are.",
+    {},
+    read,
+    async () => OFFER_PAGE_TEMPLATE,
+  );
+
+  // --- Services besides the rooms (doc §4.15, the owner 2026-12-10) ------------------
+
+  tool(
+    "list_services",
+    "The services on a sales request besides the rooms — transfers, a meeting room, parking, catering: each with its supplier, who the client pays (THROUGH_US: we sell it with our markup; DIRECT: the client pays the supplier), its status, whether it is in the agreement, its lines with the supplier's and the client's price, and the totals and margin.",
+    { salesRequestId: z.string() },
+    read,
+    async ({ salesRequestId }) =>
+      (await caller.clientService.list({ salesRequestId })).map((service) => {
+        const price = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
+        const cost = service.lines.reduce((sum, line) => sum + line.quantity * line.costCents, 0);
+        return {
+          id: service.id,
+          title: service.title,
+          payment: service.payment,
+          status: service.status,
+          inAgreement: service.inAgreement,
+          supplier: service.contractor ? { contractorId: service.contractor.id, name: service.contractor.name } : service.property ? { propertyId: service.property.id, name: service.property.name } : service.supplierName,
+          fromQuote: service.quote?.title ?? null,
+          currency: service.currency,
+          description: service.description,
+          notes: service.notes,
+          lines: service.lines.map((line) => ({ description: line.description, unit: line.unit, quantity: line.quantity, supplierPrice: line.costCents / 100, clientPrice: line.priceCents / 100 })),
+          clientTotal: price / 100,
+          supplierTotal: cost / 100,
+          margin: service.payment === "THROUGH_US" ? (price - cost) / 100 : null,
+        };
+      }),
+  );
+
+  tool(
+    "save_service",
+    "Add a service to a sales request besides the rooms — airport transfers, a meeting room, parking, catering — or, with its id, replace one (send every line again). The usual way: the contractor's quote is recorded on the event first (add_contractor_quote), then the service is made from it — give contractorId and quoteId and leave out lines and currency: the quote's lines, prices and currency are copied, and markupPercent prices the client. The supplier is one of the event's contractors (contractorId, list_contractors; quoteId to note the quote it is priced from), one of the event's properties (propertyId), or a name (supplierName). payment THROUGH_US: the client pays us at clientPrice — give clientPrice per line, or markupPercent to set it from the supplier's price; DIRECT: the client pays the supplier directly at the supplier's price. inAgreement (THROUGH_US only) writes it into the client's agreement and its total. It starts as a draft unless a status is given. Show the person the lines, prices and markup first and wait for their yes.",
+    {
+      id: z.string().optional().describe("To replace an existing service"),
+      salesRequestId: z.string(),
+      title: z.string().min(1).max(200).describe("e.g. 'Airport transfers GIG ⇄ hotel'"),
+      payment: z.enum(["THROUGH_US", "DIRECT"]),
+      contractorId: z.string().optional(),
+      quoteId: z.string().optional(),
+      propertyId: z.string().optional(),
+      supplierName: z.string().max(200).optional(),
+      currency: z.string().length(3).optional().describe("Left out with a quoteId, the quote's"),
+      markupPercent: z.number().min(-100).max(1000).optional().describe("Sets each line's client price from its supplier price, e.g. 15"),
+      lines: z
+        .array(
+          z.object({
+            description: z.string().min(1).max(300),
+            unit: z.string().max(60).optional().describe("'per trip', 'per day', 'per night', 'per person', 'per hour', 'once'"),
+            quantity: z.number().int().min(1),
+            supplierPrice: z.number().min(0).describe("What the supplier charges for one, in the currency's main unit"),
+            clientPrice: z.number().min(0).optional().describe("What the client pays for one; left out, it is the supplier's price plus markupPercent"),
+          }),
+        )
+        .min(1)
+        .max(100)
+        .optional()
+        .describe("Left out with a quoteId, the quote's lines (a quote with no lines comes in as one line, once, at its amount)"),
+      description: z.string().max(4000).optional().describe("For the client: when, for whom, what is included — shown on the proposal"),
+      notes: z.string().max(4000).optional().describe("For us only"),
+      inAgreement: z.boolean().default(false),
+      status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]).optional(),
+    },
+    write,
+    async ({ markupPercent, lines: given, status, currency: givenCurrency, ...service }) => {
+      let lines = given;
+      let currency = givenCurrency;
+      if (service.quoteId && (!lines || !currency)) {
+        const quote = await db.contractorQuote.findUnique({ where: { id: service.quoteId }, include: { lines: { orderBy: { position: "asc" } } } });
+        if (!quote) throw new Error("That quote was not found.");
+        currency ??= quote.currency;
+        lines ??= quote.lines.length
+          ? quote.lines.map((line) => ({ description: line.description, unit: line.unit ?? undefined, quantity: line.quantity, supplierPrice: line.unitPriceCents / 100 }))
+          : [{ description: quote.title, unit: "once", quantity: 1, supplierPrice: (quote.amountCents ?? 0) / 100 }];
+      }
+      if (!lines?.length) throw new Error("Give the lines, or a quoteId to copy them from.");
+      if (!currency) throw new Error("Give the currency, or a quoteId to take it from.");
+      const saved = await caller.clientService.save({
+        ...service,
+        currency,
+        lines: lines.map((line) => {
+          const costCents = Math.round(line.supplierPrice * 100);
+          const priceCents = line.clientPrice !== undefined ? Math.round(line.clientPrice * 100) : markupPercent !== undefined ? Math.round(costCents * (1 + markupPercent / 100)) : costCents;
+          return { description: line.description, unit: line.unit, quantity: line.quantity, costCents, priceCents };
+        }),
+      });
+      if (status && status !== saved.status) await caller.clientService.setStatus({ id: saved.id, status });
+      return { serviceId: saved.id, status: status ?? saved.status, link: `/sales/${service.salesRequestId}#services` };
+    },
+  );
+
+  tool(
+    "set_service_status",
+    "Where a service stands with the client: DRAFT (not shown to them), PROPOSED (on the proposal sent), ACCEPTED or DECLINED. Accepted services we sell count in the cost analysis and the margin.",
+    { id: z.string(), status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]) },
+    write,
+    async (input) => {
+      const service = await caller.clientService.setStatus(input);
+      return `${service.title}: ${input.status.toLowerCase()}.`;
     },
   );
 

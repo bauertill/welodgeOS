@@ -33,6 +33,7 @@ const percent = (value: number) => {
  */
 export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
   const services = api.clientService.list.useQuery({ salesRequestId });
+  const agreementCurrency = api.clientService.agreementCurrency.useQuery({ salesRequestId }).data ?? null;
   const [editing, setEditing] = useState<Service | "new" | null>(null);
   const rows = services.data ?? [];
   const shown = rows.filter((service) => service.status === "PROPOSED" || service.status === "ACCEPTED");
@@ -81,15 +82,15 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
           No services yet. Add airport transfers, a meeting room, parking or catering for this client.
         </button>
       ) : (
-        rows.map((service) => <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} onEdit={() => setEditing(service)} />)
+        rows.map((service) => <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />)
       )}
 
-      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; salesRequestId: string; onEdit: () => void }) {
+function ServiceCard({ service, salesRequestId, agreementCurrency, onEdit }: { service: Service; salesRequestId: string; agreementCurrency: string | null; onEdit: () => void }) {
   const utils = api.useUtils();
   const refresh = () => (void utils.clientService.list.invalidate({ salesRequestId }), void utils.audit.invalidate());
   const setStatus = api.clientService.setStatus.useMutation({ onSuccess: refresh });
@@ -128,6 +129,7 @@ function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; sa
             <h3 className="text-ink-900 text-[15px] font-medium">{service.title}</h3>
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${status.style}`}>{status.label}</span>
             <span className={`rounded-full border px-2 py-0.5 text-[11px] ${direct ? "border-[#f5c27a] text-[#8a4b00]" : "border-brand-200 text-brand-700"}`}>{paymentLabel(service.payment)}</span>
+            {service.inAgreement && <span className="bg-brand-50 text-brand-800 rounded-full px-2 py-0.5 text-[11px]">In the agreement</span>}
           </div>
           <p className="text-ink-500 mt-0.5 text-xs font-light">
             Supplier: {supplier}
@@ -144,6 +146,12 @@ function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; sa
         </div>
       </div>
 
+      {service.inAgreement && agreementCurrency && agreementCurrency !== service.currency && (
+        <p className="mt-2 rounded-md border border-[#f5c27a] bg-[#fff8ec] px-2 py-1 text-xs text-[#8a4b00]">
+          The agreement is in {agreementCurrency} and this service in {service.currency}: it is left out of the agreement until both are in the same currency.
+        </p>
+      )}
+      {service.inAgreement && !agreementCurrency && <p className="text-ink-500 mt-2 text-xs font-light">Goes into the agreement once the client has an offer.</p>}
       {service.description && <p className="text-ink-700 mt-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
 
       <div className="mt-3 overflow-x-auto">
@@ -204,7 +212,7 @@ function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; sa
 type LineDraft = { description: string; unit: string; quantity: string; cost: string; price: string };
 const emptyLine = (): LineDraft => ({ description: "", unit: "per trip", quantity: "1", cost: "", price: "" });
 
-function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: string; service: Service | null; onClose: () => void }) {
+function ServiceEditor({ salesRequestId, service, agreementCurrency, onClose }: { salesRequestId: string; service: Service | null; agreementCurrency: string | null; onClose: () => void }) {
   const utils = api.useUtils();
   const suppliers = api.clientService.suppliers.useQuery({ salesRequestId });
   const save = api.clientService.save.useMutation({
@@ -223,6 +231,7 @@ function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: s
   const [description, setDescription] = useState(service?.description ?? "");
   const [notes, setNotes] = useState(service?.notes ?? "");
   const [markup, setMarkup] = useState("");
+  const [inAgreement, setInAgreement] = useState(service?.inAgreement ?? false);
   const [lines, setLines] = useState<LineDraft[]>(
     service?.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.costCents), price: amount(line.priceCents) })) ?? [emptyLine()],
   );
@@ -270,6 +279,7 @@ function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: s
       supplierName: supplier === "other" ? supplierName.trim() || undefined : undefined,
       quoteId: supplier.startsWith("c:") && quoteId ? quoteId : null,
       currency,
+      inAgreement: payment === "THROUGH_US" && inAgreement,
       description: description.trim() || undefined,
       notes: notes.trim() || undefined,
       lines: parsed,
@@ -452,6 +462,19 @@ function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: s
           </div>
         </div>
 
+        {!direct && (
+          <label className="flex cursor-pointer items-start gap-2 text-[13px]">
+            <input type="checkbox" checked={inAgreement} onChange={(e) => setInAgreement(e.target.checked)} className="accent-brand-600 mt-0.5" />
+            <span>
+              <span className="text-ink-900 font-medium">Put it in the client's agreement</span>
+              <span className="text-ink-500 block text-xs font-light">
+                Listed with the rooms in Schedule 2 and 2.1 and added to the agreement's total, so the payments cover it. Signing the agreement accepts it.
+                {agreementCurrency && agreementCurrency !== currency ? ` The agreement is in ${agreementCurrency}: the service must be too.` : ""}
+              </span>
+            </span>
+          </label>
+        )}
+
         <Field label="For the client — optional" hint="Shown on the proposal: when, for whom, what is included.">
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Arrivals 30 Jun – 3 Jul. Prices include all taxes, waiting time up to 60 minutes." />
         </Field>
@@ -478,6 +501,11 @@ function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: s
  * print or save as a PDF and send. What a supplier charges us and our margin never show; a service
  * the client pays for directly shows the supplier's price and who to pay.
  */
+/**
+ * The client's proposal for services, in the same look as the room offer (doc §4.11, the owner
+ * 2026-12-10: "we need to keep a standard look for offers"): white page, Offer eyebrow, event,
+ * prepared for, logo on the right; tables with a purple head and a light total row; a closing box.
+ */
 export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: string; ids?: string[] }) {
   const proposal = api.clientService.proposal.useQuery({ salesRequestId, ids });
   if (proposal.isLoading) return <p className="text-ink-500 p-10 text-sm font-light">Loading…</p>;
@@ -488,78 +516,88 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
     if (service.payment !== "THROUGH_US") continue;
     ours.set(service.currency, (ours.get(service.currency) ?? 0) + service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0));
   }
-  const th = "border-b border-[#1e2e5d]/20 px-2 py-2 text-left text-[11px] font-bold tracking-wide text-[#1e2e5d] uppercase";
-  const td = "border-b border-[#1e2e5d]/10 px-2 py-2 align-top";
+  const th = "px-3 py-2.5 text-[11px] font-medium tracking-wide text-white uppercase whitespace-nowrap";
+  const td = "px-3 py-2.5 align-top text-[13px]";
 
   return (
-    <div className="mx-auto max-w-3xl bg-white px-8 py-10 font-[Lato,sans-serif] text-[#1e2e5d] print:max-w-none print:px-0 print:py-0">
-      <div className="mb-6 flex justify-end print:hidden">
-        <PrintButton />
+    <div className="mx-auto w-full max-w-5xl space-y-4 px-4 pt-6 pb-20 sm:px-8 sm:pt-10 print:max-w-none print:p-0">
+      <div className="flex justify-end print:hidden">
+        <PrintButton label="Save as PDF or print" />
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/agreement-logo.png" alt="We Lodge" width={193} height={48} className="mb-8 h-10 w-auto" />
-      <p className="text-[12px] font-bold tracking-[0.15em] text-[#614fc9] uppercase">Additional services</p>
-      <h1 className="mt-1 text-[26px] font-bold">{event ?? "Your stay"}</h1>
-      <p className="mt-1 text-[14px]">
-        For {client}
-        {contact ? `, attention of ${contact}` : ""} · {formatDate(new Date())}
-      </p>
+      <article className="rounded-2xl bg-white px-5 py-7 shadow-[0_1px_3px_rgba(0,0,0,0.06)] sm:px-8 sm:py-9 print:rounded-none print:px-0 print:py-0 print:shadow-none">
+        <header className="border-ink-200/70 flex flex-wrap items-start justify-between gap-6 border-b pb-6">
+          <div>
+            <p className="text-brand-700 text-[11px] font-medium tracking-[0.18em] uppercase">Offer · Additional services</p>
+            <h1 className="text-ink-900 mt-1 text-2xl font-semibold">{event ?? "Additional services"}</h1>
+            <p className="text-ink-500 mt-1 text-sm font-light">
+              Prepared for {client}
+              {contact ? `, attention of ${contact}` : ""} on {formatDate(new Date())}
+            </p>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- an SVG needs no optimisation */}
+          <img src="/welodge-logo.svg" alt="We Lodge" width={784} height={146} className="mt-1 h-7 w-auto shrink-0" />
+        </header>
 
-      {services.length === 0 ? (
-        <p className="mt-10 text-[14px]">No services are proposed yet.</p>
-      ) : (
-        <div className="mt-8 space-y-8">
-          {services.map((service) => {
+        {services.length === 0 ? (
+          <p className="text-ink-700 mt-6 text-[14px] font-light">No services are proposed yet.</p>
+        ) : (
+          services.map((service) => {
             const total = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
+            const money = (cents: number) => formatMoney(cents, service.currency);
             return (
-              <section key={service.id} className="break-inside-avoid">
-                <h2 className="text-[17px] font-bold">{service.title}</h2>
-                {service.description && <p className="mt-1 text-[13px] whitespace-pre-line">{service.description}</p>}
-                <table className="mt-3 w-full text-[13px]">
-                  <thead>
-                    <tr>
-                      <th className={`${th} w-14`}>Qty</th>
-                      <th className={th}>Service</th>
-                      <th className={`${th} text-right`}>Price</th>
-                      <th className={`${th} text-right`}>Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {service.lines.map((line, index) => (
-                      <tr key={index}>
-                        <td className={td}>{line.quantity} ×</td>
-                        <td className={td}>
-                          {line.description}
-                          {line.unit && <span className="text-[#1e2e5d]/70"> · {line.unit}</span>}
-                        </td>
-                        <td className={`${td} text-right whitespace-nowrap`}>{formatMoney(line.priceCents, service.currency)}</td>
-                        <td className={`${td} text-right whitespace-nowrap`}>{formatMoney(line.quantity * line.priceCents, service.currency)}</td>
+              <section key={service.id} className="mt-6 break-inside-avoid">
+                <h2 className="text-ink-900 mb-1 text-[15px] font-semibold">{service.title}</h2>
+                {service.description && <p className="text-ink-700 mb-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
+                <div className="overflow-x-auto rounded-xl print:overflow-visible">
+                  <table className="w-full min-w-[560px] text-left print:min-w-0">
+                    <thead className="bg-brand-500">
+                      <tr>
+                        <th className={th}>Service</th>
+                        <th className={th}>Unit</th>
+                        <th className={`${th} text-right`}>Quantity</th>
+                        <th className={`${th} text-right`}>Price each</th>
+                        <th className={`${th} text-right`}>Subtotal</th>
                       </tr>
-                    ))}
-                    <tr>
-                      <td colSpan={3} className="px-2 py-2 text-right font-bold">
-                        Total
-                      </td>
-                      <td className="px-2 py-2 text-right font-bold whitespace-nowrap">{formatMoney(total, service.currency)}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-ink-200/70 divide-y">
+                      {service.lines.map((line, index) => (
+                        <tr key={index}>
+                          <td className={`${td} text-ink-900 font-medium`}>{line.description}</td>
+                          <td className={`${td} text-ink-700`}>{line.unit}</td>
+                          <td className={`${td} text-right`}>{line.quantity}</td>
+                          <td className={`${td} text-right whitespace-nowrap`}>{money(line.priceCents)}</td>
+                          <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.quantity * line.priceCents)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-brand-50">
+                        <td className={`${td} text-ink-900 font-semibold`} colSpan={4}>
+                          Total
+                        </td>
+                        <td className={`${td} text-ink-900 text-right text-[15px] font-semibold whitespace-nowrap`}>{money(total)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
                 {service.payment === "DIRECT" && (
-                  <p className="mt-1 rounded-md bg-[#cefa05]/40 px-3 py-2 text-[12px]">
+                  <p className="text-ink-700 mt-2 text-[13px] font-light">
                     Arranged by We Lodge, payable directly to {service.supplier ?? "the supplier"} at their price. Not invoiced by We Lodge.
                   </p>
                 )}
               </section>
             );
-          })}
+          })
+        )}
+
+        <section className="bg-brand-50/70 mt-6 rounded-xl px-5 py-4 break-inside-avoid">
           {ours.size > 0 && (
-            <p className="border-t-2 border-[#1e2e5d] pt-3 text-right text-[15px] font-bold">
-              Invoiced by We Lodge: {[...ours].map(([currency, sum]) => formatMoney(sum, currency)).join(" + ")}
-            </p>
+            <p className="text-ink-900 text-[14px] font-medium">Invoiced by We Lodge: {[...ours].map(([currency, sum]) => formatMoney(sum, currency)).join(" + ")}</p>
           )}
-        </div>
-      )}
-      <p className="mt-10 text-[11px] text-[#1e2e5d]/70">Prices as quoted on the date above, subject to availability until confirmed.</p>
+          <p className="text-ink-700 mt-1 text-[13px] font-light">Once you are happy with it, tell your contact at We Lodge and we confirm each service with the supplier.</p>
+          <p className="text-ink-500 mt-2 text-[11px] font-light">Prices as quoted on the date above, subject to availability until confirmed. We Lodge · welodge.net</p>
+        </section>
+      </article>
     </div>
   );
 }
