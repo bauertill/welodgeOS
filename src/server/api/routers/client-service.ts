@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CURRENCIES } from "~/lib/currency";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
+import { usdRates } from "~/server/exchange-rates";
 
 /**
  * Services arranged for a client besides the rooms (doc §4.15): on the sales request, each
@@ -29,6 +30,9 @@ const serviceInput = z.object({
   supplierName: z.string().trim().max(200).optional(),
   quoteId: z.string().nullish(),
   currency: z.string().refine((value) => CURRENCIES.includes(value), "Choose a currency"),
+  /** The supplier's currency when it is not the client's, with the rate the service is priced at. */
+  supplierCurrency: z.string().nullish(),
+  exchangeRate: z.number().positive().max(1e6).nullish(),
   inAgreement: z.boolean().default(false),
   /** Options the client chooses one of share a choice, like "Group B". */
   choice: z.string().trim().max(120).optional(),
@@ -61,6 +65,14 @@ export const clientServiceRouter = createTRPCRouter({
     return offer?.currency ?? null;
   }),
 
+  /** Today's rate from one currency to another (ECB, doc §4.5) — what a service is priced at unless changed. */
+  rate: protectedProcedure.input(z.object({ from: z.string(), to: z.string() })).query(async ({ input }) => {
+    const rates = await usdRates();
+    const from = rates?.perUsd[input.from];
+    const to = rates?.perUsd[input.to];
+    return from && to ? { rate: to / from, date: rates!.date } : null;
+  }),
+
   /** What a service can be supplied by: the event's contractors with their quotes, and the event's properties. */
   suppliers: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
     const request = await ctx.db.salesRequest.findUniqueOrThrow({ where: { id: input.salesRequestId }, select: { eventId: true } });
@@ -86,6 +98,10 @@ export const clientServiceRouter = createTRPCRouter({
   }),
 
   save: protectedProcedure.input(serviceInput).mutation(async ({ ctx, input }) => {
+    // Two currencies need the rate between them; the client paying the supplier pays in one.
+    const twoCurrencies = input.payment === "THROUGH_US" && Boolean(input.supplierCurrency) && input.supplierCurrency !== input.currency;
+    if (twoCurrencies && !CURRENCIES.includes(input.supplierCurrency!)) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose the supplier's currency." });
+    if (twoCurrencies && !input.exchangeRate) throw new TRPCError({ code: "BAD_REQUEST", message: `Give the rate from ${input.supplierCurrency} to ${input.currency}.` });
     const suppliers = [input.contractorId, input.propertyId, input.supplierName].filter(Boolean).length;
     if (suppliers > 1) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose one supplier." });
     // Paid to the supplier directly, the client pays the supplier's price: there is no margin.
@@ -98,6 +114,8 @@ export const clientServiceRouter = createTRPCRouter({
       supplierName: input.supplierName || null,
       quoteId: input.contractorId ? (input.quoteId ?? null) : null,
       currency: input.currency,
+      supplierCurrency: twoCurrencies ? input.supplierCurrency! : null,
+      exchangeRate: twoCurrencies ? input.exchangeRate! : null,
       // Only what we sell can be in the client's agreement with us.
       inAgreement: input.payment === "THROUGH_US" && input.inAgreement,
       choice: input.choice || null,
@@ -109,9 +127,9 @@ export const clientServiceRouter = createTRPCRouter({
         const was = await tx.clientService.findUniqueOrThrow({ where: { id: input.id }, select: { salesRequestId: true } });
         if (was.salesRequestId !== input.salesRequestId) throw new TRPCError({ code: "BAD_REQUEST", message: "That service is on another request." });
         await tx.clientServiceLine.deleteMany({ where: { serviceId: input.id } });
-        return tx.clientService.update({ where: { id: input.id }, data: { ...data, lines: { create: lines } } });
+        return tx.clientService.update({ where: { id: input.id }, data: { ...data, lines: { create: lines } }, include: { lines: true } });
       }
-      return tx.clientService.create({ data: { ...data, salesRequestId: input.salesRequestId, createdById: ctx.session.user.id, lines: { create: lines } } });
+      return tx.clientService.create({ data: { ...data, salesRequestId: input.salesRequestId, createdById: ctx.session.user.id, lines: { create: lines } }, include: { lines: true } });
     });
     await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: input.salesRequestId, summary: `Service ${input.id ? "changed" : "added"}: ${input.title}` });
     return service;

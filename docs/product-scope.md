@@ -4742,7 +4742,8 @@ Each sales request has a **Services** tab, between Cost analysis and Contracting
   *per person*, *per hour*, *once*, or any other). It also has two prices for one unit: what the
   supplier charges (**We pay**) and what the client pays (**Client price**). When the client pays
   the supplier, there is only the supplier's price.
-- **One currency** for both prices.
+- **Two currencies when needed**: the client's (what they pay) and the supplier's (their quote's),
+  for example a quote in BRL sold in USD. See *Two currencies* below.
 - **Text for the client** (when, for whom, what is included), shown on the proposal.
 - **Our notes**, never shown to the client.
 
@@ -4751,15 +4752,30 @@ on the contractor's page (§3.11). The client's service is then made from it on 
 with our markup. One quote can price services for several clients.
 
 **Pricing from a contractor's quote.** When the supplier is a contractor, *Start from their quote*
-copies that quote's lines, prices and currency into the service. A quote with no lines comes in as
-one line *once*, at its amount. A **markup** in percent sets every client price from the supplier
-price: 367.50 at 15% gives 422.63. Each client price can still be changed by hand. The service
+copies that quote's lines and prices into the service, and its currency as the supplier's. A quote
+with no lines comes in as one line *once*, at its amount. A **markup** in percent sets every client
+price from the supplier price (converted at the rate first, when the currencies differ): 367.50 at
+15% gives 422.63. Each client price can still be changed by hand. The service
 remembers the quote it came from.
 
 **On the tab**, each service shows:
 - its lines with both prices and each line's markup (red when negative);
 - the client's total;
 - for a service we sell, what we pay and our margin, in money and percent.
+
+**Two currencies** (the owner, 2026-12-10: "it would be nice to see the amount in each currency and
+know the exact margin we make when we make an offer"). When the supplier quotes in another currency
+than the client pays in, the service has both: *Client's currency* and *Supplier's currency*, with
+the **exchange rate** between them (*1 BRL = 0.18 USD*). The rate starts at the day's European
+Central Bank rate (§4.5) and can be changed to the rate we will pay at. It is kept with the service,
+so the margin stays what it was worked out at and does not move with the market.
+- Each line shows what we pay in the supplier's currency, and under it the same in the client's.
+- The service shows the supplier's total in their currency (and in the client's), the client's
+  total, and our margin in the client's currency, in money and percent, with the rate used.
+- The client's proposal, the agreement and the cost analysis show only the client's currency.
+- In the President's Briefing the cost counts in the supplier's currency and the margin in the
+  client's, both then in US dollars.
+- A service the client pays to the supplier directly has one currency: the supplier's.
 
 Accepted services we sell are added up at the top, per currency, with their margin. Amounts in
 different currencies are never added together.

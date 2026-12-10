@@ -26,15 +26,33 @@ export const serviceUnits = ["per trip", "per day", "per night", "per person", "
 
 type Line = { quantity: number; costCents: number; priceCents: number };
 
-/** What the client pays, what the supplier charges, and our margin — none when the client pays the supplier. */
-export function serviceTotals(lines: Line[], payment: ServicePaymentKey) {
+/**
+ * A supplier's price in the client's currency, at the service's rate (2026-12-10): a quote in
+ * BRL sold in USD. Rate 1 when both are in one currency.
+ */
+export const inClientCurrency = (costCents: number, rate = 1) => Math.round(costCents * rate);
+
+/**
+ * What the client pays, what the supplier charges (in the supplier's currency, and in the
+ * client's at the rate), and our margin in the client's currency — none when the client pays
+ * the supplier.
+ */
+export function serviceTotals(lines: Line[], payment: ServicePaymentKey, rate = 1) {
   const priceCents = lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
   const costCents = lines.reduce((sum, line) => sum + line.quantity * line.costCents, 0);
-  return { priceCents, costCents, marginCents: payment === "THROUGH_US" ? priceCents - costCents : 0 };
+  const costInClientCents = inClientCurrency(costCents, rate);
+  return { priceCents, costCents, costInClientCents, marginCents: payment === "THROUGH_US" ? priceCents - costInClientCents : 0 };
 }
 
-/** A price with a markup in percent, to the cent: 367.50 at 15% → 422.63. */
-export const withMarkup = (costCents: number, percent: number) => Math.round(costCents * (1 + percent / 100));
+/** A price with a markup in percent, to the cent: 367.50 at 15% → 422.63; converted at the rate first. */
+export const withMarkup = (costCents: number, percent: number, rate = 1) => Math.round(costCents * rate * (1 + percent / 100));
 
 /** The markup a line carries, in percent, or null when it costs nothing. */
-export const markupOf = (line: { costCents: number; priceCents: number }) => (line.costCents > 0 ? ((line.priceCents - line.costCents) / line.costCents) * 100 : null);
+export const markupOf = (line: { costCents: number; priceCents: number }, rate = 1) => (line.costCents > 0 ? ((line.priceCents - line.costCents * rate) / (line.costCents * rate)) * 100 : null);
+
+/** The rate a service was priced at, or 1 when it is all in one currency. */
+export const rateOf = (service: { supplierCurrency: string | null; currency: string; exchangeRate: number | null }) =>
+  service.supplierCurrency && service.supplierCurrency !== service.currency ? (service.exchangeRate ?? 1) : 1;
+
+/** "1 BRL = 0.1843 USD". */
+export const rateText = (from: string, to: string, rate: number) => `1 ${from} = ${rate.toLocaleString("en-US", { maximumSignificantDigits: 4 })} ${to}`;

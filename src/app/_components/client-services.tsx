@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
 import { PrintButton } from "~/app/_components/print-button";
-import { markupOf, paymentLabel, serviceStatuses, servicePayments, serviceTotals, serviceUnits, statusOf, withMarkup, type ServicePaymentKey, type ServiceStatusKey } from "~/lib/client-services";
+import { inClientCurrency, markupOf, paymentLabel, rateOf, rateText, serviceStatuses, servicePayments, serviceTotals, serviceUnits, statusOf, withMarkup, type ServicePaymentKey, type ServiceStatusKey } from "~/lib/client-services";
 import { CURRENCIES } from "~/lib/currency";
 import { formatDate, formatMoney } from "~/lib/format";
 import { api, type RouterOutputs } from "~/trpc/react";
@@ -45,7 +45,7 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
   const earned = new Map<string, { price: number; margin: number }>();
   for (const service of rows) {
     if (service.status !== "ACCEPTED" || service.payment !== "THROUGH_US") continue;
-    const totals = serviceTotals(service.lines, service.payment);
+    const totals = serviceTotals(service.lines, service.payment, rateOf(service));
     const sum = earned.get(service.currency) ?? { price: 0, margin: 0 };
     earned.set(service.currency, { price: sum.price + totals.priceCents, margin: sum.margin + totals.marginCents });
   }
@@ -121,7 +121,10 @@ function ServiceCard({ service, option = null, salesRequestId, agreementCurrency
   const setStatus = api.clientService.setStatus.useMutation({ onSuccess: refresh });
   const remove = api.clientService.remove.useMutation({ onSuccess: refresh });
   const direct = service.payment === "DIRECT";
-  const totals = serviceTotals(service.lines, service.payment);
+  const rate = rateOf(service);
+  const supplierCurrency = service.supplierCurrency ?? service.currency;
+  const twoCurrencies = supplierCurrency !== service.currency;
+  const totals = serviceTotals(service.lines, service.payment, rate);
   const status = statusOf(service.status);
   const supplier = service.contractor ? (
     <Link href={`/events/${service.contractor.eventId}/contractors/${service.contractor.id}`} className="text-brand-700 hover:underline">
@@ -169,8 +172,9 @@ function ServiceCard({ service, option = null, salesRequestId, agreementCurrency
           <p className="text-ink-500 text-xs font-light">
             {direct
               ? "paid by the client to the supplier"
-              : `we pay ${formatMoney(totals.costCents, service.currency)} · margin ${formatMoney(totals.marginCents, service.currency)}${totals.costCents ? ` (${percent((totals.marginCents / totals.costCents) * 100)})` : ""}`}
+              : `we pay ${formatMoney(totals.costCents, supplierCurrency)}${twoCurrencies ? ` (${formatMoney(totals.costInClientCents, service.currency)})` : ""} · margin ${formatMoney(totals.marginCents, service.currency)}${totals.costInClientCents ? ` (${percent((totals.marginCents / totals.costInClientCents) * 100)})` : ""}`}
           </p>
+          {twoCurrencies && !direct && <p className="text-ink-500 text-xs font-light">priced at {rateText(supplierCurrency, service.currency, rate)}</p>}
         </div>
       </div>
 
@@ -196,7 +200,7 @@ function ServiceCard({ service, option = null, salesRequestId, agreementCurrency
           </thead>
           <tbody>
             {service.lines.map((line) => {
-              const markup = markupOf(line);
+              const markup = markupOf(line, rate);
               return (
                 <tr key={line.id} className="border-ink-100 border-b last:border-0">
                   <td className={`${td} text-ink-700`}>{line.quantity} ×</td>
@@ -204,7 +208,10 @@ function ServiceCard({ service, option = null, salesRequestId, agreementCurrency
                     {line.description}
                     {line.unit && <span className="text-ink-500 font-light"> · {line.unit}</span>}
                   </td>
-                  <td className={`${td} text-ink-700 text-right whitespace-nowrap`}>{formatMoney(line.costCents, service.currency)}</td>
+                  <td className={`${td} text-ink-700 text-right whitespace-nowrap`}>
+                    {formatMoney(line.costCents, supplierCurrency)}
+                    {twoCurrencies && <span className="text-ink-500 block text-xs font-light">{formatMoney(inClientCurrency(line.costCents, rate), service.currency)}</span>}
+                  </td>
                   {!direct && <td className={`${td} text-ink-900 text-right whitespace-nowrap`}>{formatMoney(line.priceCents, service.currency)}</td>}
                   {!direct && <td className={`${td} text-right whitespace-nowrap ${markup !== null && markup < 0 ? "text-[#c03654]" : "text-ink-500"}`}>{markup === null ? "—" : percent(markup)}</td>}
                   <td className={`${td} text-ink-900 text-right whitespace-nowrap`}>{formatMoney(line.quantity * line.priceCents, service.currency)}</td>
@@ -260,6 +267,8 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
   const [notes, setNotes] = useState(service?.notes ?? "");
   const [markup, setMarkup] = useState("");
   const [inAgreement, setInAgreement] = useState(service?.inAgreement ?? false);
+  const [supplierCurrency, setSupplierCurrency] = useState(service?.supplierCurrency ?? service?.currency ?? "USD");
+  const [rateInput, setRateInput] = useState(service?.exchangeRate ? String(service.exchangeRate) : "");
   const [choice, setChoice] = useState(service?.choice ?? "");
   const [lines, setLines] = useState<LineDraft[]>(
     service?.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.costCents), price: amount(line.priceCents) })) ?? [emptyLine()],
@@ -267,9 +276,24 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
   const [problem, setProblem] = useState<string | null>(null);
 
   const direct = payment === "DIRECT";
+  // A supplier paid in another currency than the client's: priced at a rate (2026-12-10).
+  const twoCurrencies = !direct && supplierCurrency !== currency;
+  const todays = api.clientService.rate.useQuery({ from: supplierCurrency, to: currency }, { enabled: twoCurrencies });
+  useEffect(() => {
+    if (twoCurrencies && !rateInput && todays.data) setRateInput(String(Number(todays.data.rate.toPrecision(6))));
+  }, [twoCurrencies, rateInput, todays.data]);
+  const rateValue = twoCurrencies ? Number(rateInput.replace(",", ".")) : 1;
+  const rate = Number.isFinite(rateValue) && rateValue > 0 ? rateValue : null;
+  const supplierCur = direct ? currency : supplierCurrency;
   const contractor = supplier.startsWith("c:") ? suppliers.data?.contractors.find((one) => one.id === supplier.slice(2)) : undefined;
   const markupValue = markup.trim() === "" ? null : Number(markup.replace(",", "."));
-  const priced = (line: LineDraft, value = markupValue) => (value !== null && Number.isFinite(value) && line.cost.trim() && Number.isFinite(cents(line.cost)) ? amount(withMarkup(cents(line.cost), value)) : line.price);
+  const priced = (line: LineDraft, value = markupValue, at = rate) =>
+    value !== null && Number.isFinite(value) && at !== null && line.cost.trim() && Number.isFinite(cents(line.cost)) ? amount(withMarkup(cents(line.cost), value, at)) : line.price;
+  // A new rate carries the markup to the client's prices.
+  useEffect(() => {
+    if (markupValue !== null && rate !== null) setLines((now) => now.map((line) => ({ ...line, price: priced(line, markupValue, rate) })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the rate changes
+  }, [rate]);
   const setLine = (index: number, change: Partial<LineDraft>) =>
     setLines(lines.map((line, i) => {
       if (i !== index) return line;
@@ -283,21 +307,32 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
     setQuoteId(id);
     const quote = contractor?.quotes.find((one) => one.id === id);
     if (!quote) return;
-    setCurrency(quote.currency);
+    // The quote's currency is the supplier's; the client's stays as chosen.
+    setSupplierCurrency(quote.currency);
+    if (quote.currency !== supplierCurrency) setRateInput("");
     if (!title.trim()) setTitle(quote.title);
+    // In another currency, the client's prices wait for the rate.
+    const same = quote.currency === currency;
     const copied: LineDraft[] = quote.lines.length
-      ? quote.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.unitPriceCents), price: amount(line.unitPriceCents) }))
-      : [{ description: quote.title, unit: "once", quantity: "1", cost: amount(quote.amountCents ?? 0), price: amount(quote.amountCents ?? 0) }];
-    setLines(markupValue !== null ? copied.map((line) => ({ ...line, price: priced(line) })) : copied);
+      ? quote.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.unitPriceCents), price: same ? amount(line.unitPriceCents) : "" }))
+      : [{ description: quote.title, unit: "once", quantity: "1", cost: amount(quote.amountCents ?? 0), price: same ? amount(quote.amountCents ?? 0) : "" }];
+    setLines(markupValue !== null && same ? copied.map((line) => ({ ...line, price: priced(line, markupValue, 1) })) : copied);
   };
 
   const submit = () => {
     setProblem(null);
     const parsed = lines
       .filter((line) => line.description.trim() || line.cost.trim() || line.price.trim())
-      .map((line) => ({ description: line.description.trim(), unit: line.unit.trim() || undefined, quantity: Number(line.quantity), costCents: cents(line.cost || "0"), priceCents: direct ? cents(line.cost || "0") : cents(line.price || line.cost || "0") }));
+      .map((line) => ({
+        description: line.description.trim(),
+        unit: line.unit.trim() || undefined,
+        quantity: Number(line.quantity),
+        costCents: cents(line.cost || "0"),
+        priceCents: direct ? cents(line.cost || "0") : line.price ? cents(line.price) : inClientCurrency(cents(line.cost || "0"), rate ?? 1),
+      }));
     if (parsed.some((line) => !Number.isInteger(line.quantity) || line.quantity < 1)) return setProblem("Each line needs a whole number of at least 1.");
     if (parsed.some((line) => !Number.isFinite(line.costCents) || !Number.isFinite(line.priceCents))) return setProblem("A price could not be read — type it like 367.50.");
+    if (twoCurrencies && rate === null) return setProblem(`Give the rate from ${supplierCurrency} to ${currency}, like 0.18.`);
     save.mutate({
       id: service?.id,
       salesRequestId,
@@ -308,6 +343,8 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
       supplierName: supplier === "other" ? supplierName.trim() || undefined : undefined,
       quoteId: supplier.startsWith("c:") && quoteId ? quoteId : null,
       currency,
+      supplierCurrency: twoCurrencies ? supplierCurrency : null,
+      exchangeRate: twoCurrencies ? rate : null,
       inAgreement: payment === "THROUGH_US" && inAgreement,
       choice: choice.trim() || undefined,
       description: description.trim() || undefined,
@@ -317,8 +354,12 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
   };
 
   const totals = serviceTotals(
-    lines.map((line) => ({ quantity: Number(line.quantity) || 0, costCents: cents(line.cost || "0") || 0, priceCents: direct ? cents(line.cost || "0") || 0 : cents(line.price || line.cost || "0") || 0 })),
+    lines.map((line) => {
+      const cost = cents(line.cost || "0") || 0;
+      return { quantity: Number(line.quantity) || 0, costCents: cost, priceCents: direct ? cost : line.price ? cents(line.price) || 0 : inClientCurrency(cost, rate ?? 1) };
+    }),
     payment,
+    rate ?? 1,
   );
   const cell = "border-ink-200 focus:border-brand-400 w-full min-w-0 rounded-md border bg-white px-2 py-1.5 text-[13px] outline-none";
 
@@ -329,8 +370,14 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
           <Field label="What it is">
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Airport transfers GIG ⇄ hotel" />
           </Field>
-          <Field label="Currency">
-            <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <Field label={direct ? "Currency" : "Client's currency"}>
+            <Select
+              value={currency}
+              onChange={(e) => {
+                setCurrency(e.target.value);
+                setRateInput("");
+              }}
+            >
               {CURRENCIES.map((one) => (
                 <option key={one}>{one}</option>
               ))}
@@ -405,7 +452,37 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
         </div>
 
         {!direct && (
-          <Field label="Markup — optional" hint="Applied to each line's supplier price to give the client's price. A client price can still be changed by hand." className="max-w-xs">
+          <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
+            <Field label="Supplier's currency" hint="The currency of their quote, when it is not the client's.">
+              <Select
+                value={supplierCurrency}
+                onChange={(e) => {
+                  setSupplierCurrency(e.target.value);
+                  setRateInput("");
+                }}
+              >
+                {CURRENCIES.map((one) => (
+                  <option key={one}>{one}</option>
+                ))}
+              </Select>
+            </Field>
+            {twoCurrencies && (
+              <Field
+                label="Exchange rate"
+                hint={todays.data ? `Today's rate is ${rateText(supplierCurrency, currency, todays.data.rate)} (European Central Bank, ${todays.data.date}). Change it to the rate you will pay at: the margin is worked out at this rate and kept.` : "Type the rate you will pay at: the margin is worked out at it and kept."}
+              >
+                <div className="flex items-center gap-2 text-[13px]">
+                  <span className="text-ink-500 whitespace-nowrap">1 {supplierCurrency} =</span>
+                  <Input value={rateInput} onChange={(e) => setRateInput(e.target.value)} inputMode="decimal" className="w-32" />
+                  <span className="text-ink-500">{currency}</span>
+                </div>
+              </Field>
+            )}
+          </div>
+        )}
+
+        {!direct && (
+          <Field label="Markup — optional" hint="Applied to each line's supplier price (in the client's currency, at the rate) to give the client's price. A client price can still be changed by hand." className="max-w-xs">
             <div className="flex items-center gap-2">
               <Input
                 value={markup}
@@ -432,8 +509,8 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
                   <th className="w-16 px-1 py-1">Qty</th>
                   <th className="px-1 py-1">What</th>
                   <th className="w-32 px-1 py-1">Unit</th>
-                  <th className="w-28 px-1 py-1">{direct ? "Supplier's price" : "We pay (each)"}</th>
-                  {!direct && <th className="w-28 px-1 py-1">Client price (each)</th>}
+                  <th className="w-28 px-1 py-1">{direct ? "Supplier's price" : `We pay (each, ${supplierCur})`}</th>
+                  {!direct && <th className="w-28 px-1 py-1">Client price (each, {currency})</th>}
                   <th className="w-8" />
                 </tr>
               </thead>
@@ -454,7 +531,14 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
                     </td>
                     {!direct && (
                       <td className="px-1 py-1">
-                        <input value={line.price} onChange={(e) => setLine(index, { price: e.target.value })} inputMode="decimal" placeholder={line.cost || "0.00"} aria-label="Client price" className={cell} />
+                        <input
+                          value={line.price}
+                          onChange={(e) => setLine(index, { price: e.target.value })}
+                          inputMode="decimal"
+                          placeholder={line.cost && rate !== null ? amount(inClientCurrency(cents(line.cost), rate)) : "0.00"}
+                          aria-label="Client price"
+                          className={cell}
+                        />
                       </td>
                     )}
                     <td className="px-1 py-1 text-center">
@@ -483,8 +567,12 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, on
               {!direct && (
                 <>
                   {" "}
-                  · we pay {formatMoney(totals.costCents, currency)} · margin{" "}
-                  <span className={totals.marginCents < 0 ? "text-[#c03654]" : "text-[#0a7a47]"}>{formatMoney(totals.marginCents, currency)}</span>
+                  · we pay {formatMoney(totals.costCents, supplierCur)}
+                  {twoCurrencies && rate !== null && ` (${formatMoney(totals.costInClientCents, currency)})`} · margin{" "}
+                  <span className={totals.marginCents < 0 ? "text-[#c03654]" : "text-[#0a7a47]"}>
+                    {formatMoney(totals.marginCents, currency)}
+                    {totals.costInClientCents > 0 && ` (${percent((totals.marginCents / totals.costInClientCents) * 100)})`}
+                  </span>
                 </>
               )}
               {direct && " — to the supplier, directly"}
