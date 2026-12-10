@@ -1334,6 +1334,9 @@ model User {
   image         String?
   /// May add and remove team members and make others admins (the owner, 2026-12-07).
   admin         Boolean   @default(false)
+  /// May open the President's Briefing — agreements, clients, the position and the money in one
+  /// place (the owner, 2026-12-09: only Volki, Raphael and Brandon).
+  briefing      Boolean   @default(false)
   /// Removed from the team by an admin: cannot sign in, off the team lists and pickers, no emails.
   /// What they did stays, in their name. Cleared when an admin brings them back.
   removedAt     DateTime?
