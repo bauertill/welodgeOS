@@ -7,6 +7,7 @@ import { unitInput, visitInput } from "~/lib/site-visits";
 import { createCaller } from "~/server/api/root";
 import { actingVia } from "~/server/audit";
 import { db } from "~/server/db";
+import { OFFER_PAGE_TEMPLATE } from "~/lib/offer-page-template";
 
 /**
  * What Claude can do in WeLodge OS (doc §2.10), as the person who connected
@@ -51,7 +52,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
         "Services for a client besides the rooms — airport transfers, a meeting room, parking, catering — go on their sales request's Services tab. The usual flow: record the contractor's quote on the event (add_contractor_quote, from their PDF), then make the client's service from it on the sales request (save_service with contractorId and quoteId, and the markup). The tools: list_services to see them, save_service to add or change one (from a contractor's quote, a property or a named supplier; sold by us with a markup, or paid by the client to the supplier directly; optionally in the agreement), set_service_status when it is proposed, accepted or declined. Show the person the lines, both prices and the markup before saving. A proposal for the client never shows our costs or margin.",
-        "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. In We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
+        "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. An OFFER or PROPOSAL to a client — rooms, transfers, any service with prices — always starts from offer_page_template and keeps its look exactly, so every offer looks the same; and where the services can go on the client's sales request (save_service), its proposal page is the offer to send. Other pages, in We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
         "Rooming lists: when the person shares a client's rooming list (Excel, CSV, PDF, an email), find the client's sales request at the event, read the file stay by stay — guests sharing a room together, with their dates, hotel, room type and room number as the file gives them — and run check_rooming_list. Show the person what would be added, changed, not placed (and why), missing from the file, and any problems; only after their yes run update_rooming_list, which saves it as the client's next version and says what changed since the last. Take guests out (takeOutMissing) only when the person says the file is the whole list.",
         "When the person shares a PDF — a hotel's quotation (their proposal to us), a contractor's quote (add_contractor_quote), a signed contract, a property's fact sheet — read it, find the event, property, client or contract it belongs to (search before adding, so nothing is added twice), then show the person in a short list what you will add and ask them to confirm before writing. Never guess a figure or a date the PDF does not give: leave it out and say so. Terms that do not fit a field go, in words, into the notes or terms. Afterwards say what you added, with the link.",
       ].join("\n"),
@@ -848,6 +849,14 @@ export function welodgeServer(person: Person, headers: Headers) {
       });
       return { quoteId: created.id };
     },
+  );
+
+  tool(
+    "offer_page_template",
+    "The standard look for any offer or proposal page for a client (transfers, services, anything priced): a complete HTML document in the same style as the room offers. Start every such page from it, fill the marked parts, delete what is not needed, and keep its styles as they are.",
+    {},
+    read,
+    async () => OFFER_PAGE_TEMPLATE,
   );
 
   // --- Services besides the rooms (doc §4.15, the owner 2026-12-10) ------------------

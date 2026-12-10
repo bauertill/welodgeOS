@@ -311,6 +311,7 @@ export const guideSections: GuideSection[] = [
       "The proposal shows the client's prices only. What the supplier charges us and our margin never appear on it.",
       "A service the client pays directly shows on the proposal as *payable directly to the supplier, at their price*. We Lodge does not invoice it.",
       "**Preview for the client** shows one service as the client would see it, even a draft.",
+      "Every offer a client sees has one look, the room offer's: the services proposal does, and so does any offer page Claude makes for you (it starts from the standard offer template).",
       "To put a service we sell into the client's agreement, tick **Put it in the client's agreement**. It is listed with the rooms in Schedules 2 and 2.1 and added to the total, so the payments cover it. It must be in the agreement's currency. Signing the agreement accepts it.",
       "Accepted services we sell show in the **Cost analysis** (in their agreement's section, or under *Additional services*) and count in the margin on the President's Briefing.",
       "Claude can do both steps: give it the supplier's quote PDF and the markup, and it records the quote on the contractor and makes the client's service from it, showing you the lines before saving.",

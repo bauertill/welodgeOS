@@ -4615,6 +4615,17 @@ client link on and gives it — only when the person says so; Claude is told nev
 buying rates, margins, costs or other clients on a page for a client or a provider.
 **list_artifacts** finds them. Every change is in the history "— via Claude".
 
+**One look for every offer** (the owner, 2026-12-10: "the offer looks so different from our room
+offers … moving forward we need to keep a standard look for offers"). Every offer or proposal a
+client sees looks like the room offer's page (§4.11): a white page with *Offer · what it is*, the
+event, *Prepared for [client] on [date]* and the We Lodge logo at the top right; a section per item,
+group or option, each a table with a purple header and a light-purple total row; options the client
+chooses between announced with *n options — choose one* and never added together; *Included*,
+*Conditions* and the like as short lists side by side; and a closing box with how long it holds and
+what happens next. Claude gets this page as a template (**offer_page_template**) and starts every
+offer or proposal page from it, changing the content, never the look. Other pages (presentations,
+comparisons) keep We Lodge's general look above. The services proposal (§4.15) uses the same look.
+
 **Made elsewhere.** *+ New artifact* takes an HTML file (in Claude, an artifact downloaded as
 HTML) or pasted HTML, with a title (taken from the page's own when left blank), who it is for,
 the event and a line on what it is. *Replace the page* on an artifact uploads a new one.
@@ -4761,8 +4772,8 @@ different currencies are never added together.
 The buttons follow the order of the table: *Mark as proposed*, then *Client accepted* or *Client
 declined*, then *Back to proposed*. Every change is recorded in the request's History.
 
-**The proposal for the client.** *Proposal for the client →* opens a page in We Lodge's look, to
-print or save as a PDF and send.
+**The proposal for the client.** *Proposal for the client →* opens a page in the same look as the
+room offer (§4.13, *One look for every offer*), to print or save as a PDF and send.
 - It lists every proposed or accepted service, at the client's prices, with each service's total.
 - A service the client pays directly says *Arranged by We Lodge, payable directly to [supplier] at
   their price. Not invoiced by We Lodge.*
@@ -6621,7 +6632,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.9 Provider fills in its contracting details by link | **Built** (2026-12-03) | Under Details on the provider's page: Email it to the provider, Copy link, See what they see, Switch off, Just make / Make a new link; the provider's form (company, US bank details, who signs; US bank details also added to every property's, provider's and contractor's contracting details beside IBAN and BIC) with no sign-in; sent details land on the provider, its history and the bell of whoever made the link |
 | §4.11 Not interested on the sales list | **Built** (2026-11-20) | Each open row on the Sales requests list ends in *Not interested* instead of *Delete*: it closes the request as Lost/Declined with the new reason *Not interested* (also under Mark as…), reopenable from its page. Delete stays only on the request's own page |
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
-| §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive |
+| §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive; offers and proposals from one standard template, the room offer's look (2026-12-10) |
 | §4.14 Cost analysis | **Built** (2026-12-08, stage 1 of 4) | Sales request › Cost analysis: sections per agreement from the nights sold, charges, taxes, payments paid/outstanding, signed-vs-now note, rooms not under an agreement, grand total; saved versions with what changed; client link per version, printable to PDF. Additionals, the property (buying) side and the end-of-event summary are not built |
 | §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; a printable proposal at the client's prices; optionally in the agreement (Schedules 2 and 2.1, its total and payments); accepted ones in the cost analysis and the Briefing's revenue and margin; Claude can list, add and update them. Not yet: supplier contracts on accept |
 | §4.12.1 Staggered lease scenarios | **Built** (2026-11-24, staging) | A second scenario type beside move-in waves; settings and reservation list kept with the scenario; CSV upload checked line by line, *Use original list*, *Reset everything*; the reference's calculation in one tested module (the seed's figures held by tests); editor with the *Edit numbers* panel and safe autosave; read-only provider's link, dark mode, Letter print; *Decron – OBS staggered lease, 60 units* made by the migration |
