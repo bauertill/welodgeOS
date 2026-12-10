@@ -106,6 +106,35 @@ export function InventoryGrid({
   const [extra, setExtra] = useState<{ anchor: CellRef; focus: CellRef }[]>([]);
   // Which drawn stay each night belongs to, for the click below (set once the blocks are worked out).
   const blockAtRef = useRef<(number | null)[][]>([]);
+  /**
+   * Picking with ⌘ held down (Ami, 2026-12-10: "select cells while I keep pressing command and not
+   * click every time"): after a ⌘-click, every stay the pointer passes over joins the selection —
+   * a room's whole stay, or the one night where there is none — until ⌘ is let go. Only after a
+   * ⌘-click, so ⌘ held to zoom selects nothing.
+   */
+  const sweeping = useRef(false);
+  useEffect(() => {
+    const stop = (e: KeyboardEvent | FocusEvent) => {
+      if (!("key" in e) || e.key === "Meta" || e.key === "Control") sweeping.current = false;
+    };
+    window.addEventListener("keyup", stop);
+    window.addEventListener("blur", stop);
+    return () => {
+      window.removeEventListener("keyup", stop);
+      window.removeEventListener("blur", stop);
+    };
+  }, []);
+  /** The whole stay at a night — to its check-out day — or just that night. */
+  const stayAt = (rowIndex: number, dateIndex: number) => {
+    const row = blockAtRef.current[rowIndex];
+    const id = row?.[dateIndex];
+    if (!row || id == null) return { anchor: { rowIndex, dateIndex }, focus: { rowIndex, dateIndex } };
+    let from = dateIndex;
+    let to = dateIndex;
+    while (from > 0 && row[from - 1] === id) from--;
+    while (to + 1 < row.length && row[to + 1] === id) to++;
+    return { anchor: { rowIndex, dateIndex: from }, focus: { rowIndex, dateIndex: to + 1 } };
+  };
   /** Every room of a hotel or a room type, for the dates shown — a buyout in two clicks (Ami, 2026-10-26). */
   const [bulk, setBulk] = useState<{ slotIds: string[] } | null>(null);
 
@@ -187,13 +216,11 @@ export function InventoryGrid({
       const row = clicked ? blockAtRef.current[start.rowIndex] : undefined;
       const id = row?.[start!.dateIndex];
       if (clicked && e.detail < 2 && row && id != null) {
-        let from = start.dateIndex;
-        let to = start.dateIndex;
-        while (from > 0 && row[from - 1] === id) from--;
-        while (to + 1 < row.length && row[to + 1] === id) to++;
         // To the check-out day, the column after its last night.
-        setCommitted({ anchor: { rowIndex: start.rowIndex, dateIndex: from }, focus: { rowIndex: start.rowIndex, dateIndex: to + 1 } });
+        setCommitted(stayAt(start.rowIndex, start.dateIndex));
       } else if (start && end) setCommitted({ anchor: start, focus: end });
+      // A ⌘-click: keep ⌘ held and pass over others to add them.
+      sweeping.current = e.metaKey || e.ctrlKey;
       setDragging(false);
       pointer.current = null;
     };
@@ -1335,6 +1362,15 @@ export function InventoryGrid({
                                           }}
                                           onMouseMove={(e) => {
                                             if (dragging) return;
+                                            if (sweeping.current && (e.metaKey || e.ctrlKey) && rowIndex >= 0) {
+                                              if (!inRectangle(rowIndex, dateIndex)) {
+                                                const kept = committed;
+                                                setExtra((before) => (kept ? [...before, kept] : before));
+                                                setCommitted(stayAt(rowIndex, dateIndex));
+                                              }
+                                              setHovered(null);
+                                              return;
+                                            }
                                             // On a check-out day, the stay leaving is what the rep is
                                             // pointing at.
                                             const shown = checkOutOf ?? blockId;
