@@ -4622,8 +4622,12 @@ event, *Prepared for [client] on [date]* and the We Lodge logo at the top right;
 group or option, each a table with a purple header and a light-purple total row; options the client
 chooses between announced with *n options — choose one* and never added together; *Included*,
 *Conditions* and the like as short lists side by side; and a closing box with how long it holds and
-what happens next. Claude gets this page as a template (**offer_page_template**) and starts every
-offer or proposal page from it, changing the content, never the look. Other pages (presentations,
+what happens next. An offer of services (transfers, a meeting room, catering) is never made as an
+artifact: Claude makes it on the client's sales request, on the Services tab (§4.15), whose
+proposal is the page sent (the owner, 2026-12-10: "it should have been created in the services tab
+on the sales request"). Rooms are offered as offers (§4.11). Only an offer that fits neither is an
+artifact, and Claude starts it from a template (**offer_page_template**), changing the content,
+never the look. Other pages (presentations,
 comparisons) keep We Lodge's general look above. The services proposal (§4.15) uses the same look.
 
 **Made elsewhere.** *+ New artifact* takes an HTML file (in Claude, an artifact downloaded as
