@@ -5218,6 +5218,12 @@ stay with its own dates (*1 room · 10 Jul – 29 Jul · 19 nights*), its dates 
 its own dates, the same way, each its own line in *What changed*. If one is refused, the ones
 before it stay done and the panel says how many.
 
+**Keep ⌘ held and pass over the stays** (Ami, 2026-12-10: "select cells while I keep pressing
+command and not click every time"). After a ⌘-click, as long as ⌘ stays held, every stay the
+pointer passes over is added too — that room's whole stay, or one night where there is none — so
+a dozen stays take one click and a sweep. Letting go of ⌘ ends it. Holding ⌘ without that first
+click, to zoom, selects nothing.
+
 **Blank cells and extending.** A selection may include blank cells — rooms with nothing on
 them yet, or nights past the end of a stay. Any change — sell, block, buy, take an option —
 applies to the whole selection, blank cells included, as **one step, all or nothing**: if
@@ -6743,7 +6749,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.2 Exposure report | **Built** | Short, long and deadline exposure, valued per currency |
 | §5.3 Availability | **Built** | The conservative figure is the headline on both the Position and Properties tabs; the optimistic one only shows as a note when it differs |
 | §5.4 Stock sheet | **Built** | Client filter offers only the clients on the sheet (2026-11-18). A date-grid of blocks — one per client and status, labelled with check-in, check-out and rooms, CO on the check-out day, a summary on hover — edited by selecting a rectangle of nights, which scrolls the sheet when dragged past an edge. Dates and rooms stay pinned while scrolling — the hotel and room type lines too, with their rooms available and Select all (2026-11-11); the sheet opens wide enough for every night with anything on it and grows two weeks at a time when scrolled sideways to an edge (2026-11-11); the date window is remembered per event, per browser. Rooms available — a room counts when at least half its nights in view are ours and unsold, blocks counted as free — in total and per hotel and room type. Look out for counts issues (one per client, state and hotel), not room-nights, and clicking one shows only those. Rooms can be extended into new nights from a selection, as one all-or-nothing step, for contracted room types |
-| §5.4 Selecting on the stock sheet | **Built** (2026-12-09) | One click on a stay selects that room's whole stay; a double click one night; ⌘/Ctrl adds other rooms or dates to the selection, stays on different dates changed each on its own dates |
+| §5.4 Selecting on the stock sheet | **Built** (2026-12-09) | One click on a stay selects that room's whole stay; a double click one night; ⌘/Ctrl adds other rooms or dates to the selection (⌘-click, then keep ⌘ held and pass over others), stays on different dates changed each on its own dates |
 | §5.4 Quoted rates to pick from | **Built** (2026-12-09) | Under *We pay, per night*, the hotel's quoted rates for the event (not declined), the same room type first; a click fills in price and currency; all-in, taxes and fees on top included (2026-12-09) |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
