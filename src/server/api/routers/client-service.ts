@@ -1,10 +1,11 @@
 import { TRPCError } from "@trpc/server";
-import { Prisma } from "generated/prisma";
+import { randomBytes } from "crypto";
+import { Prisma, type PrismaClient } from "generated/prisma";
 import { z } from "zod";
 
 import { notesOf } from "~/lib/client-services";
 import { CURRENCIES } from "~/lib/currency";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
 import { usdRates } from "~/server/exchange-rates";
 
@@ -71,8 +72,8 @@ export const clientServiceRouter = createTRPCRouter({
 
   /** The proposal page's own text: its opening, notes for all its services, and whether the total shows (doc §4.15). */
   page: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
-    const request = await ctx.db.salesRequest.findUniqueOrThrow({ where: { id: input.salesRequestId }, select: { servicesIntroTitle: true, servicesIntro: true, servicesNotes: true, servicesHideTotal: true } });
-    return { introTitle: request.servicesIntroTitle, intro: request.servicesIntro, notes: notesOf(request.servicesNotes), hideTotal: request.servicesHideTotal };
+    const request = await ctx.db.salesRequest.findUniqueOrThrow({ where: { id: input.salesRequestId }, select: { servicesIntroTitle: true, servicesIntro: true, servicesNotes: true, servicesHideTotal: true, servicesShareToken: true } });
+    return { introTitle: request.servicesIntroTitle, intro: request.servicesIntro, notes: notesOf(request.servicesNotes), hideTotal: request.servicesHideTotal, shareToken: request.servicesShareToken };
   }),
 
   savePage: protectedProcedure
@@ -197,9 +198,38 @@ export const clientServiceRouter = createTRPCRouter({
    * The proposal for the client: the services proposed or accepted, at the client's prices —
    * never what a supplier charges us or our margin, except where the client pays the supplier.
    */
-  proposal: protectedProcedure.input(z.object({ salesRequestId: z.string(), ids: z.array(z.string()).optional() })).query(async ({ ctx, input }) => {
-    const request = await ctx.db.salesRequest.findUniqueOrThrow({
-      where: { id: input.salesRequestId },
+  proposal: protectedProcedure.input(z.object({ salesRequestId: z.string(), ids: z.array(z.string()).optional() })).query(({ ctx, input }) => proposalOf(ctx.db, input.salesRequestId, input.ids)),
+
+  /** The client's link to the services proposal: made once, kept until turned off (doc §4.15). */
+  share: protectedProcedure.input(z.object({ salesRequestId: z.string() })).mutation(async ({ ctx, input }) => {
+    const request = await ctx.db.salesRequest.findUniqueOrThrow({ where: { id: input.salesRequestId }, select: { servicesShareToken: true } });
+    if (request.servicesShareToken) return { token: request.servicesShareToken };
+    const token = randomBytes(24).toString("base64url");
+    await ctx.db.salesRequest.update({ where: { id: input.salesRequestId }, data: { servicesShareToken: token } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: input.salesRequestId, summary: "Client link to the services proposal made" });
+    return { token };
+  }),
+
+  unshare: protectedProcedure.input(z.object({ salesRequestId: z.string() })).mutation(async ({ ctx, input }) => {
+    await ctx.db.salesRequest.update({ where: { id: input.salesRequestId }, data: { servicesShareToken: null } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: input.salesRequestId, summary: "Client link to the services proposal turned off" });
+  }),
+
+  /** The services proposal opened by the client from its link — no sign-in; proposed and accepted services only. */
+  shared: publicProcedure.input(z.object({ token: z.string().min(20).max(100) })).query(async ({ ctx, input }) => {
+    const request = await ctx.db.salesRequest.findUnique({ where: { servicesShareToken: input.token }, select: { id: true } });
+    if (!request) throw new TRPCError({ code: "NOT_FOUND", message: "This proposal is not shared any more." });
+    return proposalOf(ctx.db, request.id);
+  }),
+});
+
+/**
+ * The proposal for the client: the services proposed or accepted, at the client's prices —
+ * never what a supplier charges us or our margin, except where the client pays the supplier.
+ */
+async function proposalOf(db: PrismaClient, salesRequestId: string, ids?: string[]) {
+    const request = await db.salesRequest.findUniqueOrThrow({
+      where: { id: salesRequestId },
       select: {
         id: true,
         client: { select: { name: true } },
@@ -211,8 +241,8 @@ export const clientServiceRouter = createTRPCRouter({
         servicesHideTotal: true,
       },
     });
-    const services = await ctx.db.clientService.findMany({
-      where: { salesRequestId: input.salesRequestId, ...(input.ids?.length ? { id: { in: input.ids } } : { status: { in: ["PROPOSED", "ACCEPTED"] } }) },
+    const services = await db.clientService.findMany({
+      where: { salesRequestId: salesRequestId, ...(ids?.length ? { id: { in: ids } } : { status: { in: ["PROPOSED", "ACCEPTED"] } }) },
       orderBy: { createdAt: "asc" },
       include,
     });
@@ -237,5 +267,5 @@ export const clientServiceRouter = createTRPCRouter({
         lines: service.lines.map((line) => ({ description: line.description, unit: line.unit, quantity: line.quantity, priceCents: line.priceCents })),
       })),
     };
-  }),
-});
+}
+

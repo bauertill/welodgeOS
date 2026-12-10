@@ -60,6 +60,7 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
           to pay the supplier directly.
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          {shown.length > 0 && <ClientLink salesRequestId={salesRequestId} />}
           {shown.length > 0 && (
             <Link href={`/sales/${salesRequestId}/services`} target="_blank" className="border-ink-200 text-ink-700 hover:bg-ink-50 rounded-full border bg-white px-4 py-2 text-[13px] font-light">
               Proposal for the client →
@@ -131,6 +132,53 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
 
       {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} choices={choices} sections={sections} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+/**
+ * The client's link to the proposal (2026-12-10): made with one click and copied; it shows the
+ * proposal as it is now, without sign-in, until turned off.
+ */
+function ClientLink({ salesRequestId }: { salesRequestId: string }) {
+  const utils = api.useUtils();
+  const page = api.clientService.page.useQuery({ salesRequestId });
+  const [copied, setCopied] = useState(false);
+  const url = (token: string) => `${window.location.origin}/services/${token}`;
+  const copy = (token: string) => void navigator.clipboard?.writeText(url(token)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 2000)));
+  const share = api.clientService.share.useMutation({
+    onSuccess: ({ token }) => (copy(token), void utils.clientService.page.invalidate({ salesRequestId }), void utils.audit.invalidate()),
+  });
+  const unshare = api.clientService.unshare.useMutation({ onSuccess: () => (void utils.clientService.page.invalidate({ salesRequestId }), void utils.audit.invalidate()) });
+  const token = page.data?.shareToken;
+  if (!page.data) return null;
+  if (!token)
+    return (
+      <button
+        type="button"
+        disabled={share.isPending}
+        onClick={() => share.mutate({ salesRequestId })}
+        className="border-ink-200 text-ink-700 hover:bg-ink-50 rounded-full border bg-white px-4 py-2 text-[13px] font-light disabled:opacity-50"
+      >
+        Client link
+      </button>
+    );
+  return (
+    <span className="border-brand-200 bg-brand-50 flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px]">
+      <a href={url(token)} target="_blank" rel="noreferrer" className="text-brand-700 max-w-[180px] truncate hover:underline" title={url(token)}>
+        Client link
+      </a>
+      <button type="button" onClick={() => copy(token)} className="text-ink-700 hover:underline">
+        {copied ? "Copied ✓" : "Copy"}
+      </button>
+      <button
+        type="button"
+        disabled={unshare.isPending}
+        onClick={() => window.confirm("Turn the client link off? It stops working for anyone who has it.") && unshare.mutate({ salesRequestId })}
+        className="text-[#c03654] hover:underline"
+      >
+        Turn off
+      </button>
+    </span>
   );
 }
 
@@ -823,7 +871,14 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
   const proposal = api.clientService.proposal.useQuery({ salesRequestId, ids });
   if (proposal.isLoading) return <p className="text-ink-500 p-10 text-sm font-light">Loading…</p>;
   if (!proposal.data) return <p className="p-10 text-sm text-[#c03654]">{proposal.error?.message ?? "Not found."}</p>;
-  const { client, contact, event, services, introTitle, intro, notes, hideTotal } = proposal.data;
+  return <ServicesProposalView data={proposal.data} />;
+}
+
+export type ProposalData = RouterOutputs["clientService"]["proposal"];
+
+/** The proposal itself — for the team signed in, and for the client from their link (doc §4.15). */
+export function ServicesProposalView({ data }: { data: ProposalData }) {
+  const { client, contact, event, services, introTitle, intro, notes, hideTotal } = data;
   // Options of one choice are never added together: only an option chosen, or the only one left, counts.
   const optionsOf = (choice: string) => services.filter((one) => one.choice === choice);
   const undecided = [...new Set(services.map((one) => one.choice).filter((one): one is string => Boolean(one)))].filter((choice) => optionsOf(choice).length > 1);
