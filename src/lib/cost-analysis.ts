@@ -34,6 +34,15 @@ export type CaExtra = {
   totalCents: number;
 };
 
+/** A service besides the rooms the client pays us for (doc §4.15): transfers, a meeting room. */
+export type CaService = {
+  title: string;
+  /** Written into the agreement with the rooms. */
+  inAgreement: boolean;
+  lines: { description: string; unit: string | null; quantity: number; priceCents: number; totalCents: number }[];
+  totalCents: number;
+};
+
 export type CaPayment = {
   description: string;
   /** YYYY-MM-DD. */
@@ -54,6 +63,8 @@ export type CaSection = {
   currency: string;
   lines: CaLine[];
   extras: CaExtra[];
+  /** Services besides the rooms (2026-12-10) — absent in versions saved before. */
+  services?: CaService[];
   roomNights: number;
   /** Rooms and charges, worked out from what is sold now. */
   netCents: number;
@@ -189,6 +200,11 @@ export function changesBetween(before: CaSnapshot, after: CaSnapshot): string[] 
     const nowExtras = new Set(now.extras.map(extraKey));
     for (const extra of was.extras) if (!nowExtras.has(extraKey(extra))) changes.push(`${prefix}${extra.name}${extra.forWhat ? ` for ${extra.forWhat}` : ""} — gone (${money(extra.totalCents)})`);
     for (const extra of now.extras) if (!wasExtras.has(extraKey(extra))) changes.push(`${prefix}+ ${extra.name}${extra.forWhat ? ` for ${extra.forWhat}` : ""}: ${money(extra.totalCents)}`);
+    const serviceKey = (service: CaService) => [service.title, service.totalCents].join("|");
+    const wasServices = new Set((was.services ?? []).map(serviceKey));
+    const nowServices = new Set((now.services ?? []).map(serviceKey));
+    for (const service of was.services ?? []) if (!nowServices.has(serviceKey(service))) changes.push(`${prefix}${service.title} — gone (${money(service.totalCents)})`);
+    for (const service of now.services ?? []) if (!wasServices.has(serviceKey(service))) changes.push(`${prefix}+ ${service.title}: ${money(service.totalCents)}`);
     if (was.netCents !== now.netCents) changes.push(`${prefix}total ${money(was.netCents)} → ${money(now.netCents)}`);
   }
   return changes;

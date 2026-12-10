@@ -33,6 +33,7 @@ const percent = (value: number) => {
  */
 export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
   const services = api.clientService.list.useQuery({ salesRequestId });
+  const agreementCurrency = api.clientService.agreementCurrency.useQuery({ salesRequestId }).data ?? null;
   const [editing, setEditing] = useState<Service | "new" | null>(null);
   const rows = services.data ?? [];
   const shown = rows.filter((service) => service.status === "PROPOSED" || service.status === "ACCEPTED");
@@ -81,15 +82,15 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
           No services yet. Add airport transfers, a meeting room, parking or catering for this client.
         </button>
       ) : (
-        rows.map((service) => <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} onEdit={() => setEditing(service)} />)
+        rows.map((service) => <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />)
       )}
 
-      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; salesRequestId: string; onEdit: () => void }) {
+function ServiceCard({ service, salesRequestId, agreementCurrency, onEdit }: { service: Service; salesRequestId: string; agreementCurrency: string | null; onEdit: () => void }) {
   const utils = api.useUtils();
   const refresh = () => (void utils.clientService.list.invalidate({ salesRequestId }), void utils.audit.invalidate());
   const setStatus = api.clientService.setStatus.useMutation({ onSuccess: refresh });
@@ -128,6 +129,7 @@ function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; sa
             <h3 className="text-ink-900 text-[15px] font-medium">{service.title}</h3>
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${status.style}`}>{status.label}</span>
             <span className={`rounded-full border px-2 py-0.5 text-[11px] ${direct ? "border-[#f5c27a] text-[#8a4b00]" : "border-brand-200 text-brand-700"}`}>{paymentLabel(service.payment)}</span>
+            {service.inAgreement && <span className="bg-brand-50 text-brand-800 rounded-full px-2 py-0.5 text-[11px]">In the agreement</span>}
           </div>
           <p className="text-ink-500 mt-0.5 text-xs font-light">
             Supplier: {supplier}
@@ -144,6 +146,12 @@ function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; sa
         </div>
       </div>
 
+      {service.inAgreement && agreementCurrency && agreementCurrency !== service.currency && (
+        <p className="mt-2 rounded-md border border-[#f5c27a] bg-[#fff8ec] px-2 py-1 text-xs text-[#8a4b00]">
+          The agreement is in {agreementCurrency} and this service in {service.currency}: it is left out of the agreement until both are in the same currency.
+        </p>
+      )}
+      {service.inAgreement && !agreementCurrency && <p className="text-ink-500 mt-2 text-xs font-light">Goes into the agreement once the client has an offer.</p>}
       {service.description && <p className="text-ink-700 mt-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
 
       <div className="mt-3 overflow-x-auto">
@@ -204,7 +212,7 @@ function ServiceCard({ service, salesRequestId, onEdit }: { service: Service; sa
 type LineDraft = { description: string; unit: string; quantity: string; cost: string; price: string };
 const emptyLine = (): LineDraft => ({ description: "", unit: "per trip", quantity: "1", cost: "", price: "" });
 
-function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: string; service: Service | null; onClose: () => void }) {
+function ServiceEditor({ salesRequestId, service, agreementCurrency, onClose }: { salesRequestId: string; service: Service | null; agreementCurrency: string | null; onClose: () => void }) {
   const utils = api.useUtils();
   const suppliers = api.clientService.suppliers.useQuery({ salesRequestId });
   const save = api.clientService.save.useMutation({
@@ -223,6 +231,7 @@ function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: s
   const [description, setDescription] = useState(service?.description ?? "");
   const [notes, setNotes] = useState(service?.notes ?? "");
   const [markup, setMarkup] = useState("");
+  const [inAgreement, setInAgreement] = useState(service?.inAgreement ?? false);
   const [lines, setLines] = useState<LineDraft[]>(
     service?.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.costCents), price: amount(line.priceCents) })) ?? [emptyLine()],
   );
@@ -270,6 +279,7 @@ function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: s
       supplierName: supplier === "other" ? supplierName.trim() || undefined : undefined,
       quoteId: supplier.startsWith("c:") && quoteId ? quoteId : null,
       currency,
+      inAgreement: payment === "THROUGH_US" && inAgreement,
       description: description.trim() || undefined,
       notes: notes.trim() || undefined,
       lines: parsed,
@@ -451,6 +461,19 @@ function ServiceEditor({ salesRequestId, service, onClose }: { salesRequestId: s
             </p>
           </div>
         </div>
+
+        {!direct && (
+          <label className="flex cursor-pointer items-start gap-2 text-[13px]">
+            <input type="checkbox" checked={inAgreement} onChange={(e) => setInAgreement(e.target.checked)} className="accent-brand-600 mt-0.5" />
+            <span>
+              <span className="text-ink-900 font-medium">Put it in the client's agreement</span>
+              <span className="text-ink-500 block text-xs font-light">
+                Listed with the rooms in Schedule 2 and 2.1 and added to the agreement's total, so the payments cover it. Signing the agreement accepts it.
+                {agreementCurrency && agreementCurrency !== currency ? ` The agreement is in ${agreementCurrency}: the service must be too.` : ""}
+              </span>
+            </span>
+          </label>
+        )}
 
         <Field label="For the client — optional" hint="Shown on the proposal: when, for whom, what is included.">
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Arrivals 30 Jun – 3 Jul. Prices include all taxes, waiting time up to 60 minutes." />

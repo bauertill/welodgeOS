@@ -310,9 +310,11 @@ export const guideSections: GuideSection[] = [
       "The proposal shows the client's prices only. What the supplier charges us and our margin never appear on it.",
       "A service the client pays directly shows on the proposal as *payable directly to the supplier, at their price*. We Lodge does not invoice it.",
       "**Preview for the client** shows one service as the client would see it, even a draft.",
-      "Services are not in the rooms offer or agreement yet. Charges that belong in the rooms agreement, like parking with the rooms, still go under the offer's *other charges*.",
+      "To put a service we sell into the client's agreement, tick **Put it in the client's agreement**. It is listed with the rooms in Schedules 2 and 2.1 and added to the total, so the payments cover it. It must be in the agreement's currency. Signing the agreement accepts it.",
+      "Accepted services we sell show in the **Cost analysis** (in their agreement's section, or under *Additional services*) and count in the margin on the President's Briefing.",
+      "Claude can add a service for you too: give it the quote or the prices and the markup, and it shows you the lines before saving.",
     ],
-    keywords: "services transfers airport transport meeting room parking catering contractor supplier quote markup margin proposal extra additional third party pay directly",
+    keywords: "services transfers airport transport meeting room parking catering contractor supplier quote markup margin proposal extra additional third party pay directly agreement cost analysis briefing claude",
   },
   {
     id: "day-to-day",

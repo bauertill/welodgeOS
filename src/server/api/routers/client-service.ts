@@ -29,6 +29,7 @@ const serviceInput = z.object({
   supplierName: z.string().trim().max(200).optional(),
   quoteId: z.string().nullish(),
   currency: z.string().refine((value) => CURRENCIES.includes(value), "Choose a currency"),
+  inAgreement: z.boolean().default(false),
   description: z.string().trim().max(4000).optional(),
   notes: z.string().trim().max(4000).optional(),
   lines: z.array(lineInput).min(1, "A service needs at least one line").max(100),
@@ -51,6 +52,12 @@ export const clientServiceRouter = createTRPCRouter({
   list: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(({ ctx, input }) =>
     ctx.db.clientService.findMany({ where: { salesRequestId: input.salesRequestId }, orderBy: { createdAt: "asc" }, include }),
   ),
+
+  /** The currency of the request's latest offer — the agreement's — for a service ticked for the agreement. */
+  agreementCurrency: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
+    const offer = await ctx.db.offer.findFirst({ where: { salesRequestId: input.salesRequestId, status: { not: "WITHDRAWN" } }, orderBy: { createdAt: "desc" }, select: { currency: true } });
+    return offer?.currency ?? null;
+  }),
 
   /** What a service can be supplied by: the event's contractors with their quotes, and the event's properties. */
   suppliers: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
@@ -89,6 +96,8 @@ export const clientServiceRouter = createTRPCRouter({
       supplierName: input.supplierName || null,
       quoteId: input.contractorId ? (input.quoteId ?? null) : null,
       currency: input.currency,
+      // Only what we sell can be in the client's agreement with us.
+      inAgreement: input.payment === "THROUGH_US" && input.inAgreement,
       description: input.description || null,
       notes: input.notes || null,
     };
