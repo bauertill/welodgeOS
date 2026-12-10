@@ -47,7 +47,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         `You are working in WeLodge OS for ${person.name ?? person.email} of We Lodge, who buys accommodation from hotels and sells it to B2B clients for events.`,
         "Words matter: a room-night is Bought / Option / In progress with the hotel, and Sold / Blocked / Requested with the client. A sales request moves Initial interest → Specify → Proposal sent → Negotiation → Contracted, or is Lost/Declined.",
         "Look things up before changing them, use ids from what you found, and say what you changed. Every change is recorded as made by this person via Claude.",
-        "You cannot delete anything or buy rooms — point the person to the site for those. You can request or block rooms for a sales request (room_availability, then block_rooms), sell rooms to its client (request_rooms and room_availability, then sell_rooms), and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before any of these, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds, which contract a sale is under — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
+        "You cannot delete anything — point the person to the site for that. With the hotel you can record rooms (and parking spaces) bought, on option or in negotiation (supplier_rooms: preview first, then for real). You can request or block rooms for a sales request (room_availability, then block_rooms), sell rooms to its client (request_rooms and room_availability, then sell_rooms), and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before any of these, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds, which contract a sale is under — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
         "A signed client contract with rooms sold in it: find the client and their sales request at the event, register the contract (list_contracts first, then create_contract with the salesRequestId), check what the request already holds (request_rooms) — rooms the client has blocked or requested are sold from there (sell_rooms from BLOCKED or REQUESTED), anything more from the free rooms (sell_rooms from FREE, after room_availability) — all under that contract's id, at the contract's rates. Show the whole plan, room type by room type, before selling.",
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
@@ -556,11 +556,12 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "add_room_type",
-    "Add a room type to a property (Double, 1-bedroom apartment…), with how many rooms and how many people one sleeps.",
+    "Add a room type to a property (Double, 1-bedroom apartment…), with how many rooms and how many people one sleeps. Parking is added the same way with kind PARKING and rooms = the number of spaces: it is quoted, bought and sold like rooms but never counted as rooms.",
     {
       propertyId: z.string(),
       name: z.string().min(1).max(200),
       rooms: z.number().int().min(0),
+      kind: z.enum(["ROOM", "PARKING"]).default("ROOM").describe("PARKING for parking spaces"),
       sleeps: z.number().int().min(1).default(2),
       bedConfiguration: z.string().max(200).optional(),
       bedrooms: z.number().int().min(0).optional(),
@@ -1357,6 +1358,7 @@ export function welodgeServer(person: Person, headers: Headers) {
     nationality: z.string().max(100).optional(),
     passport: z.string().max(60).optional(),
     email: z.string().max(200).optional(),
+    car: z.string().max(60).optional().describe("The car plate, when the guest parks — only where the list asks for parking"),
     airport: z.string().max(60).optional().describe("The airport this guest lands at"),
     flight: z.string().max(20).optional().describe("This guest's arriving flight number, \"LH 5692\" — each guest their own, they may fly in apart"),
     lands: z.string().max(40).optional().describe("This guest's landing time"),
@@ -1386,7 +1388,7 @@ export function welodgeServer(person: Person, headers: Headers) {
       lastName = words.length > 1 ? words.pop()! : "";
       firstName = words.join(" ");
     }
-    const extra = Object.fromEntries((["gender", "nationality", "passport", "email", "airport", "flight", "lands"] as const).filter((key) => guest[key]?.trim()).map((key) => [key, guest[key]!.trim()]));
+    const extra = Object.fromEntries((["gender", "nationality", "passport", "email", "car", "airport", "flight", "lands"] as const).filter((key) => guest[key]?.trim()).map((key) => [key, guest[key]!.trim()]));
     return { firstName: firstName.trim(), lastName: lastName.trim(), ...extra };
   };
   const toSheet = (stays: StayArg[]) =>
@@ -1435,6 +1437,13 @@ export function welodgeServer(person: Person, headers: Headers) {
       propertyId: property.id,
       times: property.times,
       hotelHas: property.version ? `V${property.version}, sent ${property.sentAt ? new Date(property.sentAt).toISOString().slice(0, 10) : ""}${property.sentBy ? ` by ${property.sentBy}` : ""}` : "Nothing sent to the property yet",
+      // Parking: spaces sold here against the cars on the list (2026-12-10).
+      parking: (() => {
+        if (!property.parking) return undefined;
+        const { spaces, cars, over } = property.parking;
+        if (over.length) issues.push(`${property.name}: more cars on the list than parking spaces sold on ${over.length} night${over.length === 1 ? "" : "s"} (first ${over[0]!.night}: ${over[0]!.cars} cars, ${over[0]!.spaces} spaces).`);
+        return { spacesSold: spaces, mostCarsOneNight: cars };
+      })(),
       rooms: property.rooms.map((room) => {
         const where = `${property.name} · Room ${room.slotNumber}${room.unitNumber ? ` (No. ${room.unitNumber})` : ""} · ${room.category}`;
         nights += room.nights;
@@ -1445,7 +1454,8 @@ export function welodgeServer(person: Person, headers: Headers) {
           const who = stay.guests.map(fullName).join(", ") || "nobody named";
           if (stay.extraNights) issues.push(`${where}: ${who} asks for ${stay.extraNights} extra night${stay.extraNights === 1 ? "" : "s"} beyond the booking (${stay.extra.map((run) => `${run.checkIn} → ${run.checkOut}`).join(", ")}) — an extension request for acquisitions.`);
           if (stay.guests.length > room.capacity) issues.push(`${where}: ${stay.guests.length} guests but the room sleeps ${room.capacity}.`);
-          for (const field of list.fields) {
+          // No car plate is no car, not a missing detail.
+          for (const field of list.fields.filter((one) => one !== "car")) {
             const missing = stay.guests.filter((guest) => !(guest as Record<string, string | undefined>)[field]?.trim());
             if (missing.length) issues.push(`${where}: no ${field === "passport" ? "passport no." : field} for ${missing.map(fullName).join(", ")}.`);
           }
@@ -1634,6 +1644,50 @@ export function welodgeServer(person: Person, headers: Headers) {
         ...(clientRef && { clientRef }),
       });
       return { done, ...(note && { note }), link: `/sales/${salesRequestId}` };
+    },
+  );
+
+  tool(
+    "supplier_rooms",
+    [
+      "Record rooms of one room type with the hotel for a stay (the owner, 2026-12-10): BUY (bought — our stock, at the price per night we pay, under the hotel's signed contract when there is one: supplierContractId from list_contracts or create_contract), TAKE_OPTION (the hotel holds them for us until optionUntil) or START_NEGOTIATION.",
+      "Parking is recorded the same way, on the hotel's parking room type (rooms = spaces).",
+      "The rooms are picked as the site would: those the move is allowed on every night, the ones already sold or blocked for a client first, then those on option. checkOut is the departure day, never a night.",
+      "Run it with preview: true first and show the person the plan — hotel, room type, how many, dates, price, contract — then run it again with preview: false only after their yes. Through the same rules, ledger and undo as the stock sheet.",
+    ].join(" "),
+    {
+      eventId: z.string(),
+      categoryId: z.string().describe("The room type, from get_property or list_quotations"),
+      rooms: z.number().int().min(1).max(2000),
+      checkIn: day,
+      checkOut: day,
+      action: z.enum(["BUY", "TAKE_OPTION", "START_NEGOTIATION"]),
+      pricePerNight: z.number().min(0).optional().describe("What we pay per room per night — required to BUY"),
+      currency: z.string().length(3).optional(),
+      optionUntil: day.optional().describe("Until when the hotel holds an option — required for TAKE_OPTION"),
+      supplierContractId: z.string().optional(),
+      supplierRef: z.string().max(200).optional().describe("The hotel's booking or contract number"),
+      preview: z.boolean().default(true),
+    },
+    write,
+    async ({ eventId, categoryId, rooms, checkIn, checkOut, action, pricePerNight, currency, optionUntil, supplierContractId, supplierRef, preview }) => {
+      const date = (value: string) => new Date(`${value}T00:00:00Z`);
+      // Left out, the price is in the event's currency (BRL for an event in Brazil).
+      const eventCurrency = (await db.event.findUnique({ where: { id: eventId }, select: { currency: true } }))?.currency ?? "USD";
+      const done = await caller.inventory.supplierRooms({
+        eventId,
+        categoryId,
+        rooms,
+        checkIn: date(checkIn),
+        checkOut: date(checkOut),
+        action,
+        ...(optionUntil && { optionExpiry: date(optionUntil) }),
+        ...(pricePerNight !== undefined && { buyPriceCents: Math.round(pricePerNight * 100), buyCurrency: (currency ?? eventCurrency).toUpperCase() }),
+        ...(supplierContractId && { acquisitionContractId: supplierContractId }),
+        ...(supplierRef && { supplierRef }),
+        preview,
+      });
+      return { ...done, link: `/events/${eventId}/inventory` };
     },
   );
 

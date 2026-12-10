@@ -115,6 +115,7 @@ export const operationsSections: GuideSection[] = [
       "**From the clients** — one row per client: *No link made*, *Waiting for names*, *60% named* or *✓ All named*; the last version they submitted and changes since; **needed by** (the earliest deadline of their hotels); the first arrival.",
       "**Click a row** to open that list — the property's master list or the client's rooming list. *← back* brings you here again.",
       "It opens on **Still to do**; **Pressing** shows only overdue and urgent; **All** shows everything. Search finds a hotel or a client.",
+      "**Parking**: tick *Car plate (parking)* under *Also ask for, per guest* on the client's rooming list. A guest with a plate is a car; each hotel then shows the parking spaces sold against the most cars on one night, in amber when there are more cars than spaces.",
     ],
     table: {
       head: ["Label", "When"],

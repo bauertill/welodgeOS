@@ -13,6 +13,9 @@ import { Popup } from "~/app/_components/popup";
 import { RateIncludesPicker } from "~/app/_components/room-categories";
 import { checkTerms, TermsEditor, toCancellationDraft, toPercent, type CancellationDraft, type PaymentDraft } from "~/app/_components/terms-editor";
 import { quantityText, unitWord, type Per } from "~/lib/charged-per";
+
+/** Parking said as spaces: "3 rooms" → "3 spaces", "room-nights" → "space-nights". */
+const spaces = (parking: boolean, text: string) => (parking ? text.replace(/\broom(s?)\b/g, "space$1").replace(/room-/g, "space-") : text);
 import { dayKey } from "~/lib/dates";
 import { cutSummary } from "~/lib/cancellation";
 import { formatDate, formatMoney, formatRange } from "~/lib/format";
@@ -445,13 +448,17 @@ function QuotationCard({
           {/* What it is for first — dates and rooms — then where it stands and who asked (the owner, 2026-12-08). */}
           <p className="text-ink-900 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-medium">
             <span>
-              {[
-                quotation.from && quotation.to ? formatRange(quotation.from, quotation.to) : null,
-                quotation.rooms ? `${quotation.rooms} ${quotation.rooms === 1 ? "room" : "rooms"}` : null,
-                quantityText(quotation.roomNights, quotation.roomDays),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {/* A quote for parking alone says spaces, not rooms (doc §3.9, 2026-12-10). */}
+              {spaces(
+                quotation.lines.length > 0 && quotation.lines.every((line) => line.category.kind === "PARKING"),
+                [
+                  quotation.from && quotation.to ? formatRange(quotation.from, quotation.to) : null,
+                  quotation.rooms ? `${quotation.rooms} ${quotation.rooms === 1 ? "room" : "rooms"}` : null,
+                  quantityText(quotation.roomNights, quotation.roomDays),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              )}
             </span>
             {earlier && <span className="bg-ink-50 text-ink-500 rounded-full px-2 py-0.5 text-[11px] font-medium">Earlier version</span>}
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${standing(quotation).style}`}>{standing(quotation).label}</span>
@@ -509,7 +516,7 @@ function QuotationCard({
                 <td className={`${td} whitespace-nowrap`}>
                   {formatRange(line.checkIn, line.checkOut)}
                   <span className="text-ink-500 block text-xs">
-                    {line.rooms} {line.rooms === 1 ? "room" : "rooms"} × {line.nights} {unitWord(line.per, line.nights)}
+                    {spaces(line.category.kind === "PARKING", `${line.rooms} ${line.rooms === 1 ? "room" : "rooms"}`)} × {line.nights} {unitWord(line.per, line.nights)}
                   </span>
                 </td>
                 {extra && (
@@ -526,7 +533,7 @@ function QuotationCard({
                 <td className={`${td} text-right whitespace-nowrap`}>
                   {formatMoney(line.totalCents + line.taxCents, quotation.currency)}
                   <span className="text-ink-500 block text-xs">
-                    {line.roomNights} {line.per === "DAY" ? "room-days" : "room-nights"}
+                    {line.roomNights} {spaces(line.category.kind === "PARKING", line.per === "DAY" ? "room-days" : "room-nights")}
                   </span>
                 </td>
               </tr>

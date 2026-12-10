@@ -12,6 +12,8 @@ export const roomingExtraFields = [
   { key: "nationality", label: "Nationality", placeholder: "e.g. Belgian" },
   { key: "passport", label: "Passport no.", placeholder: "" },
   { key: "email", label: "Email", placeholder: "Their own, active email — for check-in" },
+  // Parking (Ami, 2026-12-10): left empty when the guest has no car — never a missing detail.
+  { key: "car", label: "Car plate (parking)", placeholder: "Plate, if they park" },
 ] as const;
 
 export type RoomingExtraKey = (typeof roomingExtraFields)[number]["key"];
