@@ -2077,6 +2077,14 @@ model SalesRequest {
   rateCards          RateCard[]
   /// Services arranged for the client besides the rooms — transfers, a meeting room, catering (doc §4.15).
   services           ClientService[]
+  /// The services proposal page's own text, for all its services (doc §4.15, 2026-12-10): an opening
+  /// section (its heading, "The service" when empty, and text), notes shown once at the bottom as
+  /// [{ heading, points: string[] }] (Vehicles, Included, To book…), and whether to hide the total
+  /// We Lodge invoices.
+  servicesIntroTitle String?
+  servicesIntro      String?
+  servicesNotes      Json?
+  servicesHideTotal  Boolean               @default(false)
   /// The hotels' quotations for this request's group (doc §3.10).
   quotations         Quotation[]
   /// Binding offers to the client, made from their rate card answer (doc §4.11).

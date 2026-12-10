@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
+import { Prisma } from "generated/prisma";
 import { z } from "zod";
 
+import { notesOf } from "~/lib/client-services";
 import { CURRENCIES } from "~/lib/currency";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
@@ -64,6 +66,36 @@ export const clientServiceRouter = createTRPCRouter({
     const offer = await ctx.db.offer.findFirst({ where: { salesRequestId: input.salesRequestId, status: { not: "WITHDRAWN" } }, orderBy: { createdAt: "desc" }, select: { currency: true } });
     return offer?.currency ?? null;
   }),
+
+  /** The proposal page's own text: its opening, notes for all its services, and whether the total shows (doc §4.15). */
+  page: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(async ({ ctx, input }) => {
+    const request = await ctx.db.salesRequest.findUniqueOrThrow({ where: { id: input.salesRequestId }, select: { servicesIntroTitle: true, servicesIntro: true, servicesNotes: true, servicesHideTotal: true } });
+    return { introTitle: request.servicesIntroTitle, intro: request.servicesIntro, notes: notesOf(request.servicesNotes), hideTotal: request.servicesHideTotal };
+  }),
+
+  savePage: protectedProcedure
+    .input(
+      z.object({
+        salesRequestId: z.string(),
+        introTitle: z.string().trim().max(200).nullish(),
+        intro: z.string().trim().max(4000).nullish(),
+        notes: z.array(z.object({ heading: z.string().trim().max(120), points: z.array(z.string().trim().max(600)).max(30) })).max(12).optional(),
+        hideTotal: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const notes = input.notes === undefined ? undefined : notesOf(input.notes);
+      await ctx.db.salesRequest.update({
+        where: { id: input.salesRequestId },
+        data: {
+          ...(input.introTitle !== undefined ? { servicesIntroTitle: input.introTitle || null } : {}),
+          ...(input.intro !== undefined ? { servicesIntro: input.intro || null } : {}),
+          ...(notes !== undefined ? { servicesNotes: notes.length ? notes : Prisma.DbNull } : {}),
+          ...(input.hideTotal !== undefined ? { servicesHideTotal: input.hideTotal } : {}),
+        },
+      });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: input.salesRequestId, summary: "Services proposal page: opening, notes or total changed" });
+    }),
 
   /** Today's rate from one currency to another (ECB, doc §4.5) — what a service is priced at unless changed. */
   rate: protectedProcedure.input(z.object({ from: z.string(), to: z.string() })).query(async ({ input }) => {
@@ -165,7 +197,16 @@ export const clientServiceRouter = createTRPCRouter({
   proposal: protectedProcedure.input(z.object({ salesRequestId: z.string(), ids: z.array(z.string()).optional() })).query(async ({ ctx, input }) => {
     const request = await ctx.db.salesRequest.findUniqueOrThrow({
       where: { id: input.salesRequestId },
-      select: { id: true, client: { select: { name: true } }, contact: { select: { name: true } }, event: { select: { name: true } } },
+      select: {
+        id: true,
+        client: { select: { name: true } },
+        contact: { select: { name: true } },
+        event: { select: { name: true } },
+        servicesIntroTitle: true,
+        servicesIntro: true,
+        servicesNotes: true,
+        servicesHideTotal: true,
+      },
     });
     const services = await ctx.db.clientService.findMany({
       where: { salesRequestId: input.salesRequestId, ...(input.ids?.length ? { id: { in: input.ids } } : { status: { in: ["PROPOSED", "ACCEPTED"] } }) },
@@ -176,6 +217,10 @@ export const clientServiceRouter = createTRPCRouter({
       client: request.client.name,
       contact: request.contact?.name ?? null,
       event: request.event?.name ?? null,
+      introTitle: request.servicesIntroTitle,
+      intro: request.servicesIntro,
+      notes: notesOf(request.servicesNotes),
+      hideTotal: request.servicesHideTotal,
       services: services.map((service) => ({
         id: service.id,
         title: service.title,
