@@ -387,6 +387,11 @@ model RoomCategory {
   /// How many rooms/units of this type the property has in total.
   unitCount Int @default(0)
 
+  /// Rooms, or parking spaces (Ami, 2026-12-10: "how should we add parking"). Parking is
+  /// quoted, bought and sold like rooms — so the stock sheet shows spaces bought and sold —
+  /// but it is never a room: not counted as rooms, not on the rooming list, nobody sleeps there.
+  kind RoomKind @default(ROOM)
+
   /// Standard occupancy, in people.
   capacity Int @default(2)
 
@@ -1019,6 +1024,12 @@ model PropertyGroup {
   entries ScoutingEntry[]
 
   @@index([eventId])
+}
+
+/// What a room type is (doc §3.9): rooms to sleep in, or parking spaces.
+enum RoomKind {
+  ROOM
+  PARKING
 }
 
 /// What a room category's rate can include (doc §3.9).

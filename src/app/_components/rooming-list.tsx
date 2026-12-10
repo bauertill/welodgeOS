@@ -202,6 +202,7 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
             <h2 className="text-ink-900 text-xl font-medium">{property.name}</h2>
             {property.times && <p className="text-ink-500 text-[13px] font-light">{property.times}</p>}
           </div>
+          <ParkingLine parking={property.parking} />
           <div className="text-ink-500 hidden grid-cols-[13rem_1fr] gap-4 border-b border-ink-200 py-2 text-[11px] font-medium tracking-wide uppercase md:grid">
             <span>Room</span>
             <div className={lineGrid}>
@@ -422,6 +423,22 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
   );
 }
 
+/**
+ * Parking at a property (Ami, 2026-12-10): the spaces sold, the most cars on the list on one night
+ * — guests with a car plate — and the nights with more cars than spaces.
+ */
+function ParkingLine({ parking }: { parking: Property["parking"] }) {
+  if (!parking) return null;
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  return (
+    <p className={`mt-1 text-xs ${parking.over.length ? "font-medium text-[#b45309]" : "text-ink-500 font-light"}`}>
+      Parking: {plural(parking.spaces, "space")} booked · up to {plural(parking.cars, "car")} on the list a night
+      {parking.over.length > 0 &&
+        ` — more cars than spaces on ${plural(parking.over.length, "night")}, first ${formatDate(new Date(`${parking.over[0]!.night}T00:00:00Z`))} (${parking.over[0]!.cars} cars, ${parking.over[0]!.spaces} spaces)`}
+    </p>
+  );
+}
+
 function PropertySheet({ property, mode, rooming, fields }: { property: Property; mode: Mode; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const team = Boolean(mode.salesRequestId);
   const changes = property.rooms.flatMap((room) => room.stays).filter((stay) => stay.sinceSent).length;
@@ -432,6 +449,7 @@ function PropertySheet({ property, mode, rooming, fields }: { property: Property
         <div>
           <h2 className="text-ink-900 text-[16px] font-medium">{property.name}</h2>
           {property.times && <p className="text-ink-500 text-xs font-light">At the property: {property.times}</p>}
+          <ParkingLine parking={property.parking} />
           {team && (
             <p className="text-ink-500 mt-0.5 text-xs font-light">
               The property&rsquo;s master list{" "}
@@ -1116,6 +1134,7 @@ const fields: { key: Field; label: string; hint?: string; guess: RegExp | RegExp
   { key: "nationality", label: "Nationality", guess: /nationality|citizenship|country of/i },
   { key: "passport", label: "Passport no.", guess: /passport|id ?(no|number)|document/i },
   { key: "email", label: "Email", guess: /e-?mail/i },
+  { key: "car", label: "Car plate (parking)", guess: /plate|licen[cs]e|vehicle|^car\b|parking/i },
 ];
 
 /**

@@ -57,7 +57,8 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
   } as const;
   const [nights, stays, requests] = await Promise.all([
     db.roomNight.findMany({
-      where: { eventId, salesState: "SOLD", clientId: { not: null } },
+      // Rooms only — parking spaces are nobody's arrival (doc §3.9).
+      where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { kind: "ROOM" } } },
       select: { slotId: true, date: true, clientId: true, salesRequestId: true, client: { select: { name: true, shortName: true } }, slot: { select: room } },
     }),
     db.roomingStay.findMany({

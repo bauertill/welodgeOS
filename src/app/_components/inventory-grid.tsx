@@ -554,8 +554,9 @@ export function InventoryGrid({
     () => new Map(allProperties.flatMap((property) => property.categories.map((category) => [category.id, category.slots.map((slot) => slot.id)] as const))),
     [allProperties],
   );
+  // A hotel's rooms — its parking spaces are not rooms (doc §3.9), so "Select all rooms" leaves them out.
   const slotsOfProperty = useMemo(
-    () => new Map(allProperties.map((property) => [property.id, property.categories.flatMap((category) => category.slots.map((slot) => slot.id))] as const)),
+    () => new Map(allProperties.map((property) => [property.id, property.categories.filter((category) => category.kind !== "PARKING").flatMap((category) => category.slots.map((slot) => slot.id))] as const)),
     [allProperties],
   );
   // Which hotel and room type each room is — so the side panel can say what is selected, not only how many (Ami, 2026-11-09).
@@ -576,7 +577,7 @@ export function InventoryGrid({
   };
   // All of a property's rooms, before the empty ones are hidden — to say what its line holds.
   const roomsOf = useMemo(
-    () => new Map(allProperties.map((property) => [property.id, property.categories.reduce((sum, category) => sum + category.slots.length, 0)])),
+    () => new Map(allProperties.map((property) => [property.id, property.categories.reduce((sum, category) => sum + (category.kind === "PARKING" ? 0 : category.slots.length), 0)])),
     [allProperties],
   );
   const properties = useMemo(() => {
@@ -835,8 +836,9 @@ export function InventoryGrid({
   const freeByCategory = new Map(
     (available.data ?? []).map((row) => [row.categoryId, row.mostlyFree]),
   );
+  // Rooms only: a free parking space is not a room to offer (doc §3.9).
   const freeInProperty = (property: (typeof properties)[number]) =>
-    property.categories.reduce((sum, category) => sum + (freeByCategory.get(category.id) ?? 0), 0);
+    property.categories.reduce((sum, category) => sum + (category.kind === "PARKING" ? 0 : (freeByCategory.get(category.id) ?? 0)), 0);
 
   // A room type where nobody holds anything in view — no client, and nothing
   // secured from the supplier — is drawn blank (§5.4), so it says why rather
@@ -1224,12 +1226,14 @@ export function InventoryGrid({
                                   {category.name}
                                   <span className="text-ink-500 font-light">
                                     {available.data
-                                      ? ` · ${roomsAvailable(freeByCategory.get(category.id) ?? 0)}`
-                                      : ` · ${category.slots.length} rooms`}
+                                      ? ` · ${roomsAvailable(freeByCategory.get(category.id) ?? 0, category.kind)}`
+                                      : ` · ${category.slots.length} ${category.kind === "PARKING" ? "spaces" : "rooms"}`}
                                     {nothingSecured.has(category.id) && " · nothing secured"}
                                   </span>
                                 </button>
-                                <span className="text-ink-500 text-[11px] font-light">{(slotsOfCategory.get(category.id) ?? category.slots).length} rooms</span>
+                                <span className="text-ink-500 text-[11px] font-light">
+                                  {(slotsOfCategory.get(category.id) ?? category.slots).length} {category.kind === "PARKING" ? "parking spaces" : "rooms"}
+                                </span>
                                 {(slotsOfCategory.get(category.id)?.length ?? 0) > 0 && (
                                   <button
                                     type="button"
@@ -2076,10 +2080,11 @@ function Legend() {
   );
 }
 
-/** "25 rooms available" — always spelled out in full, so it cannot be misread. */
-function roomsAvailable(count: number) {
-  if (count === 0) return "No rooms available";
-  return `${count} ${count === 1 ? "room" : "rooms"} available`;
+/** "25 rooms available" — always spelled out in full, so it cannot be misread. Parking: "3 spaces available". */
+function roomsAvailable(count: number, kind?: "ROOM" | "PARKING") {
+  const [one, many] = kind === "PARKING" ? ["space", "spaces"] : ["room", "rooms"];
+  if (count === 0) return `No ${many} available`;
+  return `${count} ${count === 1 ? one : many} available`;
 }
 
 /** Beside a hotel's name — green when there is anything to offer. */

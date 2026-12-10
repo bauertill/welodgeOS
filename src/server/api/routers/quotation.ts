@@ -110,7 +110,7 @@ const quotationInput = z.object({
 const include = {
   lines: {
     orderBy: [{ position: "asc" }, { checkIn: "asc" }],
-    include: { category: { select: { id: true, name: true, unitCount: true } } },
+    include: { category: { select: { id: true, name: true, unitCount: true, kind: true } } },
   },
   payments: { orderBy: { position: "asc" } },
   cancellations: { orderBy: { position: "asc" } },

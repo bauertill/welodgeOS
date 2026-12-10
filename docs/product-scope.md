@@ -796,6 +796,17 @@ payments, cancellation, inclusions, conditions, how long it holds), exactly as t
 does: its rooms requested, blocked once the agreement is marked sent. Before either it shows the
 person what it will do and waits for their yes, and never invents a rate, a date or a term.
 
+**With the hotel** (the owner, 2026-12-10, on Ami's "Claude is telling me that it doesn't have
+access to add to the inventory on the provider side"). Claude can now record rooms — and parking
+spaces — **bought, on option or in negotiation** with the hotel (*supplier_rooms*): a room type,
+how many, the stay, the price per night we pay (in the event's currency unless said), until when
+an option holds, and the hotel's signed contract when there is one. The rooms are picked as the
+site would: those the move is allowed on every night, the ones already sold or blocked for a
+client first (so a short position is covered), then those on option. It runs as a **preview**
+first — which rooms, how many client nights it covers — shown to the person, and only after their
+yes for real, through the same rules, ledger and undo as the stock sheet. Asked for more rooms
+than can be bought on every night, it refuses and says how many can. Deleting stays the site's.
+
 **Selling rooms** (the owner, 2026-12-04: "we can sell rooms from the MCP, we might upload a
 contract that has sold rooms and the system should be able to do that"). Claude can now see what
 a sales request holds, by room type and state (*request_rooms*), and **sell rooms to its client**
@@ -1533,6 +1544,22 @@ Decluttering the map so our own pins stand out is a change made there, not here.
 > — groups, providers, property details and contracting details, per-event terms, the side
 > panel, room category rates and taxes, and the Google lookups. The Monday import is still
 > to be decided (§12).
+
+**Parking spaces** (Ami, 2026-12-10: "How should we add parking to quotation, inventory or
+contract? We don't necessarily link to rooms … but definitely we need it in the RL or in the
+contract"). A room type is either **rooms** or **parking spaces** (*What it is* on the room type,
+the property's page; Claude's *add_room_type* takes `kind: PARKING`). Room types already named
+*parking* became parking spaces when this was built. Parking is quoted, bought and sold exactly as
+rooms are — on a hotel's quotation (*3 spaces × 40 nights*, *space-nights*), on the stock sheet
+(selected, bought, blocked and sold like rooms), and by Claude — so the sheet shows how many
+spaces we bought and how many are sold to whom. But a parking space is **never a room**: on the
+sheet it is said in spaces (*5 parking spaces*, *1 space available*), it comes after the hotel's
+room types, and it is left out of the hotel's *rooms available* and *Select all rooms*; it is not
+on any rooming list, the Operations overview or inspections, and nobody is named in it. Money
+and the Position tab count it like any room type: it is bought and sold for real, on its own line.
+Parking sold to a client is tied to no room — the guests are often known only later; the
+rooming list checks it against the cars (§6.9). Parking offered on an offer is still its own
+charge line (§4.11), outside the stock; selling it from the parking stock is done on the sheet.
 
 **Room categories on the tab.** Opening a property's row shows its room categories as a
 table: the name, then its # of units, contract status and rooms still available, then
@@ -3974,8 +4001,8 @@ follow-up and the signing come next and are not built yet (§12).
   **payments** and the request's value, are listed on the offer, on the client's shared offer page
   and in the agreement — Schedule 2 *Additional Charges*, each in a sentence, and rows under the
   rooms in Schedule 2.1 — and are in the **contract's total** when it is signed. They are not
-  room-nights: nothing is requested, blocked or sold for them. Buying the parking from the hotel
-  is not yet tracked (§12).
+  room-nights: nothing is requested, blocked or sold for them. Parking bought from the hotel is
+  tracked as parking spaces (§3.9, 2026-12-10); a parking line here does not take spaces from it.
 - **No cancellation allowed** (the owner, 2026-12-01: "on an offer, we should be able to tick a
   box that says no cancellation allowed"): a tick box above the cancellation cut-offs. Ticked, the
   cut-offs go; the offer reads *Cancellation: none allowed*, the client's offer page *No
@@ -5587,9 +5614,14 @@ The note depends on the placeholder (the team, 2026-12-10):
   choose why the room is free.*
 
 **More about each guest, when the list needs it** (the owner, 2026-11-23). On the request's
-*Rooming list* tab, *Also ask for, per guest*: **gender, nationality, passport no., email** —
+*Rooming list* tab, *Also ask for, per guest*: **gender, nationality, passport no., email, car
+plate (parking)** —
 each ticked on for this client's list (some properties and countries need them; Japan asks for
-foreign guests' passport details). Ticked, each named guest in the sheet gets those boxes under
+foreign guests' passport details). **Car plate (parking)** (Ami, 2026-12-10) is left empty for a
+guest without a car and is never a missing detail; a guest with a plate is a car. Each property
+on the list then says **Parking: 2 spaces booked · up to 3 cars on the list a night**, in amber
+with the first night when there are more cars than parking spaces sold to the client there (the
+spaces sold from the parking stock, §3.9); Claude's rooming check says it too. Ticked, each named guest in the sheet gets those boxes under
 their name, on the team's list and the client's link alike; the Excel has a column for each,
 and reading the client's own sheet offers those columns to match too. A room used in turns —
 one team then another — gets one stay after the other. Each room says how many of its nights
@@ -6753,6 +6785,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.4 Quoted rates to pick from | **Built** (2026-12-09) | Under *We pay, per night*, the hotel's quoted rates for the event (not declined), the same room type first; a click fills in price and currency; all-in, taxes and fees on top included (2026-12-09) |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
+| §3.9 Parking spaces, rooming-list cars, Claude with the hotel | **Built** (2026-12-10) | A room type is rooms or parking spaces: quoted, bought and sold like rooms, said as spaces on quotations and the stock sheet, after the room types and out of the rooms available; off rooming lists, Operations and inspections. *Car plate (parking)* per guest on the rooming list when ticked, with spaces booked against the most cars a night, flagged when more. Claude records rooms or parking bought, on option or in negotiation (*supplier_rooms*, preview then for real). Not yet: a parking line on an offer taking spaces from the parking stock |
 | §6.9 Rooming list | **Built** (2026-11-23; reasons shape the lines after, TBC with its deadline 2026-12-10) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it. Built 2026-12-09: each guest's own arrival — airport, Flight No., Landing Time (in the hotel's Excel, read from a client's sheet, and through Claude); why a stay ends before the booking (guest change, empty a while, early check-out); placeholder names (TBC, Empty, Guest 2…) count as not named |
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |

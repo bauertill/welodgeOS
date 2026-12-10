@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { Button, Field, FormError, friendlyError, Input } from "~/app/_components/form";
+import { Button, Field, FormError, friendlyError, Input, Select } from "~/app/_components/form";
 import { InfoTip } from "~/app/_components/info-tip";
 import { WebsiteLink } from "~/app/_components/website-link";
 import { LocationPreview } from "~/app/_components/location-preview";
@@ -31,6 +31,7 @@ import { isHotelLike } from "~/lib/scouting";
 
 type Contact = { id: string; name: string; role: string | null; email: string | null; phone: string | null };
 type Category = {
+  kind?: "ROOM" | "PARKING";
   id: string;
   name: string;
   unitCount: number;
@@ -832,6 +833,7 @@ export function RoomCategoriesCard({ property, bare = false }: { property: Prope
                 <tr key={category.id}>
                   <Td>
                     <span className="font-medium">{category.name}</span>
+                    {category.kind === "PARKING" && <span className="bg-ink-50 text-ink-500 ml-2 rounded-full px-2 py-0.5 text-[11px]">Parking spaces</span>}
                     {category.notes && <span className="text-ink-500 block text-xs font-light">{category.notes}</span>}
                   </Td>
                   <Td>{category.unitCount || "—"}</Td>
@@ -919,6 +921,7 @@ function CategoryEditor({
     currency: category?.currency ?? "USD",
     size: category?.size ?? "",
     notes: category?.notes ?? "",
+    kind: category?.kind ?? (/parking/i.test(category?.name ?? "") ? "PARKING" : "ROOM"),
   });
   const [problem, setProblem] = useState<string | null>(null);
   const set = (key: keyof typeof draft, value: string) => setDraft((current) => ({ ...current, [key]: value }));
@@ -945,6 +948,7 @@ function CategoryEditor({
         name: draft.name,
         unitCount: Math.round(num(draft.unitCount) ?? 0),
         capacity: Math.max(1, Math.round(num(draft.capacity) ?? 2)),
+        kind: draft.kind as "ROOM" | "PARKING",
         bedConfiguration: hotel ? draft.bedConfiguration.trim() || undefined : undefined,
         bedrooms: hotel ? undefined : num(draft.bedrooms),
         bathrooms: hotel ? undefined : num(draft.bathrooms),
@@ -963,8 +967,15 @@ function CategoryEditor({
           <Field label="Name" className="sm:col-span-2">
             <Input value={draft.name} onChange={(e) => set("name", e.target.value)} placeholder="King Room" autoFocus />
           </Field>
-          <Field label={hotel ? "Rooms" : "Units"}>
+          <Field label={draft.kind === "PARKING" ? "Spaces" : hotel ? "Rooms" : "Units"}>
             <Input inputMode="numeric" value={draft.unitCount} onChange={(e) => set("unitCount", e.target.value)} placeholder="30" />
+          </Field>
+          {/* Parking is quoted, bought and sold like rooms, but is never a room (doc §3.9, 2026-12-10). */}
+          <Field label="What it is" hint="Parking spaces show on the stock sheet as spaces, never count as rooms and stay off the rooming list.">
+            <Select value={draft.kind} onChange={(e) => set("kind", e.target.value)}>
+              <option value="ROOM">Rooms</option>
+              <option value="PARKING">Parking spaces</option>
+            </Select>
           </Field>
           <Field label="Sleeps">
             <Input inputMode="numeric" value={draft.capacity} onChange={(e) => set("capacity", e.target.value)} />

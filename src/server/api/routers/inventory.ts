@@ -775,6 +775,7 @@ export const inventoryRouter = createTRPCRouter({
           categories: {
             id: string;
             name: string;
+            kind: "ROOM" | "PARKING";
             sortOrder: number;
             unitCount: number;
             /** The first night this category has inventory on. */
@@ -798,6 +799,7 @@ export const inventoryRouter = createTRPCRouter({
           category = {
             id: slot.category.id,
             name: slot.category.name,
+            kind: slot.category.kind,
             sortOrder: slot.category.sortOrder,
             unitCount: slot.category.unitCount,
             firstNight: null,
@@ -951,6 +953,92 @@ export const inventoryRouter = createTRPCRouter({
             });
           }
           return outcome;
+        },
+        { timeout: 60_000 },
+      ),
+    ),
+
+  /**
+   * Rooms of one room type with the hotel, for a stay (2026-12-10: Claude may record what was
+   * bought, held on option or is being negotiated — Ami: "it doesn't have access to add to the
+   * inventory on the provider side"). The rooms are picked here: those the move is allowed on for
+   * every night, the ones already sold or held for a client first (so a short position is covered),
+   * then those on option, then by number. With `preview`, nothing changes: it says which rooms
+   * would be taken. Otherwise through the same rules, ledger and undo as the stock sheet.
+   */
+  supplierRooms: protectedProcedure
+    .input(
+      z.object({
+        eventId: z.string(),
+        categoryId: z.string(),
+        rooms: z.number().int().min(1).max(2000),
+        checkIn: z.date(),
+        checkOut: z.date(),
+        action: z.enum(["BUY", "TAKE_OPTION", "START_NEGOTIATION"]),
+        optionExpiry: z.date().optional(),
+        buyPriceCents: z.number().int().min(0).optional(),
+        buyCurrency: z.string().length(3).optional(),
+        acquisitionContractId: z.string().optional(),
+        supplierRef: z.string().max(200).optional(),
+        preview: z.boolean().default(false),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.db.$transaction(
+        async (tx) => {
+          const nightCount = nightsBetween(input.checkIn, input.checkOut);
+          if (nightCount < 1) throw new TRPCError({ code: "BAD_REQUEST", message: "Check-out must be after check-in; check-out day is never a night." });
+          if (input.action === "TAKE_OPTION" && !input.optionExpiry) throw new TRPCError({ code: "BAD_REQUEST", message: "An option needs the date the hotel holds it until." });
+          if (input.action === "BUY" && input.buyPriceCents === undefined) throw new TRPCError({ code: "BAD_REQUEST", message: "Buying needs the price per night we pay." });
+          const { slots } = await listedSlots(tx, { eventId: input.eventId, categoryId: input.categoryId });
+          if (!slots.length) throw new TRPCError({ code: "BAD_REQUEST", message: "That room type has no rooms on this event: is its hotel on the event's Properties list, with a number of rooms?" });
+          const nights = await tx.roomNight.findMany({
+            where: { eventId: input.eventId, slotId: { in: slots.map((slot) => slot.id) }, date: { gte: input.checkIn, lt: input.checkOut } },
+            select: { slotId: true, acquisitionState: true, salesState: true },
+          });
+          const target = acquisitionTarget[input.action]!;
+          const fit = slots
+            .map((slot) => {
+              const own = nights.filter((night) => night.slotId === slot.id);
+              // A night not made yet has nothing with the hotel.
+              const states = [...own.map((night) => night.acquisitionState), ...(own.length < nightCount ? (["NONE"] as const) : [])];
+              return {
+                slot,
+                allowed: states.every((state) => allowedAcquisitionMoves[state].includes(target)),
+                forClient: own.filter((night) => night.salesState === "SOLD" || night.salesState === "BLOCKED").length,
+                onOption: own.filter((night) => night.acquisitionState === "OPTION").length,
+              };
+            })
+            .filter((one) => one.allowed)
+            .sort((a, b) => b.forClient - a.forClient || b.onOption - a.onOption || a.slot.slotNumber - b.slot.slotNumber);
+          const category = slots[0]!.category;
+          const word = category.kind === "PARKING" ? "spaces" : "rooms";
+          if (fit.length < input.rooms) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `Only ${fit.length} of the ${slots.length} ${word} of ${category.name} at ${category.property.name} can be ${input.action === "BUY" ? "bought" : input.action === "TAKE_OPTION" ? "put on option" : "put in negotiation"} for every night of that stay; ${input.rooms} were asked for. Add ${word} to the room type, or change the dates.`,
+            });
+          }
+          const picked = fit.slice(0, input.rooms);
+          const plan = {
+            hotel: category.property.name,
+            roomType: category.name,
+            [word]: picked.map((one) => one.slot.slotNumber),
+            coveringClientNights: picked.reduce((sum, one) => sum + one.forClient, 0),
+          };
+          if (input.preview) return { preview: true, ...plan, nights: 0 };
+          const outcome = await applyInventoryChange(tx, ctx.session.user.id, {
+            eventId: input.eventId,
+            slotIds: picked.map((one) => one.slot.id),
+            checkIn: input.checkIn,
+            checkOut: input.checkOut,
+            action: input.action,
+            ...(input.optionExpiry && { optionExpiry: input.optionExpiry }),
+            ...(input.buyPriceCents !== undefined && { buyPriceCents: input.buyPriceCents, buyCurrency: input.buyCurrency }),
+            ...(input.acquisitionContractId && { acquisitionContractId: input.acquisitionContractId }),
+            ...(input.supplierRef && { supplierRef: input.supplierRef }),
+          });
+          return { preview: false, ...plan, nights: outcome.nights };
         },
         { timeout: 60_000 },
       ),
@@ -1112,6 +1200,7 @@ export const inventoryRouter = createTRPCRouter({
             {
               id: string;
               name: string;
+              kind: "ROOM" | "PARKING";
               sortOrder: number;
               slots: Map<string, { id: string; slotNumber: number; unitNumber: string | null; empty: boolean }>;
             }
@@ -1147,6 +1236,8 @@ export const inventoryRouter = createTRPCRouter({
           category = {
             id: night.slot.categoryId,
             name: night.slot.category.name,
+            /** Parking spaces, not rooms (doc §3.9): said as spaces, after the rooms. */
+            kind: night.slot.category.kind,
             sortOrder: night.slot.category.sortOrder,
             slots: new Map(),
           };
@@ -1291,7 +1382,8 @@ export const inventoryRouter = createTRPCRouter({
               // rooms first, whatever was added after (like a meeting room)
               // last — rather than alphabetical, where "Meeting Room" sorts
               // ahead of "ROH" by letter alone.
-              .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+              // Parking spaces after every room type.
+              .sort((a, b) => Number(a.kind === "PARKING") - Number(b.kind === "PARKING") || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
           }))
           .sort((a, b) => a.name.localeCompare(b.name)),
         cells,

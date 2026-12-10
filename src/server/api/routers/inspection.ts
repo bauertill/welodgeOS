@@ -162,7 +162,7 @@ async function confirmationTasks(ctx: CallerCtx, eventId: string, propertyId: st
   ]);
   const [stays, firsts] = await Promise.all([
     db.roomingStay.findMany({ where: { removedAt: null, salesRequest: { eventId }, slot: { category: { propertyId } } }, select: { slotId: true, checkIn: true } }),
-    db.roomNight.groupBy({ by: ["slotId"], where: { eventId, slot: { category: { propertyId } }, OR: [{ acquisitionState: "BOUGHT" }, { salesState: "SOLD" }] }, _min: { date: true } }),
+    db.roomNight.groupBy({ by: ["slotId"], where: { eventId, slot: { category: { propertyId, kind: "ROOM" } }, OR: [{ acquisitionState: "BOUGHT" }, { salesState: "SOLD" }] }, _min: { date: true } }),
   ]);
   const days = new Map<string, number>();
   const withStays = new Set(stays.map((stay) => stay.slotId));
@@ -413,7 +413,8 @@ export const inspectionRouter = createTRPCRouter({
   overview: protectedProcedure.input(z.object({ eventId: z.string() })).query(async ({ ctx, input }) => {
     const nights = await ctx.db.roomNight.groupBy({
       by: ["slotId"],
-      where: { eventId: input.eventId, OR: [{ acquisitionState: "BOUGHT" }, { salesState: "SOLD" }] },
+      // Rooms only: a parking space is not inspected (doc §3.9).
+      where: { eventId: input.eventId, slot: { category: { kind: "ROOM" } }, OR: [{ acquisitionState: "BOUGHT" }, { salesState: "SOLD" }] },
       _min: { date: true },
     });
     const slots = nights.length
@@ -542,7 +543,7 @@ export const inspectionRouter = createTRPCRouter({
     ]);
     const held = await ctx.db.roomNight.groupBy({
       by: ["slotId"],
-      where: { eventId: input.eventId, slot: { category: { propertyId: input.propertyId } }, OR: [{ acquisitionState: "BOUGHT" }, { salesState: "SOLD" }] },
+      where: { eventId: input.eventId, slot: { category: { propertyId: input.propertyId, kind: "ROOM" } }, OR: [{ acquisitionState: "BOUGHT" }, { salesState: "SOLD" }] },
       _min: { date: true },
     });
     const slots = await ctx.db.roomSlot.findMany({

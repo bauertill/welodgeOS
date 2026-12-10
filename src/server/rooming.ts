@@ -104,9 +104,10 @@ export async function roomingList(db: Db, salesRequestId: string, options: { for
 /** One client's list at an event — every property, or one. */
 export async function roomingFor(db: Db, scope: { clientId: string; eventId: string }, { forClient, propertyId }: { forClient: boolean; propertyId?: string }) {
   const request = { clientId: scope.clientId, event: { id: scope.eventId } };
-  const [nights, stays, versions, deadlines] = await Promise.all([
+  const [nights, stays, versions, deadlines, parkingNights] = await Promise.all([
     db.roomNight.findMany({
-      where: { eventId: request.event.id, clientId: request.clientId, salesState: "SOLD", ...(propertyId && { slot: { category: { propertyId } } }) },
+      // Rooms only: parking spaces sold to the client are nobody's room (doc §3.9).
+      where: { eventId: request.event.id, clientId: request.clientId, salesState: "SOLD", slot: { category: { kind: "ROOM", ...(propertyId && { propertyId }) } } },
       select: {
         slotId: true,
         date: true,
@@ -127,6 +128,11 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
     db.roomingVersion.findMany({ where: { eventId: scope.eventId, ...(propertyId && { propertyId }) }, orderBy: { number: "desc" }, include: { sentBy: { select: { name: true, email: true } } } }),
     // Each hotel's rooming-list deadline: when a name still "to be confirmed" is due (2026-12-10).
     db.scoutingEntry.findMany({ where: { eventId: scope.eventId, roomingListDeadline: { not: null } }, select: { propertyId: true, roomingListDeadline: true } }),
+    // The parking spaces sold to the client, night by night — checked against the cars on the list (2026-12-10).
+    db.roomNight.findMany({
+      where: { eventId: scope.eventId, clientId: scope.clientId, salesState: "SOLD", slot: { category: { kind: "PARKING", ...(propertyId && { propertyId }) } } },
+      select: { date: true, slot: { select: { category: { select: { propertyId: true } } } } },
+    }),
   ]);
   const dueAt = new Map(deadlines.map((entry) => [entry.propertyId, dayKey(entry.roomingListDeadline!)]));
 
@@ -258,6 +264,12 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
     version: number | null;
     versions: { number: number; sentAt: Date; sentBy: string | null }[];
     rooms: Room[];
+    /**
+     * Parking (Ami, 2026-12-10): the spaces sold to the client here, the most cars on the list on
+     * one night (guests with a car plate), and the nights with more cars than spaces. Empty when
+     * neither is there.
+     */
+    parking: { spaces: number; cars: number; over: { night: string; cars: number; spaces: number }[] } | null;
   };
   const properties = new Map<string, PropertyList>();
   for (const entry of bySlot.values()) {
@@ -276,10 +288,29 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
           ? []
           : versions.filter((one) => one.propertyId === entry.propertyId).map((one) => ({ number: one.number, sentAt: one.sentAt, sentBy: one.sentBy ? (one.sentBy.name ?? one.sentBy.email) : null })),
         rooms: [],
+        parking: null,
       };
       properties.set(entry.propertyId, property);
     }
     property.rooms.push(entry.room);
+  }
+  for (const property of properties.values()) {
+    const spaces = new Map<string, number>();
+    for (const night of parkingNights) if (night.slot.category.propertyId === property.id) spaces.set(dayKey(night.date), (spaces.get(dayKey(night.date)) ?? 0) + 1);
+    const cars = new Map<string, number>();
+    for (const room of property.rooms)
+      for (const stay of room.stays) {
+        if (stay.removed) continue;
+        const count = stay.guests.filter((guest) => guest.car?.trim()).length;
+        if (!count) continue;
+        for (const night of eachNight(new Date(`${stay.checkIn}T00:00:00Z`), new Date(`${stay.checkOut}T00:00:00Z`))) cars.set(dayKey(night), (cars.get(dayKey(night)) ?? 0) + count);
+      }
+    if (!spaces.size && !cars.size) continue;
+    const over = [...cars]
+      .filter(([night, count]) => count > (spaces.get(night) ?? 0))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([night, count]) => ({ night, cars: count, spaces: spaces.get(night) ?? 0 }));
+    property.parking = { spaces: Math.max(0, ...spaces.values()), cars: Math.max(0, ...cars.values()), over };
   }
   const list = [...properties.values()].sort((a, b) => a.name.localeCompare(b.name));
   for (const property of list) property.rooms.sort((a, b) => a.slotNumber - b.slotNumber);
@@ -782,7 +813,7 @@ export async function applyImport(db: PrismaClient, salesRequestId: string, shee
  */
 export async function masterList(db: Db, eventId: string, propertyId: string) {
   const [clients, versions, property] = await Promise.all([
-    db.roomNight.findMany({ where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { propertyId } } }, select: { clientId: true }, distinct: ["clientId"] }),
+    db.roomNight.findMany({ where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { propertyId, kind: "ROOM" } } }, select: { clientId: true }, distinct: ["clientId"] }),
     db.roomingVersion.findMany({ where: { eventId, propertyId }, orderBy: { number: "desc" }, include: { sentBy: { select: { name: true, email: true } } } }),
     db.property.findUniqueOrThrow({ where: { id: propertyId }, select: { id: true, name: true, checkInTime: true, checkOutTime: true } }),
   ]);
@@ -936,7 +967,7 @@ export async function submitList(tx: Prisma.TransactionClient, salesRequestId: s
 export async function roomingOverview(db: Db, eventId: string, today: string) {
   const [nights, stays, versions, submissions, requests, entries] = await Promise.all([
     db.roomNight.findMany({
-      where: { eventId, salesState: "SOLD", clientId: { not: null } },
+      where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { kind: "ROOM" } } },
       select: { slotId: true, date: true, clientId: true, slot: { select: { slotNumber: true, unitNumber: true, category: { select: { name: true, property: { select: { id: true, name: true, type: true } } } } } } },
     }),
     db.roomingStay.findMany({
