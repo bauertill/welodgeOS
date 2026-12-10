@@ -104,7 +104,7 @@ export async function roomingList(db: Db, salesRequestId: string, options: { for
 /** One client's list at an event — every property, or one. */
 export async function roomingFor(db: Db, scope: { clientId: string; eventId: string }, { forClient, propertyId }: { forClient: boolean; propertyId?: string }) {
   const request = { clientId: scope.clientId, event: { id: scope.eventId } };
-  const [nights, stays, versions] = await Promise.all([
+  const [nights, stays, versions, deadlines] = await Promise.all([
     db.roomNight.findMany({
       where: { eventId: request.event.id, clientId: request.clientId, salesState: "SOLD", ...(propertyId && { slot: { category: { propertyId } } }) },
       select: {
@@ -125,7 +125,10 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
       include: { changedBy: { select: { name: true, email: true } } },
     }),
     db.roomingVersion.findMany({ where: { eventId: scope.eventId, ...(propertyId && { propertyId }) }, orderBy: { number: "desc" }, include: { sentBy: { select: { name: true, email: true } } } }),
+    // Each hotel's rooming-list deadline: when a name still "to be confirmed" is due (2026-12-10).
+    db.scoutingEntry.findMany({ where: { eventId: scope.eventId, roomingListDeadline: { not: null } }, select: { propertyId: true, roomingListDeadline: true } }),
   ]);
+  const dueAt = new Map(deadlines.map((entry) => [entry.propertyId, dayKey(entry.roomingListDeadline!)]));
 
   type Room = {
     slotId: string;
@@ -138,6 +141,8 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
     booked: { checkIn: string; checkOut: string }[];
     nights: number;
     named: number;
+    /** The hotel's rooming-list deadline: when names still "to be confirmed" are due. */
+    namesDue: string | null;
     stays: {
       id: string;
       checkIn: string;
@@ -172,6 +177,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
           booked: [],
           nights: 0,
           named: 0,
+          namesDue: dueAt.get(property.id) ?? null,
           stays: [],
         },
         dates: [],

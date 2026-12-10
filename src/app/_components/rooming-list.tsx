@@ -7,7 +7,7 @@ import { Popup } from "~/app/_components/popup";
 import { Card } from "~/app/_components/ui";
 import { parseDay } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
-import { arrivalOf, changeCount, endsEarly, isExtraKey, isPlaceholderName, travelFields, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason, type TravelKey } from "~/lib/rooming";
+import { arrivalOf, changeCount, endsEarly, isExtraKey, isNamed, isPlaceholderName, isToBeConfirmed, travelFields, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason, type TravelKey } from "~/lib/rooming";
 import { cellDate, cellText, readSheetFile, type Cell, type ReadSheet } from "~/lib/sheet-read";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
@@ -159,7 +159,7 @@ type ExtraField = (typeof roomingExtraFields)[number];
  */
 function ClientRoomingView({ properties, rooming, fields, onUpload }: { properties: Property[]; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[]; onUpload: () => void }) {
   const rooms = properties.flatMap((property) => property.rooms);
-  const done = rooms.filter((room) => room.named >= room.nights).length;
+  const done = rooms.filter(roomDone).length;
   const asked = rooms.flatMap((room) => room.stays).filter((stay) => stay.extraNights > 0);
   if (!properties.length) return <p className="text-ink-500 py-10 text-center text-sm font-light">Your rooms will show here once they are confirmed.</p>;
   return (
@@ -227,7 +227,7 @@ const lineGrid = "md:grid md:grid-cols-[minmax(11rem,1.3fr)_minmax(11rem,1.3fr)_
 
 function ClientRoom({ room, rooming, fields }: { room: Room; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const free = freeStretch(room);
-  const full = room.named >= room.nights;
+  const full = roomDone(room);
   return (
     <div className="border-ink-200/70 grid gap-x-4 gap-y-2 border-b py-3 md:grid-cols-[13rem_1fr]">
       <div className="flex items-start gap-2.5">
@@ -244,11 +244,15 @@ function ClientRoom({ room, rooming, fields }: { room: Room; rooming: ReturnType
         </div>
       </div>
       <div className="space-y-2">
-        {inOrder(room, free).map((line) =>
-          line.stay ? (
+        {inOrder(room, free, false).map((line) =>
+          line.band ? (
+            <p key={`band-${line.band.kind}-${line.band.from}`} className={`rounded-lg border px-3 py-2 text-[13px] ${bandTone(line.band)}`}>
+              {bandText(line.band, room, false)}
+            </p>
+          ) : line.stay ? (
             <ClientLine key={line.stay.id} room={room} stay={line.stay} rooming={rooming} fields={fields} />
           ) : (
-            <ClientLine key={`new-${line.start.checkIn}`} room={room} start={line.start} rooming={rooming} fields={fields} />
+            <ClientLine key={`new-${line.at}`} room={room} start={line.start} rooming={rooming} fields={fields} />
           ),
         )}
       </div>
@@ -305,7 +309,24 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
     <div data-stay={rowId} onBlur={onBlur} className={`grid grid-cols-2 gap-2 ${lineGrid} ${stay ? "" : "opacity-90"}`}>
       <div className="col-span-2 md:col-span-1">
         <label className={label}>Guest</label>
-        <input value={draft.names[0] ?? ""} onChange={(e) => setName(0, e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} placeholder={stay ? "" : "Full name"} aria-label="Guest" className={box} />
+        <div className="flex gap-1">
+          <input value={draft.names[0] ?? ""} onChange={(e) => setName(0, e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} placeholder={stay ? "" : "Full name"} aria-label="Guest" className={box} />
+          {/* Someone is coming, the name follows (the team, 2026-12-10). */}
+          {!draft.names[0]?.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = { ...draft, names: draft.names.map((one, i) => (i === 0 ? "TBC" : one)) };
+                setDraft(next);
+                save(next);
+              }}
+              title="Someone will stay — the name follows"
+              className="border-ink-200 text-ink-700 hover:border-brand-300 hover:text-brand-700 shrink-0 rounded-lg border bg-white px-2 text-[12px] font-medium"
+            >
+              TBC
+            </button>
+          )}
+        </div>
         {details(0)}
       </div>
       <div className="col-span-2 md:col-span-1">
@@ -360,7 +381,7 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
         {state === "saving" ? (
           <span className="text-ink-400 text-xs">Saving…</span>
         ) : dirty ? (
-          <button type="button" onClick={save} className="text-brand-700 text-xs font-medium hover:underline">
+          <button type="button" onClick={() => save()} className="text-brand-700 text-xs font-medium hover:underline">
             Save
           </button>
         ) : state === "saved" && stay ? (
@@ -382,7 +403,15 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
         )}
       </div>
       {!nobody(draft.names) && <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} className="col-span-2 md:col-span-6" team={false} />}
-      {nobody(draft.names) && <p className="col-span-2 text-xs text-[#8a4b00] md:col-span-6">{nobodyNote(draft.names, false)}</p>}
+      {nobody(draft.names) &&
+        (() => {
+          const note = nobodyNote(draft.names, false, room.namesDue);
+          return (
+            <p className="col-span-2 text-xs md:col-span-6">
+              <span className={noteClass(note.warn)}>{note.text}</span>
+            </p>
+          );
+        })()}
       {(problem ?? extra) && (
         <p className={`col-span-2 text-xs md:col-span-6 ${problem ? "text-[#c03654]" : "text-[#2a4f9c]"}`}>
           {problem ??
@@ -614,18 +643,66 @@ function ClientRooms({ salesRequestId, rooms, fields }: { salesRequestId: string
 }
 
 /**
- * A room's lines in date order (the owner, 2026-11-23): its stays and the
- * empty line for its next free nights, earliest first.
+ * What the reason on a stay that leaves early says about the room after it (the team,
+ * 2026-12-10), shown as a line of its own between the guests:
+ * - EARLY_DEPARTURE: no one after — the room stays empty to the booking's end;
+ * - GAP: empty until the next guest checks in (`to` is null until that guest is on the list);
+ * - CHANGE: one guest leaves and another comes in the same day — the team arranges a cleaning
+ *   (`to` is null when "another guest comes in" was chosen and they are not on the list yet).
  */
-function inOrder(room: Room, free: { checkIn: string; checkOut: string } | null) {
-  const lines: ({ stay: Stay; start?: undefined; at: string } | { stay?: undefined; start: { checkIn: string; checkOut: string }; at: string })[] = room.stays.map((stay) => ({ stay, at: stay.checkIn }));
-  if (free) lines.push({ start: free, at: free.checkIn });
-  return lines.sort((a, b) => a.at.localeCompare(b.at));
+type Band = { kind: "EARLY_DEPARTURE" | "GAP" | "CHANGE"; from: string; to: string | null };
+
+function bandsOf(room: Room): Band[] {
+  const live = room.stays.filter((stay) => !stay.removed);
+  const bands: Band[] = [];
+  for (const stay of live) {
+    if (!stay.guests.some(isNamed)) continue;
+    const run = room.booked.find((one) => one.checkIn <= stay.checkIn && stay.checkIn < one.checkOut);
+    const next = live.filter((other) => other.id !== stay.id && other.checkIn >= stay.checkOut && (!run || other.checkIn < run.checkOut)).sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
+    if (next?.checkIn === stay.checkOut) {
+      // The same people staying on (a stay split in two) need no cleaning.
+      const same = next.guests.map(name).sort().join("|") === stay.guests.map(name).sort().join("|");
+      if (!same) bands.push({ kind: "CHANGE", from: stay.checkOut, to: stay.checkOut });
+      continue;
+    }
+    if (!run || stay.checkOut >= run.checkOut) continue;
+    if (stay.endReason === "EARLY_DEPARTURE") bands.push({ kind: "EARLY_DEPARTURE", from: stay.checkOut, to: next?.checkIn ?? run.checkOut });
+    else if (stay.endReason === "GAP") bands.push({ kind: "GAP", from: stay.checkOut, to: next?.checkIn ?? null });
+    else if (stay.endReason === "NEXT_GUEST") bands.push({ kind: "CHANGE", from: stay.checkOut, to: null });
+  }
+  return bands;
 }
 
-/** The first stretch of a room's booked nights nobody is in yet — what a new row starts as. */
+/** Nights the list leaves empty on purpose — after an early check-out, or between guests. */
+const nightsBetween = (from: string, to: string) => Math.max(0, Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 864e5));
+const emptyOnPurpose = (room: Room) => bandsOf(room).reduce((sum, band) => sum + (band.kind !== "CHANGE" && band.to ? nightsBetween(band.from, band.to) : 0), 0);
+/** Every night named, or left empty on purpose. */
+const roomDone = (room: Room) => room.named + emptyOnPurpose(room) >= room.nights;
+
+type Line =
+  | { stay: Stay; start?: undefined; band?: undefined; at: string; rank: number }
+  | { stay?: undefined; start: { checkIn: string; checkOut: string }; band?: undefined; at: string; rank: number }
+  | { stay?: undefined; start?: undefined; band: Band; at: string; rank: number };
+
+/**
+ * A room's lines in date order (the owner, 2026-11-23): its stays, what happens
+ * between them, and the empty line for its next free nights, earliest first.
+ */
+function inOrder(room: Room, free: { checkIn: string; checkOut: string } | null, team: boolean) {
+  const bands = bandsOf(room);
+  const lines: Line[] = room.stays.map((stay) => ({ stay, at: stay.checkIn, rank: 1 }));
+  // After "empty a while", the next guest's dates are the client's to give: the line starts blank.
+  const waiting = free && bands.some((band) => band.kind === "GAP" && !band.to && band.from === free.checkIn);
+  if (free) lines.push({ start: waiting ? { checkIn: "", checkOut: free.checkOut } : free, at: free.checkIn, rank: 1 });
+  // A guest change is the team's to clean; the client sees it only while the next guest is not on the list.
+  for (const band of bands) if (team || band.kind !== "CHANGE" || !band.to) lines.push({ band, at: band.from, rank: 0 });
+  return lines.sort((a, b) => a.at.localeCompare(b.at) || a.rank - b.rank);
+}
+
+/** The first stretch of a room's booked nights nobody is in yet — what a new row starts as. Nights left empty on purpose are not free. */
 function freeStretch(room: Room) {
-  const taken = room.stays.filter((stay) => !stay.removed);
+  const taken: { checkIn: string; checkOut: string }[] = room.stays.filter((stay) => !stay.removed);
+  for (const band of bandsOf(room)) if (band.kind !== "CHANGE" && band.to) taken.push({ checkIn: band.from, checkOut: band.to });
   for (const booked of room.booked) {
     let night = parseDay(booked.checkIn);
     const end = parseDay(booked.checkOut);
@@ -642,10 +719,32 @@ function freeStretch(room: Room) {
   return null;
 }
 
+/** What a band says (2026-12-10). */
+function bandText(band: Band, room: Room, team: boolean) {
+  const day = (key: string) => formatDate(parseDay(key));
+  const end = room.booked.find((one) => one.checkIn <= band.from && band.from <= one.checkOut)?.checkOut;
+  if (band.kind === "EARLY_DEPARTURE")
+    return team
+      ? `Early check-out — the room stays empty ${range(band.from, band.to!)}.`
+      : `Early check-out — no one stays from ${day(band.from)}. This room remains available to you until ${day(band.to!)}. Someone coming after all? Change the answer above.`;
+  if (band.kind === "GAP")
+    return band.to
+      ? `Room empty ${range(band.from, band.to)} — then the next guest.`
+      : team
+        ? `Room empty from ${day(band.from)} until the next guest — not on the list yet.`
+        : `Room empty from ${day(band.from)} — when does the next guest check in? Put their name and dates on the line below${end ? ` (the booking runs to ${day(end)})` : ""}.`;
+  return team
+    ? `🧹 Guest change on ${day(band.from)} — arrange a guest-change cleaning.${band.to ? "" : " The next guest is not on the list yet."}`
+    : `Guest change on ${day(band.from)} — add the next guest on the line below.`;
+}
+
+const bandTone = (band: Band) => (band.kind === "CHANGE" ? "border-[#bcd0f5] bg-[#f1f6ff] text-[#2a4f9c]" : "border-ink-300 bg-ink-50 text-ink-700 border-dashed");
+
 function RoomRows({ room, columns, team, rooming, fields }: { room: Room; columns: number; team: boolean; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const free = freeStretch(room);
-  const full = room.named >= room.nights;
-  const unused = room.nights - room.named;
+  const empty = emptyOnPurpose(room);
+  const full = room.named + empty >= room.nights;
+  const unused = room.nights - room.named - empty;
   const roomCell = (
     <td className="bg-white px-3 py-2 align-top" style={{ minWidth: "15rem" }}>
       <div className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
@@ -655,21 +754,28 @@ function RoomRows({ room, columns, team, rooming, fields }: { room: Room; column
       <p className="text-ink-400 text-[11px] font-light whitespace-nowrap">
         {team ? "our room" : "room"} {room.slotNumber} · sleeps {room.capacity} ·{" "}
         <span className={full ? "text-[#0a7a47]" : room.named > 0 ? "text-[#8a5a00]" : ""}>
-          {full ? "✓ all named" : room.named > 0 ? `${unused} night${unused === 1 ? "" : "s"} not used` : `${room.nights} nights to name`}
+          {full ? (empty ? `✓ done · ${empty} night${empty === 1 ? "" : "s"} left empty` : "✓ all named") : room.named > 0 ? `${unused} night${unused === 1 ? "" : "s"} not used` : `${room.nights} nights to name`}
         </span>
       </p>
       <p className="text-ink-400 text-[11px] font-light">Booked {room.booked.map((booked) => range(booked.checkIn, booked.checkOut)).join(", ")}</p>
     </td>
   );
   const blank = <td className="bg-white" />;
-  const lines = inOrder(room, free);
+  const lines = inOrder(room, free, team);
   return (
     <>
       {lines.map((line, index) =>
-        line.stay ? (
+        line.band ? (
+          <tr key={`band-${line.band.kind}-${line.band.from}`} className={index === lines.length - 1 ? "border-ink-200/60 border-b" : ""}>
+            {index === 0 ? roomCell : <td className="bg-white" />}
+            <td colSpan={columns + 4} className="px-2 py-1">
+              <p className={`rounded-md border px-2 py-1 text-xs ${bandTone(line.band)}`}>{bandText(line.band, room, true)}</p>
+            </td>
+          </tr>
+        ) : line.stay ? (
           <SheetRow key={line.stay.id} room={room} stay={line.stay} columns={columns} team={team} rooming={rooming} fields={fields} lead={index === 0 ? roomCell : blank} last={index === lines.length - 1} />
         ) : (
-          <SheetRow key={`new-${line.start.checkIn}`} room={room} start={line.start} columns={columns} team={team} rooming={rooming} fields={fields} lead={index === 0 ? roomCell : blank} last={index === lines.length - 1} />
+          <SheetRow key={`new-${line.at}`} room={room} start={line.start} columns={columns} team={team} rooming={rooming} fields={fields} lead={index === 0 ? roomCell : blank} last={index === lines.length - 1} />
         ),
       )}
     </>
@@ -722,19 +828,23 @@ function useStayDraft({
   const removed = stay?.removed ?? false;
   const rowId = stay?.id ?? `new-${room.slotId}`;
 
-  const save = () => {
-    if (!dirty || removed) return;
-    const guests = draft.names
-      .map((full, i) => ({ ...splitName(full), ...Object.fromEntries(Object.entries(draft.details[i] ?? {}).filter(([, value]) => value)) }))
+  const save = (next: typeof draft = draft) => {
+    if (JSON.stringify(next) === key || removed) return;
+    const guests = next.names
+      .map((full, i) => ({ ...splitName(full), ...Object.fromEntries(Object.entries(next.details[i] ?? {}).filter(([, value]) => value)) }))
       .filter((guest) => guest.firstName || guest.lastName);
     if (!guests.length) {
       if (stay) setProblem("Give at least one name — or take them out with ×.");
       return;
     }
+    if (!next.checkIn || !next.checkOut) {
+      setProblem("Give the dates they check in and out.");
+      return;
+    }
     setState("saving");
     setProblem(null);
     rooming
-      .save({ id: stay?.id, slotId: room.slotId, checkIn: draft.checkIn, checkOut: draft.checkOut, guests, endReason: endsEarly(room, { id: stay?.id, ...draft }) ? draft.endReason || null : null, notes: draft.notes })
+      .save({ id: stay?.id, slotId: room.slotId, checkIn: next.checkIn, checkOut: next.checkOut, guests, endReason: endsEarly(room, { id: stay?.id, ...next }) ? next.endReason || null : null, notes: next.notes })
       .then(() => setState("saved"))
       .catch((error: unknown) => {
         setState("idle");
@@ -863,7 +973,7 @@ function SheetRow({
           {state === "saving" ? (
             <span className="text-ink-400 px-1 text-xs">Saving…</span>
           ) : dirty && !removed ? (
-            <button type="button" onClick={save} className="text-brand-700 px-1 text-xs font-medium hover:underline">
+            <button type="button" onClick={() => save()} className="text-brand-700 px-1 text-xs font-medium hover:underline">
               Save
             </button>
           ) : state === "saved" && stay ? (
@@ -890,7 +1000,10 @@ function SheetRow({
           <td className="bg-white" />
           <td colSpan={columns + 4} className="px-3 pb-2 text-xs">
             {!placeholder && <EndReasonPicker room={room} stay={stay} draft={draft} setDraft={setDraft} team={team} />}
-            {placeholder && <p className="mb-1 font-medium text-[#8a4b00]">{nobodyNote(draft.names, team)}</p>}
+            {placeholder && (() => {
+              const note = nobodyNote(draft.names, team, room.namesDue);
+              return <p className={`mb-1 font-medium ${noteClass(note.warn)}`}>{note.text}</p>;
+            })()}
             {message &&
               (problem ? (
                 <p className="text-[#c03654]">{message}</p>
@@ -907,10 +1020,27 @@ function SheetRow({
 
 /** Only "TBC", "Empty" and the like typed as names: nobody (the owner, 2026-12-09). */
 const nobody = (names: string[]) => names.some((one) => one.trim()) && names.filter((one) => one.trim()).every(isPlaceholderName);
-const nobodyNote = (names: string[], team: boolean) =>
-  `“${names.find((one) => one.trim())!.trim()}” is not a guest's name — these nights count as not named yet. ${
-    team ? "To leave the room free, take this row out (×) and say why on the stay before it." : "To leave the room free, take this row out (×) and tell us why on the stay before it."
-  }`;
+/**
+ * What a placeholder name gets (the team, 2026-12-10): "TBC" and the like — a guest whose
+ * name follows — show when it is due, by the hotel's rooming-list deadline; "Empty" and the
+ * like say how to leave the room free instead.
+ */
+const nobodyNote = (names: string[], team: boolean, due: string | null) => {
+  const typed = names.find((one) => one.trim())!.trim();
+  if (names.filter((one) => one.trim()).some(isToBeConfirmed)) {
+    const day = due ? formatDate(parseDay(due)) : null;
+    const late = due ? due < new Date().toISOString().slice(0, 10) : false;
+    if (team) return { warn: true, text: `Name to be confirmed — ${day ? `the hotel's rooming-list deadline ${late ? "was" : "is"} ${day}` : "no rooming-list deadline set for this hotel"}. These nights count as not named yet.` };
+    return { warn: true, text: day ? (late ? `Name to be confirmed — it was due ${day}. Please give it as soon as you can.` : `Name to be confirmed — please give it by ${day}.`) : "Name to be confirmed — please give it as soon as you know it: the hotel needs every name before arrival." };
+  }
+  return {
+    warn: false,
+    text: team
+      ? `“${typed}” is not a guest's name — these nights count as not named. To leave the room free, take this row out (×) and give the reason on the stay before it.`
+      : `“${typed}” isn't a guest's name. If no one stays in the room, remove this line (×) and, on the guest above, choose why the room is free.`,
+  };
+};
+const noteClass = (warn: boolean) => (warn ? "inline-block rounded-md border border-[#f5c27a] bg-[#fff8ec] px-2 py-1 font-medium text-[#8a4b00]" : "text-[#8a4b00]");
 
 /**
  * When a stay leaves before the room's booking ends and no one follows straight on, why

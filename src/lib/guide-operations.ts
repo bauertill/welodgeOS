@@ -131,9 +131,11 @@ export const operationsSections: GuideSection[] = [
       "**Extension requests are yellow**: on the list, and in the hotel's Excel, bold with an *Extension* note — the extra nights still to be confirmed.",
       "**Arriving is per guest**: under each name, **Airport**, **Flight No.** and **Landing Time** — guests sharing a room may fly in apart. The flight number above all: with it we can follow a delay.",
       "**Leaving before the booking ends?** The row asks why: *another guest comes in*, *the room stays empty for a while first*, or *early check-out — no one after*. No need for a made-up \"Empty\" guest any more. Early check-outs show on the Overview for us to follow up.",
-      "**\"TBC\", \"Empty\", \"Guest 2\" are not guests.** Typed as a name, the row shows a note and its nights count as **not named** — in the counts, on the Overview and in the hotel's Excel (*To be named*). Real names only.",
+      "**The answer shapes the room's next lines.** *Another guest comes in*: the next line starts that day. *Empty for a while*: the next line waits for its check-in date, and the gap shows as *Room empty 30 Jun – 14 Jul*. *Early check-out*: no blank line, just *the room stays empty to the booking's end*. Nights left empty this way count as done on the list (*✓ done · 10 nights left empty*).",
+      "**🧹 Guest change on a date** (blue, on our list): one guest leaves and another arrives that day in the same room. Arrange a guest-change cleaning.",
+      "**\"TBC\", \"Empty\", \"Guest 2\" are not guests.** Typed as a name, its nights count as **not named**: in the counts, on the Overview and in the hotel's Excel (*To be named*). A **TBC** tells the client when the name is due (the hotel's rooming-list deadline), and the client's list has a **TBC** button for it. An *Empty* is told to take the line out and give the reason on the stay above.",
     ],
-    keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version extension extra nights yellow notification",
+    keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version extension extra nights yellow notification tbc empty guest change cleaning early check-out gap",
   },
   {
     id: "pre-inspections",

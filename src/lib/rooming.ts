@@ -87,6 +87,16 @@ export function isPlaceholderName(name: string) {
   if (!words || PLACEHOLDER_PHRASE.test(words) || PLACEHOLDER_WORDS.has(words.replace(/ /g, ""))) return true;
   return words.split(" ").every((word) => PLACEHOLDER_WORDS.has(word) || /^x+$/.test(word) || /^\d+$/.test(word) || /^\?+$/.test(word));
 }
+/**
+ * A placeholder that means "someone will come, the name follows" — "TBC", "to be advised",
+ * "Guest TBA" — as against "Empty" or "Vacant", which mean no one (the team, 2026-12-10: a TBC
+ * shows the client when the name is due).
+ */
+const TO_CONFIRM = /\b(tb[cadn]|to be (confirmed|advised|announced|named|defined|determined|decided)|to follow|not (yet )?(known|named|confirmed)|pending|unknown|unnamed|noname)\b/;
+export function isToBeConfirmed(name: string) {
+  const text = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return isPlaceholderName(name) && TO_CONFIRM.test(text);
+}
 /** A guest who is a person — not "TBC", "Empty" or a blank. */
 export const isNamed = (guest: { firstName: string; lastName: string }) => !isPlaceholderName(guestName(guest));
 export const namedGuests = <G extends { firstName: string; lastName: string }>(guests: G[]) => guests.filter(isNamed);
