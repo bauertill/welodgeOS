@@ -2088,6 +2088,9 @@ model SalesRequest {
   servicesIntro      String?
   servicesNotes      Json?
   servicesHideTotal  Boolean               @default(false)
+  /// The client's link to the services proposal, /services/<token>, no sign-in (2026-12-10).
+  /// Empty: not shared. Always shows the proposal as it is now.
+  servicesShareToken String?               @unique
   /// The hotels' quotations for this request's group (doc §3.10).
   quotations         Quotation[]
   /// Binding offers to the client, made from their rate card answer (doc §4.11).

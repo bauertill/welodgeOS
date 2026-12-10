@@ -305,7 +305,7 @@ export const guideSections: GuideSection[] = [
       "Choose the **supplier**: one of the event's contractors, one of its properties (a hotel's meeting room or parking), or type a name.",
       "From a contractor, pick **Start from their quote**: its lines and prices come in. Type a **markup** (15%) to price the client from it; change any client price by hand.",
       "Add the text for the client (when, for whom, what is included), then **Add service**.",
-      "**Mark as proposed**, then **Proposal for the client →**: print it or save it as a PDF and send it. When they answer, click **Client accepted** or **Client declined**.",
+      "**Mark as proposed**, then send it: **Client link** makes a link and copies it, to paste in your email (the client opens it without signing in, and always sees the latest version). Or open **Proposal for the client →** and save it as a PDF. When they answer, click **Client accepted** or **Client declined**.",
     ],
     points: [
       "The proposal shows the client's prices only. What the supplier charges us and our margin never appear on it.",

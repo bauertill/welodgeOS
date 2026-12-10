@@ -998,6 +998,18 @@ export function welodgeServer(person: Person, headers: Headers) {
   );
 
   tool(
+    "share_services_proposal",
+    "The client's link to a sales request's services proposal (no sign-in; always the proposal as it is now, never our costs or margin). Only when the person says to share it.",
+    { salesRequestId: z.string() },
+    write,
+    async ({ salesRequestId }) => {
+      const { token } = await caller.clientService.share({ salesRequestId });
+      const host = headers.get("x-forwarded-host") ?? headers.get("host") ?? "os.welodge.net";
+      return { clientLink: `https://${host}/services/${token}` };
+    },
+  );
+
+  tool(
     "set_service_status",
     "Where a service stands with the client: DRAFT (not shown to them), PROPOSED (on the proposal sent), ACCEPTED or DECLINED. Accepting an option of a choice declines the other options. Accepted services we sell count in the cost analysis and the margin.",
     { id: z.string(), status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]) },
