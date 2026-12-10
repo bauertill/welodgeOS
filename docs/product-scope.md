@@ -2876,6 +2876,11 @@ box that showed it. One exception keeps the record honest: when a night passes t
 **different client** (a cancelled sale taken by someone else), the previous client's
 reference, price, deadline, manager and notes do not carry over to the new one.
 
+**A price showing in the box is always applied** (Ami, 2026-12-10: extending a block of parking
+at 18 a night was refused for having no price, though 18 was in the box). The box starts with the
+price the selected nights share; when the dates are then stretched past them in the panel, the
+added nights take that price too. Nights that already have it are unchanged by it.
+
 **Different rates for different dates.** A stay often has a pre rate, the event rate and a
 post rate. Wherever a change takes a price per night — buying, an option, negotiating,
 requesting, blocking, selling, re-pricing — *Different rates for different dates* turns

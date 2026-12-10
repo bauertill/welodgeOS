@@ -436,12 +436,17 @@ export function InventorySidePanel({
     </p>
   );
   const nullableDay = (value: string | null | undefined) => (value === undefined ? undefined : value === null ? null : parseDay(value));
-  /** A price and its currency: sent only when either changed, and cleared together. */
-  const price = (side: "buy" | "sell", amount: string, currency: string, startAmount: string, startCurrency: string) => {
+  /**
+   * A price and its currency, cleared together. A price in the box is always sent, even unchanged:
+   * the dates may have been stretched past the nights selected, and the new nights need it too —
+   * left out, they were refused for having no price (Ami, 2026-12-10, extending a block of parking
+   * already at 18). Nights that have it already are unchanged by it. An empty box sends nothing,
+   * unless it was emptied on purpose.
+   */
+  const price = (side: "buy" | "sell", amount: string, currency: string, startAmount: string, _startCurrency: string) => {
     const cents = side === "buy" ? "buyPriceCents" : "sellPriceCents";
     const code = side === "buy" ? "buyCurrency" : "sellCurrency";
-    if (amount.trim() === startAmount.trim() && (!amount.trim() || currency === (startCurrency || currency))) return {};
-    if (!amount.trim()) return { [cents]: null };
+    if (!amount.trim()) return startAmount.trim() ? { [cents]: null } : {};
     return { [cents]: Math.round(Number(amount) * 100), [code]: currency };
   };
   /** What a box says while the selected nights differ on it. */
