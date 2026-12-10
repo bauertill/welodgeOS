@@ -671,11 +671,22 @@ model ClientService {
   /// The contractor's quote it was priced from, if any.
   quote          ContractorQuote? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   quoteId        String?
-  /// Both prices are in it: the supplier's and the client's.
+  /// The client's currency: what they pay is in it.
   currency       String
+  /// The supplier's currency, when it is another (a quote in BRL, sold in USD — the owner,
+  /// 2026-12-10). Empty: the supplier is paid in the client's currency.
+  supplierCurrency String?
+  /// How many of the client's currency one unit of the supplier's is worth, set when the service is
+  /// priced (today's rate by default, or the one we will pay at), so the margin stays what it was
+  /// worked out at. Empty when both are in one currency.
+  exchangeRate   Float?
   /// Written into the client's agreement, with the rooms (the owner, 2026-12-10: "optional, it can
   /// go into the agreement, not always"). Only for a service we sell, in the offer's currency.
   inAgreement    Boolean          @default(false)
+  /// Services with the same choice on a request are options the client chooses one of, like
+  /// "Group B": car or van (the owner, 2026-12-10). Never added together; accepting one declines
+  /// the others. Empty for a service on its own.
+  choice         String?
   /// What the client is told: when, for whom, what is included.
   description    String?
   /// For us only: never on the client's proposal.

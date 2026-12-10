@@ -8,6 +8,7 @@ import { createCaller } from "~/server/api/root";
 import { actingVia } from "~/server/audit";
 import { db } from "~/server/db";
 import { OFFER_PAGE_TEMPLATE } from "~/lib/offer-page-template";
+import { rateOf, serviceTotals, withMarkup } from "~/lib/client-services";
 
 /**
  * What Claude can do in WeLodge OS (doc §2.10), as the person who connected
@@ -868,23 +869,28 @@ export function welodgeServer(person: Person, headers: Headers) {
     read,
     async ({ salesRequestId }) =>
       (await caller.clientService.list({ salesRequestId })).map((service) => {
-        const price = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
-        const cost = service.lines.reduce((sum, line) => sum + line.quantity * line.costCents, 0);
+        const rate = rateOf(service);
+        const totals = serviceTotals(service.lines, service.payment, rate);
         return {
           id: service.id,
           title: service.title,
           payment: service.payment,
           status: service.status,
           inAgreement: service.inAgreement,
+          choice: service.choice,
           supplier: service.contractor ? { contractorId: service.contractor.id, name: service.contractor.name } : service.property ? { propertyId: service.property.id, name: service.property.name } : service.supplierName,
           fromQuote: service.quote?.title ?? null,
-          currency: service.currency,
+          clientCurrency: service.currency,
+          supplierCurrency: service.supplierCurrency ?? service.currency,
+          exchangeRate: service.supplierCurrency ? rate : null,
           description: service.description,
           notes: service.notes,
           lines: service.lines.map((line) => ({ description: line.description, unit: line.unit, quantity: line.quantity, supplierPrice: line.costCents / 100, clientPrice: line.priceCents / 100 })),
-          clientTotal: price / 100,
-          supplierTotal: cost / 100,
-          margin: service.payment === "THROUGH_US" ? (price - cost) / 100 : null,
+          clientTotal: totals.priceCents / 100,
+          supplierTotal: totals.costCents / 100,
+          supplierTotalInClientCurrency: totals.costInClientCents / 100,
+          margin: service.payment === "THROUGH_US" ? totals.marginCents / 100 : null,
+          marginPercent: service.payment === "THROUGH_US" && totals.costInClientCents ? Math.round((totals.marginCents / totals.costInClientCents) * 1000) / 10 : null,
         };
       }),
   );
@@ -901,7 +907,9 @@ export function welodgeServer(person: Person, headers: Headers) {
       quoteId: z.string().optional(),
       propertyId: z.string().optional(),
       supplierName: z.string().max(200).optional(),
-      currency: z.string().length(3).optional().describe("Left out with a quoteId, the quote's"),
+      currency: z.string().length(3).optional().describe("The client's currency. Left out with a quoteId, the quote's"),
+      supplierCurrency: z.string().length(3).optional().describe("The supplier's currency when it is not the client's (a quote in BRL sold in USD). Left out with a quoteId, the quote's"),
+      exchangeRate: z.number().positive().optional().describe("Client currency per 1 unit of the supplier's, e.g. 0.18 for BRL→USD. Left out, today's European Central Bank rate. The margin is worked out at it and kept."),
       markupPercent: z.number().min(-100).max(1000).optional().describe("Sets each line's client price from its supplier price, e.g. 15"),
       lines: z
         .array(
@@ -920,15 +928,18 @@ export function welodgeServer(person: Person, headers: Headers) {
       description: z.string().max(4000).optional().describe("For the client: when, for whom, what is included — shown on the proposal"),
       notes: z.string().max(4000).optional().describe("For us only"),
       inAgreement: z.boolean().default(false),
+      choice: z.string().max(120).optional().describe("For options the client chooses ONE of (e.g. 'Group B': car or van): give each option its own service with the same choice. They are shown as 'choose one' and never added together; accepting one declines the others."),
       status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]).optional(),
     },
     write,
-    async ({ markupPercent, lines: given, status, currency: givenCurrency, ...service }) => {
+    async ({ markupPercent, lines: given, status, currency: givenCurrency, supplierCurrency: givenSupplier, exchangeRate: givenRate, ...service }) => {
       let lines = given;
       let currency = givenCurrency;
-      if (service.quoteId && (!lines || !currency)) {
+      let supplierCurrency = givenSupplier;
+      if (service.quoteId && (!lines || !currency || !supplierCurrency)) {
         const quote = await db.contractorQuote.findUnique({ where: { id: service.quoteId }, include: { lines: { orderBy: { position: "asc" } } } });
         if (!quote) throw new Error("That quote was not found.");
+        supplierCurrency ??= quote.currency;
         currency ??= quote.currency;
         lines ??= quote.lines.length
           ? quote.lines.map((line) => ({ description: line.description, unit: line.unit ?? undefined, quantity: line.quantity, supplierPrice: line.unitPriceCents / 100 }))
@@ -936,23 +947,38 @@ export function welodgeServer(person: Person, headers: Headers) {
       }
       if (!lines?.length) throw new Error("Give the lines, or a quoteId to copy them from.");
       if (!currency) throw new Error("Give the currency, or a quoteId to take it from.");
+      // A supplier in another currency: today's rate unless one is given.
+      const twoCurrencies = service.payment === "THROUGH_US" && Boolean(supplierCurrency) && supplierCurrency !== currency;
+      const rate = twoCurrencies ? (givenRate ?? (await caller.clientService.rate({ from: supplierCurrency!, to: currency }))?.rate) : 1;
+      if (!rate) throw new Error(`No rate from ${supplierCurrency} to ${currency} today: give exchangeRate.`);
       const saved = await caller.clientService.save({
         ...service,
         currency,
+        supplierCurrency: twoCurrencies ? supplierCurrency : null,
+        exchangeRate: twoCurrencies ? rate : null,
         lines: lines.map((line) => {
           const costCents = Math.round(line.supplierPrice * 100);
-          const priceCents = line.clientPrice !== undefined ? Math.round(line.clientPrice * 100) : markupPercent !== undefined ? Math.round(costCents * (1 + markupPercent / 100)) : costCents;
+          const priceCents = line.clientPrice !== undefined ? Math.round(line.clientPrice * 100) : withMarkup(costCents, markupPercent ?? 0, rate);
           return { description: line.description, unit: line.unit, quantity: line.quantity, costCents, priceCents };
         }),
       });
       if (status && status !== saved.status) await caller.clientService.setStatus({ id: saved.id, status });
-      return { serviceId: saved.id, status: status ?? saved.status, link: `/sales/${service.salesRequestId}#services` };
+      const totals = serviceTotals(saved.lines, service.payment, rate);
+      return {
+        serviceId: saved.id,
+        status: status ?? saved.status,
+        clientTotal: `${totals.priceCents / 100} ${currency}`,
+        supplierTotal: `${totals.costCents / 100} ${twoCurrencies ? supplierCurrency : currency}`,
+        ...(twoCurrencies ? { rate: `1 ${supplierCurrency} = ${rate} ${currency}` } : {}),
+        margin: service.payment === "THROUGH_US" ? `${totals.marginCents / 100} ${currency}` : null,
+        link: `/sales/${service.salesRequestId}#services`,
+      };
     },
   );
 
   tool(
     "set_service_status",
-    "Where a service stands with the client: DRAFT (not shown to them), PROPOSED (on the proposal sent), ACCEPTED or DECLINED. Accepted services we sell count in the cost analysis and the margin.",
+    "Where a service stands with the client: DRAFT (not shown to them), PROPOSED (on the proposal sent), ACCEPTED or DECLINED. Accepting an option of a choice declines the other options. Accepted services we sell count in the cost analysis and the margin.",
     { id: z.string(), status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]) },
     write,
     async (input) => {

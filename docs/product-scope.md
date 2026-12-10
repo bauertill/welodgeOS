@@ -4742,7 +4742,8 @@ Each sales request has a **Services** tab, between Cost analysis and Contracting
   *per person*, *per hour*, *once*, or any other). It also has two prices for one unit: what the
   supplier charges (**We pay**) and what the client pays (**Client price**). When the client pays
   the supplier, there is only the supplier's price.
-- **One currency** for both prices.
+- **Two currencies when needed**: the client's (what they pay) and the supplier's (their quote's),
+  for example a quote in BRL sold in USD. See *Two currencies* below.
 - **Text for the client** (when, for whom, what is included), shown on the proposal.
 - **Our notes**, never shown to the client.
 
@@ -4751,9 +4752,10 @@ on the contractor's page (§3.11). The client's service is then made from it on 
 with our markup. One quote can price services for several clients.
 
 **Pricing from a contractor's quote.** When the supplier is a contractor, *Start from their quote*
-copies that quote's lines, prices and currency into the service. A quote with no lines comes in as
-one line *once*, at its amount. A **markup** in percent sets every client price from the supplier
-price: 367.50 at 15% gives 422.63. Each client price can still be changed by hand. The service
+copies that quote's lines and prices into the service, and its currency as the supplier's. A quote
+with no lines comes in as one line *once*, at its amount. A **markup** in percent sets every client
+price from the supplier price (converted at the rate first, when the currencies differ): 367.50 at
+15% gives 422.63. Each client price can still be changed by hand. The service
 remembers the quote it came from.
 
 **On the tab**, each service shows:
@@ -4761,8 +4763,34 @@ remembers the quote it came from.
 - the client's total;
 - for a service we sell, what we pay and our margin, in money and percent.
 
+**Two currencies** (the owner, 2026-12-10: "it would be nice to see the amount in each currency and
+know the exact margin we make when we make an offer"). When the supplier quotes in another currency
+than the client pays in, the service has both: *Client's currency* and *Supplier's currency*, with
+the **exchange rate** between them (*1 BRL = 0.18 USD*). The rate starts at the day's European
+Central Bank rate (§4.5) and can be changed to the rate we will pay at. It is kept with the service,
+so the margin stays what it was worked out at and does not move with the market.
+- Each line shows what we pay in the supplier's currency, and under it the same in the client's.
+- The service shows the supplier's total in their currency (and in the client's), the client's
+  total, and our margin in the client's currency, in money and percent, with the rate used.
+- The client's proposal, the agreement and the cost analysis show only the client's currency.
+- In the President's Briefing the cost counts in the supplier's currency and the margin in the
+  client's, both then in US dollars.
+- A service the client pays to the supplier directly has one currency: the supplier's.
+
 Accepted services we sell are added up at the top, per currency, with their margin. Amounts in
 different currencies are never added together.
+
+**Options the client chooses between** (the owner, 2026-12-10). Sometimes the client chooses one
+of several: Group B travels by car **or** by van. Each option is its own service, and they share a
+name in *One of several options*, for example *Group B*. Then:
+- on the tab they sit together under *Group B — 2 options, the client chooses one*, each titled
+  *Option 1 —*, *Option 2 —* in the order added;
+- on the proposal they are announced *Group B — 2 options, choose one*, as a room offer's options
+  are (§4.11), and never added together: the total We Lodge invoices says *plus the option chosen
+  for Group B* until the client chooses;
+- *Client chose this* accepts that option and declines the others in one step, recorded in the
+  History;
+- an option goes into the agreement, the cost analysis and the Briefing's margin only once chosen.
 
 **Where a service stands with the client:**
 
@@ -4794,7 +4822,8 @@ however"). A service we sell can be ticked *Put it in the client's agreement*. T
 - when the agreement is signed, or vouched for by an admin, the service is marked accepted, and the
   contract registered from the offer carries the total with the service in it.
 
-Only a proposed or accepted service goes in, and only in the agreement's own currency: a service in
+Only a proposed or accepted service goes in (an option of a choice only once the client has chosen
+it), and only in the agreement's own currency: a service in
 another currency is left out, with a warning on its card, until both are in one currency. A service
 the client pays to the supplier directly is never in our agreement. Not ticked, a service stays on
 its own proposal, as before.
@@ -6638,7 +6667,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
 | §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive; offers and proposals from one standard template, the room offer's look (2026-12-10) |
 | §4.14 Cost analysis | **Built** (2026-12-08, stage 1 of 4) | Sales request › Cost analysis: sections per agreement from the nights sold, charges, taxes, payments paid/outstanding, signed-vs-now note, rooms not under an agreement, grand total; saved versions with what changed; client link per version, printable to PDF. Additionals, the property (buying) side and the end-of-event summary are not built |
-| §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; a printable proposal at the client's prices; optionally in the agreement (Schedules 2 and 2.1, its total and payments); accepted ones in the cost analysis and the Briefing's revenue and margin; Claude can list, add and update them. Not yet: supplier contracts on accept |
+| §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; options the client chooses one of (never added together; choosing one declines the others); a printable proposal at the client's prices; optionally in the agreement (Schedules 2 and 2.1, its total and payments); accepted ones in the cost analysis and the Briefing's revenue and margin; Claude can list, add and update them. Not yet: supplier contracts on accept |
 | §4.12.1 Staggered lease scenarios | **Built** (2026-11-24, staging) | A second scenario type beside move-in waves; settings and reservation list kept with the scenario; CSV upload checked line by line, *Use original list*, *Reset everything*; the reference's calculation in one tested module (the seed's figures held by tests); editor with the *Edit numbers* panel and safe autosave; read-only provider's link, dark mode, Letter print; *Decron – OBS staggered lease, 60 units* made by the migration |
 | §4.12 Stagger Planner, revised reference | **Built** (2026-11-20; 2-beds back on staging 2026-11-23) | Studio, 1-bed and 2-bed (scenarios without 2-beds take a 0 share and the default rate); defaults 20/60/20 at $4,000/$4,500/$5,500; the day-by-day chart, its tooltip and the single-block option removed; *Rental periods* first with *Wave N* rows and a legend; new story, three figures, two notes; title *Decron Apartments OBS*; *Save as PDF* (print) with the two-page Letter layout |
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "generated/prisma";
+import { rateOf, serviceTotals } from "~/lib/client-services";
 
 import { addDays, today } from "~/lib/dates";
 import { missingTerms, paymentAmount, withTaxes } from "~/lib/finance";
@@ -97,7 +98,7 @@ export async function presidentsBriefing(db: PrismaClient) {
     // Services the client accepted and pays us for (doc §4.15): they count in revenue, cost and margin.
     db.clientService.findMany({
       where: { payment: "THROUGH_US", status: "ACCEPTED" },
-      select: { salesRequestId: true, currency: true, salesRequest: { select: { eventId: true } }, lines: { select: { quantity: true, costCents: true, priceCents: true } } },
+      select: { salesRequestId: true, currency: true, supplierCurrency: true, exchangeRate: true, salesRequest: { select: { eventId: true } }, lines: { select: { quantity: true, costCents: true, priceCents: true } } },
     }),
   ]);
 
@@ -109,14 +110,18 @@ export async function presidentsBriefing(db: PrismaClient) {
   const serviceByEvent = new Map<string, ServiceMoney>();
   const serviceMarginByRequest = new Map<string, Money[]>();
   for (const service of services) {
-    const price = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
-    const cost = service.lines.reduce((sum, line) => sum + line.quantity * line.costCents, 0);
-    const money = (cents: number): Money[] => [{ currency: service.currency, cents }];
-    serviceMarginByRequest.set(service.salesRequestId, sumMoney([serviceMarginByRequest.get(service.salesRequestId) ?? [], money(price - cost)]));
+    // The supplier's cost is in their currency; the margin in the client's, at the rate it was priced at.
+    const totals = serviceTotals(service.lines, "THROUGH_US", rateOf(service));
+    const money = (cents: number, currency = service.currency): Money[] => [{ currency, cents }];
+    serviceMarginByRequest.set(service.salesRequestId, sumMoney([serviceMarginByRequest.get(service.salesRequestId) ?? [], money(totals.marginCents)]));
     const eventId = service.salesRequest.eventId;
     if (!eventId) continue;
     const was = serviceByEvent.get(eventId) ?? { revenue: [], cost: [], margin: [] };
-    serviceByEvent.set(eventId, { revenue: sumMoney([was.revenue, money(price)]), cost: sumMoney([was.cost, money(cost)]), margin: sumMoney([was.margin, money(price - cost)]) });
+    serviceByEvent.set(eventId, {
+      revenue: sumMoney([was.revenue, money(totals.priceCents)]),
+      cost: sumMoney([was.cost, money(totals.costCents, service.supplierCurrency ?? service.currency)]),
+      margin: sumMoney([was.margin, money(totals.marginCents)]),
+    });
   }
 
   /**
