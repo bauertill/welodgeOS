@@ -4795,6 +4795,19 @@ name in *One of several options*, for example *Group B*. Then:
   History;
 - an option goes into the agreement, the cost analysis and the Briefing's margin only once chosen.
 
+**A heading over several services** (the owner, 2026-12-10: "there should be one service, and
+then under the service there should be options"). Services can share a *Heading on the proposal*,
+for example *Airport transfers GIG ⇄ Othon Palace Copacabana*. On the proposal the heading shows
+once, larger, and its services follow under it; each is then named by what is its own (*Group A — 3
+passengers with luggage*), and an option by its vehicle alone (*Group B · Option 1 — Car*, the
+choice's name up to its dash). On the tab they sit under the same heading, in the order added, a
+choice's options together.
+
+**Simpler tables.** When every line of a service is one of something, its table on the proposal has
+two columns, as on the PDF offers: the line and its price, headed with the unit (*Price per trip*),
+and a total when there is more than one line. Otherwise it shows quantity, unit, price each and
+subtotal.
+
 **Where a service stands with the client:**
 
 | Status | Meaning |
@@ -6683,7 +6696,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.12 Stagger Planner | **Built** (2026-11-19) | Sales › Stagger planner: scenarios listed, made, copied, renamed, archived; the editor saves as you go and refuses to overwrite a colleague's newer save; a read-only, unindexed owner's link (on/off, replaced); the reference page's sums in one tested module; Decron – OBS 50 units made by the migration |
 | §4.13 Artifacts | **Built** (2026-11-24; live 2026-12-02) | Sales › Artifacts: pages saved by Claude through the connector (save, read, list, share) or uploaded as HTML; each served walled off; client link at /p/… (on/off, replaced, noindex); every replaced page kept as a version, viewable and put back; archive; offers and proposals from one standard template, the room offer's look (2026-12-10) |
 | §4.14 Cost analysis | **Built** (2026-12-08, stage 1 of 4) | Sales request › Cost analysis: sections per agreement from the nights sold, charges, taxes, payments paid/outstanding, signed-vs-now note, rooms not under an agreement, grand total; saved versions with what changed; client link per version, printable to PDF. Additionals, the property (buying) side and the end-of-event summary are not built |
-| §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; options the client chooses one of (never added together; choosing one declines the others); the proposal's own opening and notes for all services, and a hidden total when wanted; a printable proposal at the client's prices; optionally in the agreement (Schedules 2 and 2.1, its total and payments); accepted ones in the cost analysis and the Briefing's revenue and margin; Claude can list, add and update them. Not yet: supplier contracts on accept |
+| §4.15 Services besides the rooms | **Built** (2026-12-10) | A Services tab on each sales request: transfers, meeting rooms, parking, catering from a contractor (priced from its quote), a property or any supplier; sold through us with a markup, or paid by the client to the supplier directly; draft / proposed / accepted / declined; options the client chooses one of (never added together; choosing one declines the others); a heading over several services; the proposal's own opening and notes for all services, and a hidden total when wanted; a printable proposal at the client's prices; optionally in the agreement (Schedules 2 and 2.1, its total and payments); accepted ones in the cost analysis and the Briefing's revenue and margin; Claude can list, add and update them. Not yet: supplier contracts on accept |
 | §4.12.1 Staggered lease scenarios | **Built** (2026-11-24, staging) | A second scenario type beside move-in waves; settings and reservation list kept with the scenario; CSV upload checked line by line, *Use original list*, *Reset everything*; the reference's calculation in one tested module (the seed's figures held by tests); editor with the *Edit numbers* panel and safe autosave; read-only provider's link, dark mode, Letter print; *Decron – OBS staggered lease, 60 units* made by the migration |
 | §4.12 Stagger Planner, revised reference | **Built** (2026-11-20; 2-beds back on staging 2026-11-23) | Studio, 1-bed and 2-bed (scenarios without 2-beds take a 0 share and the default rate); defaults 20/60/20 at $4,000/$4,500/$5,500; the day-by-day chart, its tooltip and the single-block option removed; *Rental periods* first with *Wave N* rows and a legend; new story, three figures, two notes; title *Decron Apartments OBS*; *Save as PDF* (print) with the two-page Letter layout |
 | §4.11 Client fills in contracting details by link | **Built** | Company details, signatories and contact persons; lands on the request and in its history; can be sent again; switched off or replaced by a rep. No email is sent — the rep sends the link; also asked on the rate card straight after the client sends their request, and reminded there until given (2026-10-14) |
