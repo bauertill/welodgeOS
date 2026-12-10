@@ -14,6 +14,8 @@ import { trimRooms } from "~/server/room-count";
 import { diffFields, logAudit, logFieldChanges } from "~/server/audit";
 import { deliverImmediate, notify } from "~/server/notify";
 import { isHotelLike } from "~/lib/scouting";
+import { FILE_LINK_MESSAGE, isFileLink, isStoredLink, STORED_PREFIX } from "~/lib/file-link";
+import { deleteStored } from "~/server/files";
 
 /**
  * A room category. Hotels fill in `bedConfiguration`; apartments fill in
@@ -398,7 +400,7 @@ export const propertyRouter = createTRPCRouter({
         include: {
           ...detail,
           scoutingEntries: { include: { event: true, _count: { select: { quotations: true } } } },
-          _count: { select: { contracts: true, photos: true, contractors: true, siteVisitUnits: true } },
+          _count: { select: { contracts: true, photos: true, contractors: true, siteVisitUnits: true, documents: true } },
         },
       });
       if (!property) return null;
@@ -967,6 +969,76 @@ export const propertyRouter = createTRPCRouter({
       });
       await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: category.propertyId, summary: `Room category removed: ${category.name}` });
     }),
+
+  // --- Documents (doc §3.14, 2026-12-10) ----------------------------------------
+
+  /** Its documents — our old proposals, what it sent us — the newest first. */
+  documents: protectedProcedure.input(z.object({ propertyId: z.string() })).query(({ ctx, input }) =>
+    ctx.db.propertyDocument.findMany({
+      where: { propertyId: input.propertyId },
+      orderBy: { createdAt: "desc" },
+      include: { addedBy: { select: { id: true, name: true, email: true } }, event: { select: { id: true, name: true } } },
+    }),
+  ),
+
+  addDocument: protectedProcedure
+    .input(
+      z.object({
+        propertyId: z.string(),
+        kind: z.enum(["OUR_PROPOSAL", "THEIR_PROPOSAL", "PROPERTY_INFO", "OTHER"]),
+        url: z
+          .string()
+          .trim()
+          .min(1, FILE_LINK_MESSAGE)
+          .max(2000)
+          .transform((url) => (isStoredLink(url) || /^https?:\/\//i.test(url) ? url : `https://${url}`))
+          .refine(isFileLink, FILE_LINK_MESSAGE),
+        name: z.string().trim().min(1, "Give it a name.").max(300),
+        note: z.string().trim().max(2000).optional(),
+        eventId: z.string().nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const document = await ctx.db.propertyDocument.create({
+        data: { propertyId: input.propertyId, kind: input.kind, url: input.url, name: input.name, note: input.note || null, eventId: input.eventId ?? null, addedById: ctx.session.user.id },
+      });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: `Document added: ${input.name}` });
+      return document;
+    }),
+
+  updateDocument: protectedProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        kind: z.enum(["OUR_PROPOSAL", "THEIR_PROPOSAL", "PROPERTY_INFO", "OTHER"]),
+        name: z.string().trim().min(1, "Give it a name.").max(300),
+        note: z.string().trim().max(2000).optional(),
+        eventId: z.string().nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const document = await ctx.db.propertyDocument.update({
+        where: { id: input.id },
+        data: { kind: input.kind, name: input.name, note: input.note || null, eventId: input.eventId ?? null },
+      });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: document.propertyId, summary: `Document changed: ${document.name}` });
+      return document;
+    }),
+
+  /** Take a document off; an uploaded file is deleted from the store too. */
+  removeDocument: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const document = await ctx.db.propertyDocument.delete({ where: { id: input.id } });
+    if (isStoredLink(document.url)) {
+      const fileId = document.url.slice(STORED_PREFIX.length).split("/")[0] ?? "";
+      const still = await ctx.db.propertyDocument.count({ where: { url: { startsWith: `${STORED_PREFIX}${fileId}/` } } });
+      const file = still ? null : await ctx.db.storedFile.findUnique({ where: { id: fileId } });
+      if (file) {
+        await ctx.db.storedFile.delete({ where: { id: file.id } });
+        await deleteStored([file.pathname]);
+      }
+    }
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: document.propertyId, summary: `Document removed: ${document.name}` });
+  }),
 
   remove: protectedProcedure
     .input(z.object({ id: z.string() }))

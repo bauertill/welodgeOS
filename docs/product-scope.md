@@ -2447,6 +2447,43 @@ links as its files), shows it, and on a yes posts it, "— via Claude" in the Lo
 the link that opens it. It can read an event's reports and correct one. A file attached in the
 chat cannot be uploaded through Claude — add it on the site with *Edit*.
 
+### 3.14 Documents on a property
+
+> **Built** (2026-12-10). Asked by the team: "can you add a field in OS where we can upload files
+> to a property? Specifically, there isn't a means to add old proposals of ours, or documents
+> that a property may share regarding either proposals or property info."
+
+Each property page has a **Documents** tab, beside Quotations and Contracts, for the papers
+that are not a quotation (§3.10) or a contract (§7) but are worth keeping with the property.
+
+- **Adding.** *+ Add documents* opens a popup. Choose files or drop them in (several at once,
+  up to 100 MB each), or paste a link to one kept elsewhere (Google Drive, Dropbox) with a
+  name. Each document gets:
+  - **what it is**: one of the four kinds below;
+  - **the event**, if it belongs to one, chosen from the events the property is on;
+  - **a note**, if you want one. For example: "sent for the 2024 edition, declined on price".
+
+  When the property is on only one event, that event is chosen already.
+- **What a document can be.** Documents are listed under four headings, newest first:
+
+  | Heading | What goes there |
+  | --- | --- |
+  | Our proposals | Proposals we sent the property |
+  | Their proposals & offers | Proposals or offers the property sent us |
+  | Property information | Fact sheets, floor plans, brochures, policies |
+  | Other | Anything else worth keeping |
+- **Each row** shows the name (click to open it), the event, the note, and who added it and
+  when.
+  - *Edit* changes the name, the kind, the event or the note. The file itself is not replaced:
+    to replace it, add the new file and remove the old one.
+  - *×* removes the document. An uploaded file is then deleted from the file store. A pasted
+    link only leaves the list.
+- **Where the files are kept.** Uploaded files go into the site's private file store, the same
+  one as a quotation's or a contract's file (§2.8). They open only for someone signed in.
+- **History.** Adding, changing and removing a document are recorded in the property's Log.
+- **Not built.** Claude does not yet read a document. A proposal or offer saved here is not
+  turned into a quotation: a hotel's prices still go in as a quotation (§3.10).
+
 ## 4. Phase 2 — Acquisition & Sales
 
 ### 4.1 The acquisition axis (supply)
@@ -5306,15 +5343,50 @@ stays empty for a while first**; **Early check-out — no one after**. The choic
 it releases nothing and changes no booking — early check-outs are for the team to follow up. A client
 no longer needs a made-up guest ("Empty") to mark a gap.
 
+**What the answer does to the list** (the team, 2026-12-10, Ami's suggestion). The answer shapes
+the lines after the stay, on the client's link and on the team's list alike:
+
+- **Another guest comes in.** The next line starts on the check-out day, for the next guest. Until
+  that guest is on the list, the client sees *Guest change on 30 Jun — add the next guest on the line
+  below.*
+- **The room stays empty for a while first.** The client sees *Room empty from 30 Jun — when does the
+  next guest check in?* The next line has no check-in date yet: the client gives it with the name.
+  Once the next guest is on the list, the gap shows as a line of its own: *Room empty 30 Jun – 14 Jul —
+  then the next guest.*
+- **Early check-out.** No blank line follows. The client sees *Early check-out — no one stays from
+  30 Jun. This room remains available to you until 31 Jul.* To put someone in after all, the client
+  changes the answer.
+- **Guest changes, for the team.** Whenever one guest leaves and a different one arrives the same day
+  in the same room, the team's list shows *🧹 Guest change on 30 Jun — arrange a guest-change
+  cleaning*. The same people staying on, with their stay split in two, is not a guest change.
+- **Nights left empty on purpose count as done.** A gap after "empty for a while" (once the next guest
+  is on the list) and the nights after an early check-out are left out of what is still to fill. On the
+  list, the room's dot turns green, the client's "rooms have their guests" count includes it, and the
+  team sees *✓ done · 10 nights left empty*. **Decision:** this is on the list itself only. The
+  Rooming lists view, the Overview and the hotel's Excel still count those nights as not named.
+
 **"TBC" and "Empty" are not guests** (the owner, 2026-12-09: "the system should not count TBC or
 Empty as a person"). A name that is only a placeholder — *TBC*, *TBA*, *to be confirmed*, *Empty*,
 *Vacant*, *Guest 2*, *N/A*, *XXX*, *?*, *-* and the like — names nobody. The row is kept as typed, with a
-note under it (*"Empty" is not a guest's name — these nights count as not named yet*; to leave the room
-free, take the row out and say why on the stay before), but its nights **count as not named**
+note under it, but its nights **count as not named**
 everywhere: the room's *named* count, the Rooming lists view (partly named, pressing), the Overview
 (*No names yet*), the stock sheet (no guest shown), and the hotel's Excel, where those nights go as
 *To be named*. A stay of placeholders after another does not count as a guest following on, so the
 stay before still asks why it ends early. A guest with a real name sharing with *TBC* counts as named.
+
+The note depends on the placeholder (the team, 2026-12-10):
+
+- **A name to be confirmed** — *TBC*, *TBA*, *to be advised*, *name to follow* and the like — means
+  someone is coming and the name follows. The client is shown when it is due, from the hotel's
+  rooming-list deadline for the event (§6.10): *Name to be confirmed — please give it by 15 May*.
+  After that date it reads *it was due 15 May. Please give it as soon as you can*. With no deadline
+  set, it reads *please give it as soon as you know it*. The team sees the same deadline.
+  **Decision:** the client is shown the hotel's own deadline, with no margin taken off for us.
+- **A TBC button.** Beside an empty guest box on the client's list, a **TBC** button fills in *TBC*
+  and saves at once.
+- **"Empty" and the like** (*Empty*, *Vacant*, *XXX*…) mean no one. The client is told: *"Empty"
+  isn't a guest's name. If no one stays in the room, remove this line (×) and, on the guest above,
+  choose why the room is free.*
 
 **More about each guest, when the list needs it** (the owner, 2026-11-23). On the request's
 *Rooming list* tab, *Also ask for, per guest*: **gender, nationality, passport no., email** —
@@ -6357,6 +6429,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |
 | §3.11 Contractors | **Built** (2026-11-19) | A Contractors tab per event — each contractor belongs to one event (no menu item since the same day); each with what it does, contacts, contracting details, properties it serves among the event's (shown on the property too), supplier contracts and payments, tasks and updates (board's Other providers tab); quotes (accepted → its contract) and files and links (2026-11-26); Claude can add and fill in contractors, their quotes and links (2026-11-26) |
 | §3.13 Reports | **Built** (2026-12-07) | A Reports tab per event: feedback reports from exploring an area, and the event's site visit reports, meeting feedback, call summaries and site inspection feedback shown with them (filter buttons) — title, day, area, who went, the report, files uploaded and links; listed in the order they were put on OS, the last one first (not by the day they are about, 2026-12-08), with a search, read in a popup, added and edited in a popup, in the event's Log; posted and corrected through Claude too, a link opening the report (`?report=`) |
+| §3.14 Documents on a property | **Built** (2026-12-10) | A Documents tab on each property: upload files (up to 100 MB each) or paste links, filed as Our proposals / Their proposals & offers / Property information / Other, with an optional event and note; edit or remove (removing deletes the uploaded file). Claude does not read them yet |
 | §3.12 Site visit reports | **Built** (2026-11-26) | One visit to one or several properties: verdict per place, at a glance, room by room, issues and needs with video times, videos; a Site visits tab on each property and the provider, full-size report in Alex's layout, printable; verdict badge on the properties board; written on the site or posted by Claude. In-OS Claude writer waits on the AI key |
 | §2.6 Updates board | **Built** (2026-11-17) | Menu item with a red count; tabs Client · Accommodation · Other providers · For the team; one update shown on the board and on each page it is about, as links; several at once; hotel-chain updates (also on its properties, *via*); other providers by name; filters from existing records and text search, kept; *New* since last looked; *Notify* (emailed); Google Drive link as the file. File uploads **not built** |
 | §2.6 Update kinds and templates | **Built** | Note, Meeting feedback, Call summary, Site inspection feedback (properties only); date it took place; template headings drafted — to be replaced by the monday.com ones. Emails from contacts in the feed not built (needs the Gmail link) |
@@ -6481,7 +6554,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §5.4 Quoted rates to pick from | **Built** (2026-12-09) | Under *We pay, per night*, the hotel's quoted rates for the event (not declined), the same room type first; a click fills in price and currency; all-in, taxes and fees on top included (2026-12-09) |
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
-| §6.9 Rooming list | **Built** (2026-11-23) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it. Built 2026-12-09: each guest's own arrival — airport, Flight No., Landing Time (in the hotel's Excel, read from a client's sheet, and through Claude); why a stay ends before the booking (guest change, empty a while, early check-out); placeholder names (TBC, Empty, Guest 2…) count as not named |
+| §6.9 Rooming list | **Built** (2026-11-23; reasons shape the lines after, TBC with its deadline 2026-12-10) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it. Built 2026-12-09: each guest's own arrival — airport, Flight No., Landing Time (in the hotel's Excel, read from a client's sheet, and through Claude); why a stay ends before the booking (guest change, empty a while, early check-out); placeholder names (TBC, Empty, Guest 2…) count as not named |
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |
 | §4.8 / §7.1 Room moves; contracts matched to the stock sheet | **Built** (2026-11-27) | Move a booking to another free room at the same property, with everything on its nights and its guests; a hotel's contract page shows its nights bought and not bought, picks the rooms the contract names, offers moves when rooms don't match, and buys them under the contract in one step |

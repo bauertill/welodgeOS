@@ -21,6 +21,7 @@ import { PropertyContracts } from "~/app/_components/finance";
 import { PropertyGuestInfo } from "~/app/_components/guest-info";
 import { MasterRoomingList } from "~/app/_components/rooming-list";
 import { PropertyContractors } from "~/app/_components/contractors";
+import { PropertyDocuments } from "~/app/_components/property-documents";
 import { PropertyMedia } from "~/app/_components/property-media";
 import { PropertyTabs } from "~/app/_components/property-tabs";
 import { SiteVisitList } from "~/app/_components/site-visits";
@@ -152,6 +153,13 @@ export default async function PropertyPage({
                 highlight: true,
                 count: property.scoutingEntries.reduce((sum, entry) => sum + entry._count.quotations, 0),
                 content: <PropertyQuotations entries={entries} categories={property.categories} />,
+              },
+              // Our old proposals and what the property shared with us (doc §3.14, 2026-12-10).
+              {
+                key: "documents",
+                label: "Documents",
+                count: property._count.documents,
+                content: <PropertyDocuments propertyId={property.id} events={entries.map((entry) => ({ id: entry.event.id, name: entry.event.name }))} />,
               },
               {
                 key: "contracts",
