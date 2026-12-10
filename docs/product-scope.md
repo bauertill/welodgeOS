@@ -2447,6 +2447,43 @@ links as its files), shows it, and on a yes posts it, "— via Claude" in the Lo
 the link that opens it. It can read an event's reports and correct one. A file attached in the
 chat cannot be uploaded through Claude — add it on the site with *Edit*.
 
+### 3.14 Documents on a property
+
+> **Built** (2026-12-10). Asked by the team: "can you add a field in OS where we can upload files
+> to a property? Specifically, there isn't a means to add old proposals of ours, or documents
+> that a property may share regarding either proposals or property info."
+
+Each property page has a **Documents** tab, beside Quotations and Contracts, for the papers
+that are not a quotation (§3.10) or a contract (§7) but are worth keeping with the property.
+
+- **Adding.** *+ Add documents* opens a popup. Choose files or drop them in (several at once,
+  up to 100 MB each), or paste a link to one kept elsewhere (Google Drive, Dropbox) with a
+  name. Each document gets:
+  - **what it is**: one of the four kinds below;
+  - **the event**, if it belongs to one, chosen from the events the property is on;
+  - **a note**, if you want one. For example: "sent for the 2024 edition, declined on price".
+
+  When the property is on only one event, that event is chosen already.
+- **What a document can be.** Documents are listed under four headings, newest first:
+
+  | Heading | What goes there |
+  | --- | --- |
+  | Our proposals | Proposals we sent the property |
+  | Their proposals & offers | Proposals or offers the property sent us |
+  | Property information | Fact sheets, floor plans, brochures, policies |
+  | Other | Anything else worth keeping |
+- **Each row** shows the name (click to open it), the event, the note, and who added it and
+  when.
+  - *Edit* changes the name, the kind, the event or the note. The file itself is not replaced:
+    to replace it, add the new file and remove the old one.
+  - *×* removes the document. An uploaded file is then deleted from the file store. A pasted
+    link only leaves the list.
+- **Where the files are kept.** Uploaded files go into the site's private file store, the same
+  one as a quotation's or a contract's file (§2.8). They open only for someone signed in.
+- **History.** Adding, changing and removing a document are recorded in the property's Log.
+- **Not built.** Claude does not yet read a document. A proposal or offer saved here is not
+  turned into a quotation: a hotel's prices still go in as a quotation (§3.10).
+
 ## 4. Phase 2 — Acquisition & Sales
 
 ### 4.1 The acquisition axis (supply)
@@ -6357,6 +6394,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |
 | §3.11 Contractors | **Built** (2026-11-19) | A Contractors tab per event — each contractor belongs to one event (no menu item since the same day); each with what it does, contacts, contracting details, properties it serves among the event's (shown on the property too), supplier contracts and payments, tasks and updates (board's Other providers tab); quotes (accepted → its contract) and files and links (2026-11-26); Claude can add and fill in contractors, their quotes and links (2026-11-26) |
 | §3.13 Reports | **Built** (2026-12-07) | A Reports tab per event: feedback reports from exploring an area, and the event's site visit reports, meeting feedback, call summaries and site inspection feedback shown with them (filter buttons) — title, day, area, who went, the report, files uploaded and links; listed in the order they were put on OS, the last one first (not by the day they are about, 2026-12-08), with a search, read in a popup, added and edited in a popup, in the event's Log; posted and corrected through Claude too, a link opening the report (`?report=`) |
+| §3.14 Documents on a property | **Built** (2026-12-10) | A Documents tab on each property: upload files (up to 100 MB each) or paste links, filed as Our proposals / Their proposals & offers / Property information / Other, with an optional event and note; edit or remove (removing deletes the uploaded file). Claude does not read them yet |
 | §3.12 Site visit reports | **Built** (2026-11-26) | One visit to one or several properties: verdict per place, at a glance, room by room, issues and needs with video times, videos; a Site visits tab on each property and the provider, full-size report in Alex's layout, printable; verdict badge on the properties board; written on the site or posted by Claude. In-OS Claude writer waits on the AI key |
 | §2.6 Updates board | **Built** (2026-11-17) | Menu item with a red count; tabs Client · Accommodation · Other providers · For the team; one update shown on the board and on each page it is about, as links; several at once; hotel-chain updates (also on its properties, *via*); other providers by name; filters from existing records and text search, kept; *New* since last looked; *Notify* (emailed); Google Drive link as the file. File uploads **not built** |
 | §2.6 Update kinds and templates | **Built** | Note, Meeting feedback, Call summary, Site inspection feedback (properties only); date it took place; template headings drafted — to be replaced by the monday.com ones. Emails from contacts in the feed not built (needs the Gmail link) |

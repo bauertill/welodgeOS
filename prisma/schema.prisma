@@ -118,6 +118,7 @@ model Event {
   /// Furniture, cleaning and other contractors working on it — each belongs
   /// to this event alone (doc §3.11, the owner 2026-11-19).
   contractors           Contractor[]
+  propertyDocuments     PropertyDocument[]
   /// The event's team (doc §2.3): who leads it, and who sources its
   /// accommodation — given each new sales request's sourcing task (§4.11).
   projectLead           User?               @relation("EventProjectLead", fields: [projectLeadId], references: [id], onDelete: SetNull)
@@ -337,6 +338,8 @@ model Property {
   scoutingEntries ScoutingEntry[]
   updates         Update[]
   contracts       Contract[]
+  /// Our old proposals and what the property sent us — offers, fact sheets (doc §3.14).
+  documents       PropertyDocument[]
   /// Contractors who furnish, clean or otherwise serve it (doc §3.11).
   contractors     ContractorProperty[]
 
@@ -621,6 +624,40 @@ model ContractorQuoteLine {
   position       Int             @default(0)
 
   @@index([quoteId])
+}
+
+/// What a document on a property is (doc §3.14).
+enum PropertyDocumentKind {
+  /// A proposal we sent the property.
+  OUR_PROPOSAL
+  /// A proposal or offer the property sent us.
+  THEIR_PROPOSAL
+  /// What the property shared about itself: a fact sheet, floor plans, a brochure.
+  PROPERTY_INFO
+  OTHER
+}
+
+/// A document kept on a property (doc §3.14, 2026-12-10: "there isn't a means
+/// to add old proposals of ours, or documents a property may share"): a file
+/// uploaded to the private store (/api/files/stored/…) or a pasted link,
+/// with what it is and, if it belongs to one, the event.
+model PropertyDocument {
+  id         String               @id @default(cuid())
+  property   Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId String
+  kind       PropertyDocumentKind @default(OTHER)
+  /// The uploaded file's address or a pasted link.
+  url        String
+  /// What it is called: the file's name unless given another.
+  name       String
+  note       String?
+  event      Event?               @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  eventId    String?
+  addedBy    User?                @relation("PropertyDocumentAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  addedById  String?
+  createdAt  DateTime             @default(now())
+
+  @@index([propertyId, createdAt])
 }
 
 /// A file or link kept on a contractor (doc §3.11): an uploaded file's
@@ -1437,6 +1474,7 @@ model User {
   updatesSeen            UpdateBoardSeen[]
   taskFiles              TaskFile[]           @relation("TaskFileUploadedBy")
   taskLinks              TaskLink[]           @relation("TaskLinkAddedBy")
+  propertyDocuments      PropertyDocument[]   @relation("PropertyDocumentAddedBy")
   contractorQuotes       ContractorQuote[]    @relation("ContractorQuoteCreatedBy")
   contractorFiles        ContractorFile[]     @relation("ContractorFileAddedBy")
   siteVisits             SiteVisit[]          @relation("SiteVisitAuthor")
