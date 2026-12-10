@@ -676,6 +676,10 @@ model ClientService {
   /// Written into the client's agreement, with the rooms (the owner, 2026-12-10: "optional, it can
   /// go into the agreement, not always"). Only for a service we sell, in the offer's currency.
   inAgreement    Boolean          @default(false)
+  /// Services with the same choice on a request are options the client chooses one of, like
+  /// "Group B": car or van (the owner, 2026-12-10). Never added together; accepting one declines
+  /// the others. Empty for a service on its own.
+  choice         String?
   /// What the client is told: when, for whom, what is included.
   description    String?
   /// For us only: never on the client's proposal.

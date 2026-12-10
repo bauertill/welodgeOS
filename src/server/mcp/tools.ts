@@ -876,6 +876,7 @@ export function welodgeServer(person: Person, headers: Headers) {
           payment: service.payment,
           status: service.status,
           inAgreement: service.inAgreement,
+          choice: service.choice,
           supplier: service.contractor ? { contractorId: service.contractor.id, name: service.contractor.name } : service.property ? { propertyId: service.property.id, name: service.property.name } : service.supplierName,
           fromQuote: service.quote?.title ?? null,
           currency: service.currency,
@@ -920,6 +921,7 @@ export function welodgeServer(person: Person, headers: Headers) {
       description: z.string().max(4000).optional().describe("For the client: when, for whom, what is included — shown on the proposal"),
       notes: z.string().max(4000).optional().describe("For us only"),
       inAgreement: z.boolean().default(false),
+      choice: z.string().max(120).optional().describe("For options the client chooses ONE of (e.g. 'Group B': car or van): give each option its own service with the same choice. They are shown as 'choose one' and never added together; accepting one declines the others."),
       status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]).optional(),
     },
     write,
@@ -952,7 +954,7 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "set_service_status",
-    "Where a service stands with the client: DRAFT (not shown to them), PROPOSED (on the proposal sent), ACCEPTED or DECLINED. Accepted services we sell count in the cost analysis and the margin.",
+    "Where a service stands with the client: DRAFT (not shown to them), PROPOSED (on the proposal sent), ACCEPTED or DECLINED. Accepting an option of a choice declines the other options. Accepted services we sell count in the cost analysis and the margin.",
     { id: z.string(), status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]) },
     write,
     async (input) => {

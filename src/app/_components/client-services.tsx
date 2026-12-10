@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
@@ -36,6 +36,9 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
   const agreementCurrency = api.clientService.agreementCurrency.useQuery({ salesRequestId }).data ?? null;
   const [editing, setEditing] = useState<Service | "new" | null>(null);
   const rows = services.data ?? [];
+  /** Options of a choice, numbered in the order added (doc §4.15). */
+  const choices = [...new Set(rows.map((service) => service.choice).filter((one): one is string => Boolean(one)))];
+  const optionOf = (service: Service) => (service.choice ? rows.filter((one) => one.choice === service.choice).indexOf(service) + 1 : null);
   const shown = rows.filter((service) => service.status === "PROPOSED" || service.status === "ACCEPTED");
 
   // What we earn on what the client accepted, per currency — never added across currencies.
@@ -82,15 +85,37 @@ export function ClientServices({ salesRequestId }: { salesRequestId: string }) {
           No services yet. Add airport transfers, a meeting room, parking or catering for this client.
         </button>
       ) : (
-        rows.map((service) => <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />)
+        <>
+          {rows
+            .filter((service) => !service.choice)
+            .map((service) => (
+              <ServiceCard key={service.id} service={service} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />
+            ))}
+          {/* Options the client chooses one of, together under their choice. */}
+          {choices.map((choice) => {
+            const options = rows.filter((service) => service.choice === choice);
+            const chosen = options.find((service) => service.status === "ACCEPTED");
+            return (
+              <div key={choice} className="border-brand-200 space-y-3 rounded-2xl border border-dashed p-3">
+                <p className="text-ink-900 px-1 text-[13px] font-medium">
+                  {choice} — {options.length} {options.length === 1 ? "option" : "options"}, the client chooses one
+                  {chosen && <span className="text-[#1f7a4d]"> · chose {chosen.title}</span>}
+                </p>
+                {options.map((service) => (
+                  <ServiceCard key={service.id} service={service} option={optionOf(service)} salesRequestId={salesRequestId} agreementCurrency={agreementCurrency} onEdit={() => setEditing(service)} />
+                ))}
+              </div>
+            );
+          })}
+        </>
       )}
 
-      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} onClose={() => setEditing(null)} />}
+      {editing && <ServiceEditor salesRequestId={salesRequestId} service={editing === "new" ? null : editing} agreementCurrency={agreementCurrency} choices={choices} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-function ServiceCard({ service, salesRequestId, agreementCurrency, onEdit }: { service: Service; salesRequestId: string; agreementCurrency: string | null; onEdit: () => void }) {
+function ServiceCard({ service, option = null, salesRequestId, agreementCurrency, onEdit }: { service: Service; option?: number | null; salesRequestId: string; agreementCurrency: string | null; onEdit: () => void }) {
   const utils = api.useUtils();
   const refresh = () => (void utils.clientService.list.invalidate({ salesRequestId }), void utils.audit.invalidate());
   const setStatus = api.clientService.setStatus.useMutation({ onSuccess: refresh });
@@ -114,7 +139,7 @@ function ServiceCard({ service, salesRequestId, agreementCurrency, onEdit }: { s
       ? [{ to: "PROPOSED", label: "Mark as proposed" }]
       : service.status === "PROPOSED"
         ? [
-            { to: "ACCEPTED", label: "Client accepted" },
+            { to: "ACCEPTED", label: service.choice ? "Client chose this" : "Client accepted" },
             { to: "DECLINED", label: "Client declined" },
           ]
         : [{ to: "PROPOSED", label: "Back to proposed" }];
@@ -126,7 +151,10 @@ function ServiceCard({ service, salesRequestId, agreementCurrency, onEdit }: { s
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-ink-900 text-[15px] font-medium">{service.title}</h3>
+            <h3 className="text-ink-900 text-[15px] font-medium">
+              {option !== null && <span className="text-brand-700">Option {option} — </span>}
+              {service.title}
+            </h3>
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${status.style}`}>{status.label}</span>
             <span className={`rounded-full border px-2 py-0.5 text-[11px] ${direct ? "border-[#f5c27a] text-[#8a4b00]" : "border-brand-200 text-brand-700"}`}>{paymentLabel(service.payment)}</span>
             {service.inAgreement && <span className="bg-brand-50 text-brand-800 rounded-full px-2 py-0.5 text-[11px]">In the agreement</span>}
@@ -212,7 +240,7 @@ function ServiceCard({ service, salesRequestId, agreementCurrency, onEdit }: { s
 type LineDraft = { description: string; unit: string; quantity: string; cost: string; price: string };
 const emptyLine = (): LineDraft => ({ description: "", unit: "per trip", quantity: "1", cost: "", price: "" });
 
-function ServiceEditor({ salesRequestId, service, agreementCurrency, onClose }: { salesRequestId: string; service: Service | null; agreementCurrency: string | null; onClose: () => void }) {
+function ServiceEditor({ salesRequestId, service, agreementCurrency, choices, onClose }: { salesRequestId: string; service: Service | null; agreementCurrency: string | null; choices: string[]; onClose: () => void }) {
   const utils = api.useUtils();
   const suppliers = api.clientService.suppliers.useQuery({ salesRequestId });
   const save = api.clientService.save.useMutation({
@@ -232,6 +260,7 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, onClose }: 
   const [notes, setNotes] = useState(service?.notes ?? "");
   const [markup, setMarkup] = useState("");
   const [inAgreement, setInAgreement] = useState(service?.inAgreement ?? false);
+  const [choice, setChoice] = useState(service?.choice ?? "");
   const [lines, setLines] = useState<LineDraft[]>(
     service?.lines.map((line) => ({ description: line.description, unit: line.unit ?? "", quantity: String(line.quantity), cost: amount(line.costCents), price: amount(line.priceCents) })) ?? [emptyLine()],
   );
@@ -280,6 +309,7 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, onClose }: 
       quoteId: supplier.startsWith("c:") && quoteId ? quoteId : null,
       currency,
       inAgreement: payment === "THROUGH_US" && inAgreement,
+      choice: choice.trim() || undefined,
       description: description.trim() || undefined,
       notes: notes.trim() || undefined,
       lines: parsed,
@@ -475,6 +505,18 @@ function ServiceEditor({ salesRequestId, service, agreementCurrency, onClose }: 
           </label>
         )}
 
+        <Field
+          label="One of several options — optional"
+          hint="Give options the client chooses between the same name, like Group B: car or van. They are shown as Option 1, 2… and never added together; when the client chooses one, the others are declined."
+        >
+          <Input value={choice} onChange={(e) => setChoice(e.target.value)} placeholder="Group B" list="service-choices" />
+          <datalist id="service-choices">
+            {choices.map((one) => (
+              <option key={one} value={one} />
+            ))}
+          </datalist>
+        </Field>
+
         <Field label="For the client — optional" hint="Shown on the proposal: when, for whom, what is included.">
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Arrivals 30 Jun – 3 Jul. Prices include all taxes, waiting time up to 60 minutes." />
         </Field>
@@ -511,9 +553,15 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
   if (proposal.isLoading) return <p className="text-ink-500 p-10 text-sm font-light">Loading…</p>;
   if (!proposal.data) return <p className="p-10 text-sm text-[#c03654]">{proposal.error?.message ?? "Not found."}</p>;
   const { client, contact, event, services } = proposal.data;
+  // Options of one choice are never added together: only an option chosen, or the only one left, counts.
+  const optionsOf = (choice: string) => services.filter((one) => one.choice === choice);
+  const undecided = [...new Set(services.map((one) => one.choice).filter((one): one is string => Boolean(one)))].filter((choice) => optionsOf(choice).length > 1);
+  // A choice's options together, where its first one was added.
+  const ordered = services.flatMap((service, index) => (!service.choice ? [service] : services.findIndex((one) => one.choice === service.choice) === index ? optionsOf(service.choice) : []));
   const ours = new Map<string, number>();
   for (const service of services) {
     if (service.payment !== "THROUGH_US") continue;
+    if (service.choice && undecided.includes(service.choice)) continue;
     ours.set(service.currency, (ours.get(service.currency) ?? 0) + service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0));
   }
   const th = "px-3 py-2.5 text-[11px] font-medium tracking-wide text-white uppercase whitespace-nowrap";
@@ -541,12 +589,23 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
         {services.length === 0 ? (
           <p className="text-ink-700 mt-6 text-[14px] font-light">No services are proposed yet.</p>
         ) : (
-          services.map((service) => {
+          ordered.map((service) => {
+            const options = service.choice ? optionsOf(service.choice) : [];
+            const option = options.length > 1 ? options.indexOf(service) + 1 : null;
             const total = service.lines.reduce((sum, line) => sum + line.quantity * line.priceCents, 0);
             const money = (cents: number) => formatMoney(cents, service.currency);
             return (
-              <section key={service.id} className="mt-6 break-inside-avoid">
-                <h2 className="text-ink-900 mb-1 text-[15px] font-semibold">{service.title}</h2>
+              <Fragment key={service.id}>
+              {option === 1 && (
+                <p className="bg-brand-50 text-ink-900 mt-6 rounded-xl px-5 py-3 text-[14px] font-medium">
+                  {service.choice} — {options.length} options, choose one. Each has its own price.
+                </p>
+              )}
+              <section className="mt-6 break-inside-avoid">
+                <h2 className="text-ink-900 mb-1 text-[15px] font-semibold">
+                  {option !== null ? `${service.choice} · Option ${option} — ` : ""}
+                  {service.title}
+                </h2>
                 {service.description && <p className="text-ink-700 mb-2 text-[13px] font-light whitespace-pre-line">{service.description}</p>}
                 <div className="overflow-x-auto rounded-xl print:overflow-visible">
                   <table className="w-full min-w-[560px] text-left print:min-w-0">
@@ -586,14 +645,19 @@ export function ServicesProposal({ salesRequestId, ids }: { salesRequestId: stri
                   </p>
                 )}
               </section>
+              </Fragment>
             );
           })
         )}
 
         <section className="bg-brand-50/70 mt-6 rounded-xl px-5 py-4 break-inside-avoid">
           {ours.size > 0 && (
-            <p className="text-ink-900 text-[14px] font-medium">Invoiced by We Lodge: {[...ours].map(([currency, sum]) => formatMoney(sum, currency)).join(" + ")}</p>
+            <p className="text-ink-900 text-[14px] font-medium">
+              Invoiced by We Lodge: {[...ours].map(([currency, sum]) => formatMoney(sum, currency)).join(" + ")}
+              {undecided.length > 0 && `, plus the option chosen for ${undecided.join(" and ")}`}
+            </p>
           )}
+          {ours.size === 0 && undecided.length > 0 && <p className="text-ink-900 text-[14px] font-medium">Invoiced by We Lodge: the option chosen for {undecided.join(" and ")}.</p>}
           <p className="text-ink-700 mt-1 text-[13px] font-light">Once you are happy with it, tell your contact at We Lodge and we confirm each service with the supplier.</p>
           <p className="text-ink-500 mt-2 text-[11px] font-light">Prices as quoted on the date above, subject to availability until confirmed. We Lodge · welodge.net</p>
         </section>

@@ -30,6 +30,8 @@ const serviceInput = z.object({
   quoteId: z.string().nullish(),
   currency: z.string().refine((value) => CURRENCIES.includes(value), "Choose a currency"),
   inAgreement: z.boolean().default(false),
+  /** Options the client chooses one of share a choice, like "Group B". */
+  choice: z.string().trim().max(120).optional(),
   description: z.string().trim().max(4000).optional(),
   notes: z.string().trim().max(4000).optional(),
   lines: z.array(lineInput).min(1, "A service needs at least one line").max(100),
@@ -98,6 +100,7 @@ export const clientServiceRouter = createTRPCRouter({
       currency: input.currency,
       // Only what we sell can be in the client's agreement with us.
       inAgreement: input.payment === "THROUGH_US" && input.inAgreement,
+      choice: input.choice || null,
       description: input.description || null,
       notes: input.notes || null,
     };
@@ -115,7 +118,18 @@ export const clientServiceRouter = createTRPCRouter({
   }),
 
   setStatus: protectedProcedure.input(z.object({ id: z.string(), status: z.enum(["DRAFT", "PROPOSED", "ACCEPTED", "DECLINED"]) })).mutation(async ({ ctx, input }) => {
-    const service = await ctx.db.clientService.update({ where: { id: input.id }, data: { status: input.status } });
+    const service = await ctx.db.$transaction(async (tx) => {
+      const updated = await tx.clientService.update({ where: { id: input.id }, data: { status: input.status } });
+      // The client chose this option: the others in its choice are declined (doc §4.15).
+      if (input.status === "ACCEPTED" && updated.choice) {
+        const others = await tx.clientService.findMany({ where: { salesRequestId: updated.salesRequestId, choice: updated.choice, id: { not: updated.id }, status: { not: "DECLINED" } }, select: { id: true, title: true } });
+        if (others.length) {
+          await tx.clientService.updateMany({ where: { id: { in: others.map((one) => one.id) } }, data: { status: "DECLINED" } });
+          await logAudit(tx, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: updated.salesRequestId, summary: `${updated.choice}: chose ${updated.title} — declined ${others.map((one) => one.title).join(", ")}` });
+        }
+      }
+      return updated;
+    });
     const words = { DRAFT: "back to draft", PROPOSED: "proposed to the client", ACCEPTED: "accepted by the client", DECLINED: "declined by the client" }[input.status];
     await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "SalesRequest", entityId: service.salesRequestId, summary: `Service ${words}: ${service.title}` });
     return service;
@@ -150,6 +164,7 @@ export const clientServiceRouter = createTRPCRouter({
         description: service.description,
         payment: service.payment,
         currency: service.currency,
+        choice: service.choice,
         // Who to pay, when it is not us.
         supplier: service.payment === "DIRECT" ? supplierOf(service) : null,
         lines: service.lines.map((line) => ({ description: line.description, unit: line.unit, quantity: line.quantity, priceCents: line.priceCents })),
