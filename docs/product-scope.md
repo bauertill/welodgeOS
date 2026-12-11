@@ -5693,7 +5693,8 @@ a couple** (a King), just the one name and **+ partner** for a second (the owner
 plus for a partner"); the team's sheet does the same. One bed is read from the room type's bed
 configuration ("1 King"), else its name: *King* or a single *Queen* is one bed; *Double*, *Twin*,
 *Double Queen*, suites and apartments are sharing; a room type with neither (*ROH*) is sharing — *From*, *To*, *Notes* — each guest's *Airport*, *Flight No.* and *Landing Time* under their name — and an empty line ready for the room's next free dates. On a phone each line
-stacks with its labels.
+stacks with its labels. The *Notes* box wraps and grows with what is written, so a whole note reads at a
+glance, and turns pale yellow once it holds a note so none is missed (2026-12-11; on the team's sheet too).
 
 **Room numbers.** Beside each room the team types **the building's own number** (*No. 4B*) once
 known — a month before at best, sometimes a week; for hotels often the day before. It belongs to

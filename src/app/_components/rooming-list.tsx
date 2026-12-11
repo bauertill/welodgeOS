@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button, Field, FormError, friendlyError, Input, Textarea } from "~/app/_components/form";
 import { Popup } from "~/app/_components/popup";
@@ -224,7 +224,7 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
 }
 
 /** The columns of a stay's line, from md up. */
-const lineGrid = "md:grid md:grid-cols-[minmax(11rem,1.3fr)_minmax(11rem,1.3fr)_9rem_9rem_minmax(7rem,1fr)_3.5rem] md:items-start md:gap-2";
+const lineGrid = "md:grid md:grid-cols-[minmax(11rem,1.3fr)_minmax(11rem,1.3fr)_9rem_9rem_minmax(13rem,1.6fr)_3.5rem] md:items-start md:gap-2";
 
 function ClientRoom({ room, rooming, fields }: { room: Room; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const free = freeStretch(room);
@@ -376,7 +376,7 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
       </div>
       <div>
         <label className={label}>Notes</label>
-        <input value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} aria-label="Notes" className={box} />
+        <NoteBox value={draft.notes} onChange={(notes) => setDraft({ ...draft, notes })} className={box} />
       </div>
       <div className="col-span-2 flex items-center justify-end gap-2 md:col-span-1 md:pt-2">
         {state === "saving" ? (
@@ -503,7 +503,7 @@ function RoomsTable({ rooms, team, rooming, fields }: { rooms: Room[]; team: boo
                 </span>
               </th>
             ))}
-            <th className={th}>Notes</th>
+            <th className={`${th} min-w-[14rem]`}>Notes</th>
             <th className={th} aria-label="Actions" />
           </tr>
         </thead>
@@ -982,7 +982,7 @@ function SheetRow({
           </td>
         ))}
         <td className={cell}>
-          <input value={draft.notes} disabled={removed} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} aria-label="Notes" className={input} />
+          <NoteBox value={draft.notes} disabled={removed} onChange={(notes) => setDraft({ ...draft, notes })} className={input} />
         </td>
         <td className={`${cell} w-16 text-right whitespace-nowrap`}>
           {state === "saving" ? (
@@ -1063,6 +1063,33 @@ const nobodyNote = (names: string[], team: boolean, due: string | null) => {
       : `“${typed}” isn't a guest's name. If no one stays in the room, remove this line (×) and, on the guest above, choose why the room is free.`,
   };
 };
+/**
+ * The notes box on a stay: it wraps and grows with what is written, so a whole note is read at a
+ * glance, and it is tinted once something is in it so a note is not missed (asked 2026-12-11).
+ */
+function NoteBox({ value, onChange, disabled, className }: { value: string; onChange: (value: string) => void; disabled?: boolean; className: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + 2}px`;
+  }, [value]);
+  const filled = value.trim() !== "";
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder="Notes"
+      aria-label="Notes"
+      className={`${className} block resize-none overflow-hidden leading-snug break-words whitespace-pre-wrap ${filled ? "!border-[#f0d77a] !bg-[#fffbe6]" : ""}`}
+    />
+  );
+}
+
 const noteClass = (warn: boolean) => (warn ? "inline-block rounded-md border border-[#f5c27a] bg-[#fff8ec] px-2 py-1 font-medium text-[#8a4b00]" : "text-[#8a4b00]");
 
 /**
