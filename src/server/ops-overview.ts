@@ -52,6 +52,8 @@ export type OverviewRow = {
   /** The day this stay's guests come in after others left. */
   changeIn: string | null;
   notes: string | null;
+  /** The team's note for the hotel — what goes on the hotel's list instead of the client's notes. */
+  hotelNote: string | null;
   /** The stock sheet's notes on the nights booked (Ami, 2026-12-11: "no memo has reflected to the ops"). */
   memos: string[];
   checkedInAt: Date | null;
@@ -178,6 +180,7 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
       })),
       endReason: endReasonLabel(stay.endReason),
       notes: stay.notes,
+      hotelNote: stay.hotelNote,
       memos: run ? memosOf(key, dayKey(run.checkIn), dayKey(run.checkOut)) : [],
       checkedInAt: stay.checkedInAt,
       checkedOutAt: stay.checkedOutAt,
@@ -208,6 +211,7 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
         guests: [],
         endReason: null,
         notes: null,
+        hotelNote: null,
         memos: memosOf(key, dayKey(run.checkIn), dayKey(run.checkOut)),
         checkedInAt: null,
         checkedOutAt: null,

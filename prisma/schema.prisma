@@ -3352,6 +3352,8 @@ model RoomingStay {
   /// Why the stay ends before the room's booking does, when it does (the owner, 2026-12-09).
   endReason      StayEndReason?
   notes          String?
+  /// A note for the hotel, written by the team only — the client's own notes never go to the hotel (Ami, 2026-12-11: no rates there).
+  hotelNote      String?
   /// Taken out — kept so a change after the list went to the supplier still shows.
   removedAt      DateTime?
   /// When nights outside the booking were last asked for on this stay — an

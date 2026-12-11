@@ -36,6 +36,7 @@ const stayInput = z.object({
   guests: z.array(guestInput).max(20),
   endReason: z.enum(["NEXT_GUEST", "GAP", "EARLY_DEPARTURE"]).nullable().optional(),
   notes: z.string().max(2000).default(""),
+  hotelNote: z.string().max(2000).optional(),
 });
 const token = z.string().min(20).max(100);
 const importRows = z
@@ -255,7 +256,8 @@ export const roomingRouter = createTRPCRouter({
 
   saveStayByLink: publicProcedure.input(stayInput.extend({ token })).mutation(async ({ ctx, input }) => {
     const id = await byToken(ctx.db, input.token);
-    await ctx.db.$transaction((tx) => saveStay(tx, id, asStay(input), null));
+    // The note for the hotel is the team's alone.
+    await ctx.db.$transaction((tx) => saveStay(tx, id, { ...asStay(input), hotelNote: undefined }, null));
     return { ok: true };
   }),
 

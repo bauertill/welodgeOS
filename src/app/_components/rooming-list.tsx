@@ -40,11 +40,12 @@ function useRooming(mode: Mode) {
   const saveLink = api.rooming.saveStayByLink.useMutation({ onSuccess: refresh });
   const removeTeam = api.rooming.removeStay.useMutation({ onSuccess: refresh });
   const removeLink = api.rooming.removeStayByLink.useMutation({ onSuccess: refresh });
-  type StayFields = { id?: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; endReason?: StayEndReason | null; notes: string };
+  type StayFields = { id?: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; endReason?: StayEndReason | null; notes: string; hotelNote?: string };
   return {
     data: (mode.salesRequestId ? team.data : shared.data) as (Omit<List, "token" | "madeAt"> & Partial<Pick<List, "token" | "madeAt">>) | undefined,
     error: mode.token ? shared.error : team.error,
-    save: (stay: StayFields) => (mode.salesRequestId ? saveTeam.mutateAsync({ salesRequestId: mode.salesRequestId, ...stay }) : saveLink.mutateAsync({ token: mode.token!, ...stay })),
+    // The note for the hotel is the team's alone.
+    save: ({ hotelNote, ...stay }: StayFields) => (mode.salesRequestId ? saveTeam.mutateAsync({ salesRequestId: mode.salesRequestId, ...stay, hotelNote }) : saveLink.mutateAsync({ token: mode.token!, ...stay })),
     remove: (stayId: string) => (mode.salesRequestId ? removeTeam.mutateAsync({ salesRequestId: mode.salesRequestId, stayId }) : removeLink.mutateAsync({ token: mode.token!, stayId })),
   };
 }
@@ -953,6 +954,7 @@ function useStayDraft({
     details: Array.from({ length: columns }, (_, i) => Object.fromEntries([...fields, ...travelFields].map((field) => [field.key, stay?.guests[i]?.[field.key] ?? ""])) as Details),
     endReason: (stay?.endReason ?? "") as StayEndReason | "",
     notes: stay?.notes ?? "",
+    hotelNote: stay?.hotelNote ?? "",
   });
   const [draft, setDraft] = useState(initial);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
@@ -980,7 +982,7 @@ function useStayDraft({
     setState("saving");
     setProblem(null);
     rooming
-      .save({ id: stay?.id, slotId: room.slotId, checkIn: next.checkIn, checkOut: next.checkOut, guests, endReason: endsEarly(room, { id: stay?.id, ...next }) ? next.endReason || null : null, notes: next.notes })
+      .save({ id: stay?.id, slotId: room.slotId, checkIn: next.checkIn, checkOut: next.checkOut, guests, endReason: endsEarly(room, { id: stay?.id, ...next }) ? next.endReason || null : null, notes: next.notes, hotelNote: next.hotelNote })
       .then(() => setState("saved"))
       .catch((error: unknown) => {
         setState("idle");
@@ -1104,6 +1106,13 @@ function SheetRow({
         ))}
         <td className={cell}>
           <NoteBox value={draft.notes} disabled={removed} onChange={(notes) => setDraft({ ...draft, notes })} className={input} />
+          {team && (
+            // What the hotel is told — the client's own notes never go to it (Ami, 2026-12-11: no rates there).
+            <label className="mt-1 block">
+              <span className="text-[10px] font-medium tracking-wide text-[#2a4f9c] uppercase">For the hotel</span>
+              <NoteBox hotel value={draft.hotelNote} disabled={removed} onChange={(hotelNote) => setDraft({ ...draft, hotelNote })} className={input} />
+            </label>
+          )}
         </td>
         <td className={`${cell} w-16 text-right whitespace-nowrap`}>
           {state === "saving" ? (
@@ -1188,7 +1197,7 @@ const nobodyNote = (names: string[], team: boolean, due: string | null) => {
  * The notes box on a stay: it wraps and grows with what is written, so a whole note is read at a
  * glance, and it is tinted once something is in it so a note is not missed (asked 2026-12-11).
  */
-function NoteBox({ value, onChange, disabled, className }: { value: string; onChange: (value: string) => void; disabled?: boolean; className: string }) {
+function NoteBox({ value, onChange, disabled, className, hotel = false }: { value: string; onChange: (value: string) => void; disabled?: boolean; className: string; hotel?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const box = ref.current;
@@ -1204,9 +1213,9 @@ function NoteBox({ value, onChange, disabled, className }: { value: string; onCh
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="Notes"
-      aria-label="Notes"
-      className={`${className} block resize-none overflow-hidden leading-snug break-words whitespace-pre-wrap ${filled ? "!border-[#f0d77a] !bg-[#fffbe6]" : ""}`}
+      placeholder={hotel ? "Goes on the hotel's list" : "Notes"}
+      aria-label={hotel ? "Note for the hotel" : "Notes"}
+      className={`${className} block resize-none overflow-hidden leading-snug break-words whitespace-pre-wrap ${hotel ? "!border-[#bcd0f5] !bg-[#f5f8ff]" : filled ? "!border-[#f0d77a] !bg-[#fffbe6]" : ""}`}
     />
   );
 }

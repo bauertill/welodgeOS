@@ -139,10 +139,11 @@ export const namedGuests = <G extends { firstName: string; lastName: string }>(g
 
 /** A stay as kept in a sent version, and as compared with the list now. */
 /** A stay as a version keeps it. Why it ends early is kept since 2026-12-11 — older versions do not have it. */
-export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; notes: string | null; endReason?: string | null };
+export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; notes: string | null; endReason?: string | null; hotelNote?: string | null };
 
 /** What changed in a stay since a version, in words — empty when nothing did. */
-export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (slotId: string) => string) {
+/** `hotel`: as the hotel sees it — the team's note for the hotel, never the client's own notes (Ami, 2026-12-11). */
+export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (slotId: string) => string, { hotel = false }: { hotel?: boolean } = {}) {
   const changes: string[] = [];
   const names = (stay: StaySnapshot) => stay.guests.map(guestName).join(", ");
   if (names(was) !== names(now)) changes.push(`guests: ${names(was)} → ${names(now)}`);
@@ -152,7 +153,9 @@ export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (sl
   // Each guest's arrival — airport, flight, landing time.
   const arriving = (stay: StaySnapshot) => stay.guests.map((guest) => arrivalOf(guest)).filter(Boolean).join("; ");
   if (arriving(was) !== arriving(now)) changes.push(`arriving: ${arriving(was) || "—"} → ${arriving(now) || "—"}`);
-  if ((was.notes ?? "") !== (now.notes ?? "")) changes.push(`notes: ${was.notes ?? "—"} → ${now.notes ?? "—"}`);
+  if (hotel) {
+    if ((was.hotelNote ?? "") !== (now.hotelNote ?? "")) changes.push(`note: ${was.hotelNote ?? "—"} → ${now.hotelNote ?? "—"}`);
+  } else if ((was.notes ?? "") !== (now.notes ?? "")) changes.push(`notes: ${was.notes ?? "—"} → ${now.notes ?? "—"}`);
   // Why the stay ends early (Ami, 2026-12-11) — only once both versions kept it.
   if (was.endReason !== undefined && now.endReason !== undefined && (was.endReason ?? null) !== (now.endReason ?? null)) changes.push("why it ends early");
   const details = (stay: StaySnapshot) => JSON.stringify(stay.guests.map((guest) => roomingExtraFields.map((field) => guest[field.key] ?? "")));
