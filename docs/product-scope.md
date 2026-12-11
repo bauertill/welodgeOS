@@ -1560,6 +1560,12 @@ and the Position tab count it like any room type: it is bought and sold for real
 Parking sold to a client is tied to no room — the guests are often known only later; the
 rooming list checks it against the cars (§6.9). Parking offered on an offer is still its own
 charge line (§4.11), outside the stock; selling it from the parking stock is done on the sheet.
+**Meeting rooms** the same (Ami, 2026-12-11: "keep meeting room or parking info separately … as
+we don't need the guest info for those"): *What it is* has a third choice, **Meeting room / event
+space** (`MEETING_ROOM`; room types named *meeting room* became one when this was built). It is
+quoted, bought and sold like rooms and never counted as rooms; on the rooming lists it is a line
+under the property or client — *Meeting room, no guests to name: Leme, 18 Jun – 15 Jul 2027 (27
+days)* — never a room to name, nor on the Operations overview or inspections.
 
 **Room categories on the tab.** Opening a property's row shows its room categories as a
 table: the name, then its # of units, contract status and rooms still available, then
@@ -5738,6 +5744,19 @@ view, never the client's) the property's header says which version the hotel has
 client's stays changed since, and links to the master; every stay **new**, **changed** (saying
 what: dates, room, guests, arrival, details) or **taken out** since that version is highlighted with
 who did it.
+
+**Order, filters, notes, run of house** (Ami, 2026-12-11). Every rooming list keeps **the stock
+sheet's order** — room type by room type in the sheet's order, then our room number (before, our
+room numbers alone, so types were mixed). The master list has **filters**: a search through guests,
+room numbers and notes, a client, a room type, and *Names missing*, *Changed since last sent* or
+*With notes*, with *n of N rooms* and *Clear*. The stock sheet's **notes** on the nights sold
+(*Supplier note*, *Client note*, each once) show in yellow under the room on the team's lists and in
+the Operations overview's notes (and its Excel) — never on the client's link or the hotel's Excel. A
+**run-of-house** room (a type named *Run of house* or *ROH*) has an **Actual type** beside its
+number, typed or picked from the property's room types once the hotel says: it shows on the client's
+list, in the Operations overview and the hotel's Excel (*Run of house — Classic Side Sea View*), and
+the change is in the property's log. Parking and meeting rooms show as a line under each client on
+the master list.
 
 **To the property.** **⬇ Download Excel for the hotel** gives the master list made to be read at a
 glance: a few lines first — *Rooming list — Hotel Carmel*, the event and how many clients, the

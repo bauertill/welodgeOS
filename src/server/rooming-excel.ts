@@ -58,12 +58,16 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
   // Every room the file may name — the clients' now, and any a version had.
   const known = new Map(master.clients.flatMap((client) => client.rooms.map((room) => [room.slotId, { ...room, client: client.client }] as const)));
   const slotIds = [...new Set([...current, ...(previous ?? [])].map((stay) => stay.slotId))].filter((id) => !known.has(id));
-  const slots = await db.roomSlot.findMany({ where: { id: { in: slotIds } }, select: { id: true, slotNumber: true, unitNumber: true, category: { select: { name: true } } } });
+  const slots = await db.roomSlot.findMany({ where: { id: { in: slotIds } }, select: { id: true, slotNumber: true, unitNumber: true, actualRoomType: true, category: { select: { name: true } } } });
   const roomOf = (slotId: string) => {
     const room = known.get(slotId);
     const slot = slots.find((one) => one.id === slotId);
-    return { category: room?.category ?? slot?.category.name ?? "", unitNumber: room?.unitNumber ?? slot?.unitNumber ?? null, slotNumber: room?.slotNumber ?? slot?.slotNumber ?? 0 };
+    const category = room?.category ?? slot?.category.name ?? "";
+    const actual = room ? room.actualRoomType : (slot?.actualRoomType ?? null);
+    // Run of house: the type the hotel actually gave, once known (Ami, 2026-12-11).
+    return { category, type: actual ? `${category} — ${actual}` : category, unitNumber: room?.unitNumber ?? slot?.unitNumber ?? null, slotNumber: room?.slotNumber ?? slot?.slotNumber ?? 0 };
   };
+  const actualType = (room: { category: string; actualRoomType: string | null }) => (room.actualRoomType ? `${room.category} — ${room.actualRoomType}` : room.category);
   const roomLabel = (slotId: string) => {
     const room = roomOf(slotId);
     return `${room.category} ${room.unitNumber ? `No. ${room.unitNumber}` : `(our room ${room.slotNumber})`}`;
@@ -89,7 +93,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
   const lines: Line[] = [];
   const before = new Map((previous ?? []).map((stay) => [stay.stayId, stay]));
   let guests = 0;
-  const key = (client: string, room: ReturnType<typeof roomOf>, date: string, i: number) => `${client}|${room.unitNumber ?? "~"}|${room.category}|${String(room.slotNumber).padStart(5, "0")}|${date}|${i}`;
+  const key = (client: string, room: { category: string; unitNumber: string | null; slotNumber: number }, date: string, i: number) => `${client}|${room.unitNumber ?? "~"}|${room.category}|${String(room.slotNumber).padStart(5, "0")}|${date}|${i}`;
   for (const stay of current) {
     const room = roomOf(stay.slotId);
     const was = before.get(stay.stayId);
@@ -105,7 +109,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
         cells: [
           client,
           room.unitNumber,
-          room.category,
+          room.type,
           day(stay.checkIn),
           day(stay.checkOut),
           nightsBetween(parseDay(stay.checkIn), parseDay(stay.checkOut)),
@@ -150,7 +154,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
             lines.push({
               sort: key(client.client, room, dayKey(start), 9),
               changed: false,
-              cells: [client.client, room.unitNumber, room.category, formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), label, null, null, ...extras.map(() => null), null, null, null, null, ...(previous ? [""] : []), `${room.category} ${room.slotNumber}`],
+              cells: [client.client, room.unitNumber, actualType(room), formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), label, null, null, ...extras.map(() => null), null, null, null, null, ...(previous ? [""] : []), `${room.category} ${room.slotNumber}`],
             });
           };
           for (const night of free) {

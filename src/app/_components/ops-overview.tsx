@@ -59,7 +59,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
       if (property && row.propertyId !== property) return false;
       if (client && row.client !== client) return false;
       if (words) {
-        const text = [row.property, row.town, row.client, row.roomType, row.unit, row.notes, ...row.guests.map((guest) => `${guest.name} ${guest.email ?? ""} ${guest.airport ?? ""} ${guest.flight ?? ""}`)].join(" ").toLowerCase();
+        const text = [row.property, row.town, row.client, row.roomType, row.unit, row.notes, ...row.memos, ...row.guests.map((guest) => `${guest.name} ${guest.email ?? ""} ${guest.airport ?? ""} ${guest.flight ?? ""}`)].join(" ").toLowerCase();
         if (!text.includes(words)) return false;
       }
       if (!range) return true;
@@ -147,7 +147,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
             ...guestCells(row, 0),
             ...guestCells(row, 1),
             ...guestCells(row, 2),
-            row.notes,
+            [row.notes, ...row.memos].filter(Boolean).join("\n") || null,
             ].map((cell) => cell ?? null),
           ),
         ],
@@ -309,7 +309,14 @@ export function OpsOverview({ eventId }: { eventId: string }) {
                       )}
                     </td>
                     <td className="text-ink-700 px-3 py-2 text-[12px]">{row.cleaning ?? ""}</td>
-                    <td className="text-ink-700 max-w-[16rem] px-3 py-2 text-[12px]">{row.notes ?? ""}</td>
+                    <td className="text-ink-700 max-w-[16rem] px-3 py-2 text-[12px]">
+                      {row.notes ?? ""}
+                      {row.memos.map((memo) => (
+                        <span key={memo} className="mt-0.5 block rounded border border-[#f0d77a] bg-[#fffbe6] px-1.5 py-0.5 text-[11px] text-[#5c4500]">
+                          {memo}
+                        </span>
+                      ))}
+                    </td>
                   </tr>
                 );
               })}

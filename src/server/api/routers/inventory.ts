@@ -1,3 +1,4 @@
+import { unitWords, type RoomKind } from "~/lib/room-kind";
 import { TRPCError } from "@trpc/server";
 import { logAudit } from "~/server/audit";
 import { z } from "zod";
@@ -775,7 +776,7 @@ export const inventoryRouter = createTRPCRouter({
           categories: {
             id: string;
             name: string;
-            kind: "ROOM" | "PARKING";
+            kind: RoomKind;
             sortOrder: number;
             unitCount: number;
             /** The first night this category has inventory on. */
@@ -1012,7 +1013,7 @@ export const inventoryRouter = createTRPCRouter({
             .filter((one) => one.allowed)
             .sort((a, b) => b.forClient - a.forClient || b.onOption - a.onOption || a.slot.slotNumber - b.slot.slotNumber);
           const category = slots[0]!.category;
-          const word = category.kind === "PARKING" ? "spaces" : "rooms";
+          const word = unitWords(category.kind)[1];
           if (fit.length < input.rooms) {
             throw new TRPCError({
               code: "BAD_REQUEST",
@@ -1200,7 +1201,7 @@ export const inventoryRouter = createTRPCRouter({
             {
               id: string;
               name: string;
-              kind: "ROOM" | "PARKING";
+              kind: RoomKind;
               sortOrder: number;
               slots: Map<string, { id: string; slotNumber: number; unitNumber: string | null; empty: boolean }>;
             }
@@ -1383,7 +1384,7 @@ export const inventoryRouter = createTRPCRouter({
               // last — rather than alphabetical, where "Meeting Room" sorts
               // ahead of "ROH" by letter alone.
               // Parking spaces after every room type.
-              .sort((a, b) => Number(a.kind === "PARKING") - Number(b.kind === "PARKING") || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+              .sort((a, b) => Number(a.kind !== "ROOM") - Number(b.kind !== "ROOM") || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
           }))
           .sort((a, b) => a.name.localeCompare(b.name)),
         cells,

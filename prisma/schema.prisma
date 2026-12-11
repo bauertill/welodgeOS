@@ -390,6 +390,7 @@ model RoomCategory {
   /// Rooms, or parking spaces (Ami, 2026-12-10: "how should we add parking"). Parking is
   /// quoted, bought and sold like rooms — so the stock sheet shows spaces bought and sold —
   /// but it is never a room: not counted as rooms, not on the rooming list, nobody sleeps there.
+  /// Meeting rooms the same (2026-12-11): shown beside the rooming list, never with guests.
   kind RoomKind @default(ROOM)
 
   /// Standard occupancy, in people.
@@ -1030,6 +1031,8 @@ model PropertyGroup {
 enum RoomKind {
   ROOM
   PARKING
+  /// A meeting room or event space (Ami, 2026-12-11): sold by the day like rooms, nobody sleeps there.
+  MEETING_ROOM
 }
 
 /// What a room category's rate can include (doc §3.9).
@@ -2249,6 +2252,9 @@ model RoomSlot {
   /// entered by the acquisitions team once known (doc §6.9) — what guests and
   /// the front desk use. Our slot number stays ours.
   unitNumber String?
+  /// Run of house (Ami, 2026-12-11): the room type the hotel actually gave this room, once known
+  /// ("Classic Side Sea View") — the category stays what we bought.
+  actualRoomType String?
 
   category   RoomCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   categoryId String

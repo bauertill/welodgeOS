@@ -112,6 +112,23 @@ export const roomingRouter = createTRPCRouter({
     return { ok: true };
   }),
 
+  /** Run of house (Ami, 2026-12-11): the room type the hotel actually gave one of our rooms. */
+  setActualRoomType: protectedProcedure.input(z.object({ slotId: z.string(), actualRoomType: z.string().max(120) })).mutation(async ({ ctx, input }) => {
+    const actualRoomType = input.actualRoomType.trim() || null;
+    const before = await ctx.db.roomSlot.findUniqueOrThrow({ where: { id: input.slotId }, select: { actualRoomType: true, slotNumber: true, category: { select: { name: true, propertyId: true } } } });
+    await ctx.db.roomSlot.update({ where: { id: input.slotId }, data: { actualRoomType } });
+    if (before.actualRoomType !== actualRoomType) {
+      await logAudit(ctx.db, {
+        actorId: ctx.session.user.id,
+        entity: "Property",
+        entityId: before.category.propertyId,
+        summary: `Actual room type: ${before.category.name} room ${before.slotNumber} is ${actualRoomType ?? "not known"}`,
+        changes: `${before.actualRoomType ?? "—"} → ${actualRoomType ?? "—"}`,
+      });
+    }
+    return { ok: true };
+  }),
+
   /** The client's submitted versions, and what changed since the last (doc §6.9). */
   submissions: protectedProcedure.input(z.object({ salesRequestId: z.string() })).query(({ ctx, input }) => submissionsFor(ctx.db, input.salesRequestId, false)),
 

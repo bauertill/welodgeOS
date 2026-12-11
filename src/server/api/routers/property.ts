@@ -30,7 +30,7 @@ const categoryInput = z.object({
   unitCount: z.number().int().min(0),
   capacity: z.number().int().min(1),
   /** Rooms, or parking spaces (doc §3.9). Left out: unchanged, or rooms when new. */
-  kind: z.enum(["ROOM", "PARKING"]).optional(),
+  kind: z.enum(["ROOM", "PARKING", "MEETING_ROOM"]).optional(),
   bedConfiguration: z.string().optional(),
   bedrooms: z.number().int().min(0).optional(),
   bathrooms: z.number().min(0).optional(),
