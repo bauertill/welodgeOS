@@ -13,11 +13,23 @@ export default async function SharedRoomingPage({ params }: { params: Promise<{ 
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-6 px-4 pt-6 pb-28 sm:px-8 sm:pt-10">
       <header>
-        <p className="text-brand-700 text-xs font-medium tracking-wide uppercase">We Lodge · Rooming list</p>
-        {list?.event && (
+        <p className="text-brand-700 text-xs font-medium tracking-wide uppercase">
+          We Lodge · Rooming list{list?.event ? ` · ${list.event.name}` : ""}
+        </p>
+        {list && (
           <>
-            <h1 className="text-ink-900 mt-1 text-3xl font-medium">{list.event.name}</h1>
-            <p className="text-ink-500 mt-1 text-[15px] font-light">Who stays where, for {list.client}. It saves as you type; press Submit when it is ready, and each submission is kept as a version. Come back to this link any time.</p>
+            {/* Whose list and where, seen at once (Ami, 2026-12-11). */}
+            <h1 className="text-ink-900 mt-1 text-3xl font-semibold">{list.client}</h1>
+            {list.properties.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {list.properties.map((property) => (
+                  <span key={property.id} className="bg-brand-50 text-brand-800 rounded-full px-3 py-1 text-[13px] font-medium">
+                    {property.name}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="text-ink-500 mt-2 text-[14px] font-light">Who stays where. It saves as you type; press Submit when it is ready, and each submission is kept as a version you can open above the list. Come back to this link any time.</p>
           </>
         )}
       </header>

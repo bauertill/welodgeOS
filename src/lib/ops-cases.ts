@@ -5,7 +5,7 @@
 export type OpsCaseKind = "ISSUE" | "REQUEST";
 export type OpsCaseStatus = "OPEN" | "IN_PROGRESS" | "DONE" | "DECLINED";
 export type OpsCaseUrgency = "URGENT" | "NORMAL" | "LOW";
-export type OpsChannel = "CALL" | "WHATSAPP" | "EMAIL" | "IN_PERSON" | "OTHER";
+export type OpsChannel = "CALL" | "WHATSAPP" | "EMAIL" | "IN_PERSON" | "GUEST_PAGE" | "OTHER";
 
 export const opsStatusLabels: Record<OpsCaseKind, Record<OpsCaseStatus, string>> = {
   ISSUE: { OPEN: "Open", IN_PROGRESS: "In progress", DONE: "Solved", DECLINED: "Not an issue" },
@@ -21,7 +21,7 @@ export const opsStatusStyles: Record<OpsCaseStatus, string> = {
 
 export const opsUrgencyLabels: Record<OpsCaseUrgency, string> = { URGENT: "Urgent", NORMAL: "Normal", LOW: "Low" };
 
-export const opsChannelLabels: Record<OpsChannel, string> = { CALL: "Call", WHATSAPP: "WhatsApp", EMAIL: "Email", IN_PERSON: "In person", OTHER: "Other" };
+export const opsChannelLabels: Record<OpsChannel, string> = { CALL: "Call", WHATSAPP: "WhatsApp", EMAIL: "Email", IN_PERSON: "In person", GUEST_PAGE: "Their room page", OTHER: "Other" };
 
 /** What guests most often ask for — a request can be anything else too. */
 export const requestTypes = ["Extra bed", "Baby cot", "Early check-in", "Late check-out", "Extra night", "Room change", "Transfer", "Extra cleaning", "Extra towels / linen", "Parking"];

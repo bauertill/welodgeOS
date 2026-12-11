@@ -133,6 +133,7 @@ export const operationsSections: GuideSection[] = [
     tips: [
       "**Enter each hotel's rooming-list deadline** on the property's contract details for the event. Without it, a list only becomes pressing from its arrival date.",
       "The rooming lists themselves — typing guests, the client's link, sending to the hotel — are worked on the sales request and the property's page, as before.",
+      "**Opening a version** (along the top of the list, on the client's link and the request's tab) shows it as a timeline: a bar per room across the booking, each stay a block — green outline new since the version before, orange changed — and the empty nights with why (early check-out, empty a while, or no reason given). *As a list* shows the same as a table.",
       "**A client has submitted their list?** The event's page says so in yellow at the top, and the property's row shows *📋 Rooming list submitted*. It stays until the hotel is sent its next version.",
       "**Extension requests are yellow**: on the list, and in the hotel's Excel, bold with an *Extension* note — the extra nights still to be confirmed.",
       "**Arriving is per guest**: under each name, **Airport**, **Flight No.** and **Landing Time** — guests sharing a room may fly in apart. The flight number above all: with it we can follow a delay.",
@@ -141,7 +142,7 @@ export const operationsSections: GuideSection[] = [
       "**🧹 Guest change on a date** (blue, on our list): one guest leaves and another arrives that day in the same room. Arrange a guest-change cleaning.",
       "**\"TBC\", \"Empty\", \"Guest 2\" are not guests.** Typed as a name, its nights count as **not named**: in the counts, on the Overview and in the hotel's Excel (*To be named*). A **TBC** tells the client when the name is due: 3 days before the hotel's rooming-list deadline, and the client's list has a **TBC** button for it. An *Empty* is told to take the line out and give the reason on the stay above.",
     ],
-    keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version extension extra nights yellow notification tbc empty guest change cleaning early check-out gap",
+    keywords: "rooming list sent not sent deadline urgent overdue pressing master list client submitted names hotel version extension extra nights yellow notification tbc empty guest change cleaning early check-out gap timeline version",
   },
   {
     id: "pre-inspections",
@@ -375,6 +376,8 @@ export const operationsSections: GuideSection[] = [
       "Something wrong with the room itself? **Make it a defect** — it goes to **Defects**, to judge and fix.",
     ],
     points: [
+      "**Problems the guests send from their room page** arrive here by themselves (*Their room page*), as well as in Defects. When the defect is fixed the entry moves to *In progress*, and to *Solved* once checked.",
+      "**Through Claude**: tell it \"I just had a WhatsApp chat with the guest in room 12 — no hot water, the landlord is sending someone\" and it logs it, with the room and guests. Ask it what is open, or to add a follow-up.",
       "The tab shows how many are open, in red when one is **urgent**.",
       "It opens on **Open**; *Solved* and *All* show the rest. Search finds a guest, a room or a note.",
     ],

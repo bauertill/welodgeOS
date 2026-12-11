@@ -272,6 +272,24 @@ export const guestRoomRouter = createTRPCRouter({
           reporterName: input.name || names(stay.guests)[0] || null,
         },
       });
+      // And into the call log, with the calls and messages about the stay (the owner, 2026-12-11).
+      const request = await ctx.db.roomingStay.findUnique({ where: { id: stay.id }, select: { salesRequest: { select: { clientId: true } } } });
+      await ctx.db.opsCase.create({
+        data: {
+          kind: "ISSUE",
+          eventId: stay.event.id,
+          propertyId: stay.slot.category.property.id,
+          slotId: stay.slotId,
+          stayId: stay.id,
+          clientId: request?.salesRequest.clientId ?? null,
+          reportedBy: defect.reporterName,
+          channel: "GUEST_PAGE",
+          title: `${input.kind === "GUEST_CHECK_IN" ? "Not as in the check-in report: " : ""}${input.area ? `${input.area}: ` : ""}${input.description}`.slice(0, 300),
+          details: input.description,
+          urgency: input.urgent ? "URGENT" : "NORMAL",
+          defectId: defect.id,
+        },
+      });
       await notify(ctx.db, {
         to: await teamFor(ctx.db, stay.event.id, stay.slot.category.property.id),
         actorId: null,

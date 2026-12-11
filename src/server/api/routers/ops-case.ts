@@ -34,7 +34,7 @@ const caseInput = z.object({
   slotId: z.string().nullish(),
   stayId: z.string().nullish(),
   reportedBy: z.string().trim().max(200).nullish(),
-  channel: z.enum(["CALL", "WHATSAPP", "EMAIL", "IN_PERSON", "OTHER"]).nullish(),
+  channel: z.enum(["CALL", "WHATSAPP", "EMAIL", "IN_PERSON", "GUEST_PAGE", "OTHER"]).nullish(),
   title: z.string().trim().min(1, "Say what it is about.").max(300),
   details: z.string().trim().max(5000).nullish(),
   urgency: z.enum(["URGENT", "NORMAL", "LOW"]).default("NORMAL"),
@@ -45,6 +45,8 @@ const caseInput = z.object({
   priceCents: money,
   currency: z.string().length(3).nullish(),
   assigneeId: z.string().nullish(),
+  /** When the call or message came — now when not given (Claude logs a chat from earlier). */
+  reportedAt: z.coerce.date().nullish(),
 });
 
 const where = (kind: OpsCaseKind) => (kind === "ISSUE" ? "Call log" : "Additional request");
@@ -162,6 +164,7 @@ export const opsCaseRouter = createTRPCRouter({
       priceCents: input.kind === "REQUEST" ? (input.priceCents ?? null) : null,
       currency: input.kind === "REQUEST" ? (input.currency ?? null) : null,
       assigneeId: input.assigneeId ?? null,
+      ...(input.reportedAt && { reportedAt: input.reportedAt }),
     };
     const before = input.id ? await ctx.db.opsCase.findUniqueOrThrow({ where: { id: input.id }, select: { assigneeId: true, title: true } }) : null;
     const saved = await ctx.db.$transaction(async (tx) => {

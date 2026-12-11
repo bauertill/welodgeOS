@@ -840,6 +840,12 @@ guests for a room, the same guest in two rooms at once, missing passport or othe
 list asks for, and which version each property was last sent. Sending the list to the hotel
 stays on the site.
 
+**The call log through Claude** (the owner, 2026-12-11: "team will type in claude, i had this chat or
+got this call"). Claude logs a call, chat or message about a problem — or a guest's additional
+request — on Operations (§6.14): it finds the room and guests (*call_log_context*), adds the entry
+(*log_call*, with when it came, who and how, and a status and note when already sorted), lists what
+is open (*list_call_log*) and adds follow-ups to its history (*update_call_log*).
+
 **It cannot** delete anything, buy or sell rooms, take or extend options, mark an agreement sent or
 signed, or mark a request Contracted on registering its contract — those stay on the site, by
 hand. Widening that is a decision for the owner, tool by tool.
@@ -5686,14 +5692,20 @@ or typed into the sheet.
 links): no sign-in; every change saves at once and is in the request's history as made by the
 client. It never shows prices, our notes, other clients or what the hotel has been sent. **Made
 for the client** (the owner, 2026-11-23: "why is it boxed… still quite hard to understand"): the
-page uses the whole width with no boxes — the event, three short lines on how it works (*each
+page uses the whole width with no boxes — at the top, large, **the client's name**, and the
+properties in their list as tags beneath it, so whose list and where is seen at once (Ami,
+2026-12-11), with the event in the small line above — three short lines on how it works (*each
 line is a room you booked, with its dates · type who stays in it — it saves by itself · someone
 only part of the time? change the dates — a new line appears for the rest*), *Have it in Excel
-already? Upload it*, and a bar of how many rooms have their guests. Then per property, under its
+already? Upload it*, and how many rooms have their guests (the green bar under it was taken
+out, 2026-12-11: not needed). Then per property, under its
 name and check-in times, **every room they booked**: on the left *Room 1 · No. 101*, its type,
 how many it sleeps and its booked dates, with a dot (green when all named, amber when partly,
 empty when not yet); on the right **a line per stay** — *Guest*, *Sharing with* (more people via
-*+ another person* in larger rooms; *Sleeps one* for singles) — or, in a room with **one bed for
+*+ another person* in larger rooms). A room that **sleeps one** has no *Sharing with*: the guest
+takes that space too, its details on one line (Ami, 2026-12-11: "when it's single occupancy,
+we could use the space efficiently"); a property of rooms all for one heads the column *Guest —
+one per room* — or, in a room with **one bed for
 a couple** (a King), just the one name and **+ partner** for a second (the owner, 2026-11-23:
 "when it's a double room it should have sharing with; when it's a King, leave only one name, but a
 plus for a partner"); the team's sheet does the same. One bed is read from the room type's bed
@@ -5802,8 +5814,22 @@ rooming list**, which keeps the list as it stands as their next **version** (ref
 changed since the last), then thanks them. The how-it-works lines gain a fourth: *Ready? Press
 Submit — we are told, and it is kept as a version.* **The versions sit along the top**, each named
 by its date and time (*24 Nov 2026, 14:53*, in the reader's time; the latest highlighted); opening
-one shows who submitted it, **what changed since the one before** — new, changed (and how) or
-taken out — and the whole list as it was. The team sees the same row on the request's tab, with
+one shows the client and the properties in its title, who submitted it, and **the list as it
+was, as a timeline** (Ami, 2026-12-11: "something easy to visualize the whole stay per unit and
+what was updated"): per property — the client's name above it — *2 new · 1 changed · 0 taken
+out*, the booking's start and end marked, then a bar per room across the booking, each stay a
+block with its guests, dates and note; a stay **new** since the version before outlined green, a
+**changed** one orange; nights nobody is in shown with why — *Early check-out · free 26 Jul – 31
+Jul*, *Empty a while*, or in red *No one · reason not given*; a name still to come (TBC) in
+amber; nights outside the booking hatched and extra nights asked underlined in orange; stays
+taken out listed under their room. *Show changed rooms only* hides the rest. **As a list** gives
+the same as a table, with what changed since the one before — new, changed (and how) or taken
+out — and why each stay ends early. A version is the list **as it was submitted**: what was
+typed after it is in the next version only once submitted (the popup says so: *to change
+anything, edit the list on this page and submit again*). Why a stay ends early is kept in a
+version from 2026-12-11; versions before then do not have it, and a change of it alone shows as
+*why it ends early*. There is no separate client account: the link is the client's page, with
+their list, their versions and the Submit button. The team sees the same row on the request's tab, with
 *Since version 2: 1 changed, not in a version yet* and **Save as a version** for changes they made
 themselves. Each submission tells **whoever looks after each property with changes in it** — its
 account manager on the event (§3.9), else the request's owner — in the bell **and by email** (*Beyond
@@ -6275,7 +6301,17 @@ currency unless changed), both optional. Its status: *Asked* → *Confirmed with
 client's offer (it is recorded for that, §7). Extra nights beyond a booking are not entered here: they
 come from the rooming list (§6.9).
 
-Every entry, change and note is in the event's log.
+**From the guests' room page and through Claude** (the owner, 2026-12-11: "the MCP needs to be able
+to add to the call log … people will also submit issues through their link, it should update here as
+well"). A problem the guests send from their room page (§6.11) is logged by itself as well as being a
+defect: *Their room page* as how it came, the guest as who reported it, the room, the stay and the
+client, urgent when they said so, linked to its defect — and problems sent before this was built were
+added when it went live. Any entry linked to a defect follows it: the defect said to be fixed, the
+entry is *In progress*; fixed and checked, it is *Solved* — each a line in its history. Through
+Claude, the team says "I had this chat" or "a guest called about…": Claude finds the room and guests
+(*call_log_context*), logs it (*log_call* — an issue or a request, with when it came, who and how,
+and, if it was already sorted, its status and a note), lists what is open (*list_call_log*) and adds
+follow-ups (*update_call_log*). It never invents a charge.
 
 ## 7. Financials
 
@@ -6850,7 +6886,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §6 Operations | **Planned** (2026-11-23) | The five steps at the head of §6, in that order. Steps 1 and 2 are built |
 | §6.8 Property information for the client | **Built** (2026-11-23) | Guest information tab on each property; Guest information tab on the sales request with the properties covered, what is missing, our contact for guests per event, and the client's link; the client's live page, with Save as PDF, phone-friendly; extra fields per property, and a link for the property to fill it in. Not yet: emailing it from OS, other languages |
 | §3.9 Parking spaces, rooming-list cars, Claude with the hotel | **Built** (2026-12-10) | A room type is rooms or parking spaces: quoted, bought and sold like rooms, said as spaces on quotations and the stock sheet, after the room types and out of the rooms available; off rooming lists, Operations and inspections. *Car plate (parking)* per guest on the rooming list when ticked, with spaces booked against the most cars a night, flagged when more. Claude records rooms or parking bought, on option or in negotiation (*supplier_rooms*, preview then for real). Not yet: a parking line on an offer taking spaces from the parking stock |
-| §6.9 Rooming list | **Built** (2026-11-23; reasons shape the lines after, TBC with its deadline 2026-12-10) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it. Built 2026-12-09: each guest's own arrival — airport, Flight No., Landing Time (in the hotel's Excel, read from a client's sheet, and through Claude); why a stay ends before the booking (guest change, empty a while, early check-out); placeholder names (TBC, Empty, Guest 2…) count as not named |
+| §6.9 Rooming list | **Built** (2026-11-23; reasons shape the lines after, TBC with its deadline 2026-12-10) | Fixed list from the rooms sold, on the sales request and the client's link, as a sheet typed into (rows save on leaving); stays with guests sharing, arrival, notes, and gender/nationality/passport/email when ticked on; reading the client's own Excel/CSV with column matching and a preview; extension requests with their Extra nights task, settled when the nights are sold to the client; booked nights not used; room numbers; one list per client at an event (across their requests); a master list per property on the property's page with every client, sent and versioned there, its Excel one row per guest with the client, changes in yellow and a Changes sheet. Live 2026-11-24. Live 2026-11-26: the client submits the list as a version (versions along the top by date and time, what each changed), the property's account manager told by bell and email; *Send to the property* emails the Excel with a message from OS. Built 2026-11-30: the Rooming lists view on Operations — every hotel's list (sent, changes not sent, deadline) and every client's (named, submitted), the most pressing first. Built 2026-12-01: extension requests in yellow on the list and, with an Extension note, in the hotel's Excel; a submitted list flagged on the event, the property's row and its master list until the hotel is sent it. Built 2026-12-09: each guest's own arrival — airport, Flight No., Landing Time (in the hotel's Excel, read from a client's sheet, and through Claude); why a stay ends before the booking (guest change, empty a while, early check-out); placeholder names (TBC, Empty, Guest 2…) count as not named. Built 2026-12-11: a version opens as a timeline per room (new and changed outlined, empty nights with why), *As a list* beside it; the client's name and properties large at the top of their link; single rooms use the whole width; the progress bar gone |
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |
 | §4.8 / §7.1 Room moves; contracts matched to the stock sheet | **Built** (2026-11-27) | Move a booking to another free room at the same property, with everything on its nights and its guests; a hotel's contract page shows its nights bought and not bought, picks the rooms the contract names, offers moves when rooms don't match, and buys them under the contract in one step |
@@ -6870,7 +6906,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
 | §6.13 The overview | **Built** (2026-12-09) | First view on Operations: every booking at every property for every client in one list — status, property and town, client, room, contracted and actual dates, guests with gender and email and each guest's own airport, flight number and landing time, cleaning, notes; bookings with no names as lines of their own; today / tomorrow / next 7 days / all, check-ins / check-outs / in house, by property, client and search; tiles for arriving today and tomorrow, leaving today, in house, no names; the lines shown as Excel. Not yet: departure flights, transport |
-| §6.14 Call log and additional requests | **Built** (2026-12-11) | Two Operations views: issues called or written about (property, room, guests, who and how, urgency, who handles it, Open → In progress → Solved / Not an issue, history of notes and status changes, made a defect in one click) and guests' additional requests (what, dates, hotel's charge and ours, Asked → Confirmed → Done / Declined); counts on the tabs, filters and search. Not yet: a request's charge invoiced |
+| §6.14 Call log and additional requests | **Built** (2026-12-11) | Two Operations views: issues called or written about (property, room, guests, who and how, urgency, who handles it, Open → In progress → Solved / Not an issue, history of notes and status changes, made a defect in one click; guests' room-page reports logged by themselves and following their defect; logged and followed up through Claude) and guests' additional requests (what, dates, hotel's charge and ours, Asked → Confirmed → Done / Declined); counts on the tabs, filters and search. Not yet: a request's charge invoiced |
 | §6.11 The guests' room page | **Built** (2026-11-29; live 2026-12-02) | A private page per stay, emailed to the guests (each guest's email always asked on the rooming list, or taken in the lobby on the Check-in view) and as a QR card in the room; open from the morning of arrival (the event's time zone) to the day after check-out; a passport photo per guest first; on-site check-in on a phone — emails, send the check-in, key, checked in; the room's codes and Wi-Fi, the property's guest information, emergency numbers and our contact; *Report a problem* (with photos, urgent) as a defect from the guests, the event's team and the property's account manager told at once; the check-in inspection report, its 24 hours from the first visit on the day or the check-in, to confirm or say what does not match, then final |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |
