@@ -79,7 +79,7 @@ async function requestOf(db: Db, salesRequestId: string) {
  */
 const scopeOf = (request: { clientId: string; eventId: string | null }) => ({ salesRequest: { clientId: request.clientId, eventId: request.eventId } });
 
-export const snapshotOf = (stay: { id: string; slotId: string; checkIn: Date; checkOut: Date; guests: unknown; notes: string | null; endReason?: string | null }): StaySnapshot => ({
+export const snapshotOf = (stay: { id: string; slotId: string; checkIn: Date; checkOut: Date; guests: unknown; notes: string | null; endReason?: string | null; hotelNote?: string | null }): StaySnapshot => ({
   stayId: stay.id,
   slotId: stay.slotId,
   checkIn: dayKey(stay.checkIn),
@@ -87,6 +87,7 @@ export const snapshotOf = (stay: { id: string; slotId: string; checkIn: Date; ch
   guests: guestsOf(stay.guests),
   notes: stay.notes,
   endReason: stay.endReason ?? null,
+  hotelNote: stay.hotelNote ?? null,
 });
 
 export const snapshotsOf = (json: unknown) => (Array.isArray(json) ? (json as StaySnapshot[]).map((stay) => ({ ...stay, guests: guestsOf(stay.guests) })) : []);
@@ -176,6 +177,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
       guests: Guest[];
       endReason: string | null;
       notes: string | null;
+      hotelNote: string | null;
       removed: boolean;
       /** New, changed or taken out since the last version sent — and how. */
       sinceSent: "new" | "changed" | "removed" | null;
@@ -260,7 +262,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
         }
       }
       const now = snapshotOf(stay);
-      const changes = version && was && !stay.removedAt ? stayChanges(was, now, labelOf) : [];
+      const changes = version && was && !stay.removedAt ? stayChanges(was, now, labelOf, { hotel: true }) : [];
       entry.room.stays.push({
         id: stay.id,
         checkIn: now.checkIn,
@@ -268,6 +270,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
         guests: now.guests,
         endReason: stay.endReason,
         notes: stay.notes,
+        hotelNote: forClient ? null : stay.hotelNote,
         removed: Boolean(stay.removedAt),
         // What the hotel has is ours to know, not the client's.
         sinceSent: forClient || !version ? null : stay.removedAt ? "removed" : !was ? "new" : changes.length ? "changed" : null,
@@ -369,7 +372,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
   return list;
 }
 
-export type StayInput = { id?: string; slotId: string; checkIn: Date; checkOut: Date; guests: Guest[]; endReason?: StayEndReason | null; notes: string };
+export type StayInput = { id?: string; slotId: string; checkIn: Date; checkOut: Date; guests: Guest[]; endReason?: StayEndReason | null; notes: string; hotelNote?: string };
 
 /** Each guest as kept: the name, their arrival (always asked), and the extra details this list asks for. */
 function cleanGuests(guests: Guest[], fields: string[]) {
@@ -451,6 +454,7 @@ export async function saveStay(tx: Prisma.TransactionClient, salesRequestId: str
     guests,
     ...(input.endReason !== undefined && { endReason: input.endReason }),
     notes: input.notes.trim() || null,
+    ...(input.hotelNote !== undefined && { hotelNote: input.hotelNote.trim() || null }),
     changedById: actorId,
     extraAskedAt: extra.length ? (sameExtra && before?.extraAskedAt ? before.extraAskedAt : new Date()) : null,
   };
@@ -941,7 +945,8 @@ export async function submissionsFor(db: Db, salesRequestId: string, forClient: 
   ]);
   let before: SubmittedStay[] | null = null;
   const versions = rows.map((row) => {
-    const stays = submittedOf(row.stays);
+    // The team's note for the hotel is not the client's to see.
+    const stays = submittedOf(row.stays).map((stay) => (forClient ? { ...stay, hotelNote: undefined } : stay));
     const changes = listChanges(before, stays);
     before = stays;
     return {
@@ -1108,7 +1113,7 @@ export async function roomingOverview(db: Db, eventId: string, today: string) {
       if (stay.removedAt) {
         if (was) since.removed += 1;
       } else if (!was) since.new += 1;
-      else if (stayChanges(was, snapshotOf(stay), () => "").length) since.changed += 1;
+      else if (stayChanges(was, snapshotOf(stay), () => "", { hotel: true }).length) since.changed += 1;
     }
     const known = new Set(here.map((stay) => stay.id));
     for (const stayId of sent.keys()) if (!known.has(stayId)) since.removed += 1;

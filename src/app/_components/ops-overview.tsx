@@ -207,6 +207,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
       "Cleaning",
       ...[1, 2, 3].flatMap((n) => [`Guest ${n}`, "Gender", "Email", "Airport", "Flight No.", "Landing Time"]),
       "Notes",
+      "For the hotel",
     ];
     const guestCells = (row: Row, i: number) => {
       const guest = row.guests[i];
@@ -215,7 +216,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
     const file = await workbook([
       {
         name: "Overview",
-        widths: [14, 28, 14, 16, 18, 10, 12, 12, 8, 12, 12, 8, 22, 14, 9, 12, ...[1, 2, 3].flatMap(() => [22, 7, 26, 9, 11, 10]), 36],
+        widths: [14, 28, 14, 16, 18, 10, 12, 12, 8, 12, 12, 8, 22, 14, 9, 12, ...[1, 2, 3].flatMap(() => [22, 7, 26, 9, 11, 10]), 36, 30],
         rows: [
           header,
           ...shown.map((row) =>
@@ -240,6 +241,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
               ...guestCells(row, 1),
               ...guestCells(row, 2),
               [row.notes, ...row.memos].filter(Boolean).join("\n") || null,
+              row.hotelNote,
             ].map((cell) => cell ?? null),
           ),
         ],
@@ -447,6 +449,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
                     </td>
                     <td className="text-ink-700 max-w-[16rem] px-3 py-2 text-[12px]">
                       {row.notes ?? ""}
+                      {row.hotelNote && <span className="mt-0.5 block rounded border border-[#bcd0f5] bg-[#f5f8ff] px-1.5 py-0.5 text-[11px] text-[#2a4f9c]">For the hotel: {row.hotelNote}</span>}
                       {row.memos.map((memo) => (
                         <span key={memo} className="mt-0.5 block rounded border border-[#f0d77a] bg-[#fffbe6] px-1.5 py-0.5 text-[11px] text-[#5c4500]">
                           {memo}
@@ -753,6 +756,7 @@ function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose
     guests: row.guestRecords.length ? row.guestRecords : [blank],
     endReason: row.endReasonKey ?? "",
     notes: row.notes ?? "",
+    hotelNote: row.hotelNote ?? "",
   }));
   useEffect(() => {
     const close = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -792,6 +796,7 @@ function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose
         }),
       endReason: early && draft.endReason ? (draft.endReason as "NEXT_GUEST" | "GAP" | "EARLY_DEPARTURE") : null,
       notes: draft.notes,
+      hotelNote: draft.hotelNote,
     });
   };
   return (
@@ -889,6 +894,14 @@ function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose
           <section className="border-ink-100 border-t pt-3">
             <p className="text-ink-500 text-[11px] font-medium tracking-wide uppercase">💬 Notes</p>
             <textarea value={draft.notes} onChange={(e) => change({ ...draft, notes: e.target.value })} rows={3} className={`${box} mt-1`} placeholder="Requests, late arrival…" />
+            <p className="mt-2 text-[11px] font-medium tracking-wide text-[#2a4f9c] uppercase">For the hotel</p>
+            <textarea
+              value={draft.hotelNote}
+              onChange={(e) => change({ ...draft, hotelNote: e.target.value })}
+              rows={2}
+              className={`${box} mt-1 !border-[#bcd0f5] !bg-[#f5f8ff]`}
+              placeholder="Goes on the hotel's list — the notes above never do"
+            />
             {row.memos.map((memo) => (
               <p key={memo} className="mt-1 rounded border border-[#f0d77a] bg-[#fffbe6] px-1.5 py-0.5 text-[11px] text-[#5c4500]">
                 {memo}

@@ -87,9 +87,13 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
   // Extra details any client's list asks for get a column.
   const asked = await db.salesRequest.findMany({ where: { eventId, clientId: { in: master.clients.map((one) => one.clientId) } }, select: { roomingFields: true } });
   const extras = roomingExtraFields.filter((field) => asked.some((one) => one.roomingFields.includes(field.key)));
-  const header = ["Client", "Room no.", "Room type", "Arrival", "Departure", "Nights", ...(asksExtension ? ["Extension"] : []), "Last name", "First name", "Sharing with", ...extras.map((field) => field.label), "Airport", "Flight No.", "Landing Time", "Notes", ...(previous ? [`Change since V${compared}`] : []), "We Lodge ref."];
+  // The room first, the same on every line of it, so a room split between guests reads as one (Ami,
+  // 2026-12-11: "difficult to see the split of the period within the same unit"); the hotel's number
+  // beside it once known. The notes column is the team's note for the hotel — never the client's own,
+  // which may speak of rates.
+  const header = ["Client", "Room", "Room no.", "Room type", "Arrival", "Departure", "Nights", ...(asksExtension ? ["Extension"] : []), "Last name", "First name", "Sharing with", ...extras.map((field) => field.label), "Airport", "Flight No.", "Landing Time", "Note from We Lodge", ...(previous ? [`Change since V${compared}`] : [])];
 
-  type Line = { sort: string; cells: (string | number | null)[]; changed: boolean; extension?: boolean };
+  type Line = { sort: string; room: string; cells: (string | number | null)[]; changed: boolean; extension?: boolean };
   const lines: Line[] = [];
   const before = new Map((previous ?? []).map((stay) => [stay.stayId, stay]));
   let guests = 0;
@@ -97,17 +101,19 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
   for (const stay of current) {
     const room = roomOf(stay.slotId);
     const was = before.get(stay.stayId);
-    const changes = previous && was ? stayChanges(was, stay, roomLabel) : [];
+    const changes = previous && was ? stayChanges(was, stay, roomLabel, { hotel: true }) : [];
     const change = !previous ? null : !was ? "New" : changes.length ? `Changed: ${changes.join("; ")}` : "";
     const client = stay.client ?? "";
     stay.guests.forEach((guest, i) => {
       guests++;
       lines.push({
         sort: key(client, room, stay.checkIn, i),
+        room: `${client}|${stay.slotId}`,
         changed: Boolean(change),
         extension: extension.has(stay.stayId),
         cells: [
           client,
+          `${room.category} ${room.slotNumber}`,
           room.unitNumber,
           room.type,
           day(stay.checkIn),
@@ -122,9 +128,8 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
           guest.airport ?? null,
           guest.flight ?? null,
           guest.lands ?? null,
-          stay.notes,
+          stay.hotelNote ?? null,
           ...(previous ? [change] : []),
-          `${room.category} ${room.slotNumber}`,
         ],
       });
     });
@@ -153,8 +158,9 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
             const out = new Date(last.getTime() + 864e5);
             lines.push({
               sort: key(client.client, room, dayKey(start), 9),
+              room: `${client.client}|${room.slotId}`,
               changed: false,
-              cells: [client.client, room.unitNumber, actualType(room), formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), label, null, null, ...extras.map(() => null), null, null, null, null, ...(previous ? [""] : []), `${room.category} ${room.slotNumber}`],
+              cells: [client.client, `${room.category} ${room.slotNumber}`, room.unitNumber, actualType(room), formatDate(start), formatDate(out), nightsBetween(start, out), ...(asksExtension ? [null] : []), label, null, null, ...extras.map(() => null), null, null, null, null, ...(previous ? [""] : [])],
             });
           };
           for (const night of free) {
@@ -189,9 +195,15 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
   const headerRow = top.length;
   const rowStyles: Record<number, number> = { 0: STYLE.title };
   for (let i = 1; i < headerRow - 1; i++) rowStyles[i] = STYLE.muted;
+  // Each room's lines together: a line above each room, every other room shaded.
+  let shaded = true;
   lines.forEach((line, i) => {
-    if (line.extension) rowStyles[headerRow + 1 + i] = STYLE.extension;
-    else if (line.changed) rowStyles[headerRow + 1 + i] = STYLE.highlight;
+    const first = i === 0 || lines[i - 1]!.room !== line.room;
+    if (first) shaded = !shaded;
+    const r = headerRow + 1 + i;
+    if (line.extension) rowStyles[r] = first ? STYLE.extensionTop : STYLE.extension;
+    else if (line.changed) rowStyles[r] = first ? STYLE.highlightTop : STYLE.highlight;
+    else rowStyles[r] = shaded ? (first ? STYLE.shadedTop : STYLE.shaded) : first ? STYLE.top : STYLE.plain;
   });
   const sheets: Sheet[] = [
     {
@@ -199,7 +211,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
       rows: [...top, header, ...lines.map((line) => line.cells)],
       headerRow,
       rowStyles,
-      widths: [20, 10, 22, 13, 13, 7, ...(asksExtension ? [48] : []), 18, 18, 24, ...extras.map(() => 16), 10, 12, 12, 28, ...(previous ? [36] : []), 16],
+      widths: [20, 14, 10, 22, 13, 13, 7, ...(asksExtension ? [48] : []), 18, 18, 24, ...extras.map(() => 16), 10, 12, 12, 28, ...(previous ? [36] : [])],
     },
   ];
 
@@ -211,7 +223,7 @@ export async function masterWorkbook(db: Db, eventId: string, propertyId: string
       const was = before.get(stay.stayId);
       if (!was) rows.push(["New", stay.client ?? "", roomLabel(stay.slotId), stay.guests.map(guestName).join(", "), null, `${day(stay.checkIn)} – ${day(stay.checkOut)}`]);
       else {
-        const changes = stayChanges(was, stay, roomLabel);
+        const changes = stayChanges(was, stay, roomLabel, { hotel: true });
         if (changes.length) rows.push(["Changed", stay.client ?? "", roomLabel(stay.slotId), stay.guests.map(guestName).join(", "), `${roomLabel(was.slotId)}, ${day(was.checkIn)} – ${day(was.checkOut)}`, changes.join("; ")]);
       }
     }
