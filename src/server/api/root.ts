@@ -1,3 +1,4 @@
+import { opsCaseRouter } from "~/server/api/routers/ops-case";
 import { activityRouter } from "~/server/api/routers/activity";
 import { briefingRouter } from "~/server/api/routers/briefing";
 import { costAnalysisRouter } from "~/server/api/routers/cost-analysis";
@@ -92,6 +93,7 @@ export const appRouter = createTRPCRouter({
   guestInfo: guestInfoRouter,
   guestRoom: guestRoomRouter,
   rooming: roomingRouter,
+  opsCase: opsCaseRouter,
   notification: notificationRouter,
 });
 

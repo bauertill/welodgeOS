@@ -116,6 +116,7 @@ export const operationsSections: GuideSection[] = [
       "**Click a row** to open that list — the property's master list or the client's rooming list. *← back* brings you here again.",
       "It opens on **Still to do**; **Pressing** shows only overdue and urgent; **All** shows everything. Search finds a hotel or a client.",
       "**Parking**: tick *Car plate (parking)* under *Also ask for, per guest* on the client's rooming list. A guest with a plate is a car; each hotel then shows the parking spaces sold against the most cars on one night, in amber when there are more cars than spaces.",
+      "**Extra nights asked** — a guest's dates beyond what the client booked — show in their own yellow table at the top, with a tile and a count on the *Rooming lists* tab, and *+2 extra nights asked* on the hotel's and the client's rows. They clear once the nights are sold to the client.",
       "**On a property's master list**: rooms follow the stock sheet's order — room type by room type, then our room number. Filter by client, room type, *Names missing*, *Changed since last sent* or *With notes*, or search a guest, room number or note.",
       "**Run of house**: once the hotel says which room it gave, type or pick it beside *Actual type*. It shows on the list, the Operations overview and the hotel's Excel.",
       "**Notes from the stock sheet** — the supplier and client notes on the nights sold — show in yellow under each room on the master list and on the Operations overview. The client never sees them.",
@@ -361,8 +362,41 @@ export const operationsSections: GuideSection[] = [
     keywords: "check out checkout departure leave inspection compare key returned checked out damage",
   },
   {
-    id: "checkout-report",
+    id: "call-log",
     number: 17,
+    title: "Call log",
+    lead: "Every call or message about a problem during the stay — from a guest, a client or a hotel — logged and followed until it is solved, with its history.",
+    steps: [
+      "Open **Call log** on Operations and click **+ Log a call or issue**.",
+      "Choose the **property**, the **room** and, when they are on the rooming list, the **guests** — the client follows from them.",
+      "Say **who called or wrote** and **how** (call, WhatsApp, email…), the **urgency**, and the issue in a few words, with details.",
+      "Give it to **who handles it** — they are told in the bell and by email.",
+      "Open it again to **add to the history**: what was done or said, and the new status — *Open*, *In progress*, *Solved* or *Not an issue*.",
+      "Something wrong with the room itself? **Make it a defect** — it goes to **Defects**, to judge and fix.",
+    ],
+    points: [
+      "The tab shows how many are open, in red when one is **urgent**.",
+      "It opens on **Open**; *Solved* and *All* show the rest. Search finds a guest, a room or a note.",
+    ],
+    keywords: "call log issue problem complaint phone whatsapp guest called history follow up solved urgent defect",
+  },
+  {
+    id: "additional-requests",
+    number: 18,
+    title: "Additional requests",
+    lead: "What guests ask for on top of their room — an extra bed, an early check-in, a late check-out, a transfer — with what the hotel charges and what we charge.",
+    steps: [
+      "Open **Additional requests** and click **+ New request**.",
+      "Choose the property, room and guests; pick **what is asked** (or type it) and the **dates**.",
+      "Add **what the hotel charges us** and **what we charge the client**, when known.",
+      "Move it on in its history: *Asked* → *Confirmed with the hotel* → *Done*, or *Declined*.",
+    ],
+    points: ["Extra nights beyond a booking are not entered here: they come from the rooming list and show on **Rooming lists** (see above)."],
+    keywords: "additional request extra bed cot early check-in late check-out transfer cleaning towels charge price cost",
+  },
+  {
+    id: "checkout-report",
+    number: 19,
     title: "The check-out report and the office's call",
     lead: "The check-out report lists every difference between the room as the guests found it and as they left it — and the office decides, for each, whose it is.",
     points: [
@@ -378,7 +412,7 @@ export const operationsSections: GuideSection[] = [
   },
   {
     id: "stock-sheet",
-    number: 18,
+    number: 20,
     title: "Room status on the stock sheet",
     lead: "Closer to arrival, the event's stock sheet shows where each room stands, without leaving it.",
     points: [

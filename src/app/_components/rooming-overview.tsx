@@ -47,6 +47,8 @@ const clientStatus: Record<Client["status"], { label: (client: Client) => string
 
 type Filter = "all" | "todo" | "urgent";
 
+const extraChip = "border border-[#e6c200] bg-[#ffe45c] text-[#5c4500]";
+
 export function RoomingOverview({ eventId }: { eventId: string }) {
   const overview = api.rooming.overview.useQuery({ eventId });
   const [search, setSearch] = useState("");
@@ -57,7 +59,7 @@ export function RoomingOverview({ eventId }: { eventId: string }) {
   const hotels = useMemo(() => {
     const all = data?.properties ?? [];
     return all.filter(
-      (hotel) => (!words || hotel.name.toLowerCase().includes(words)) && (filter === "all" || (filter === "urgent" ? hotel.urgency === "overdue" || hotel.urgency === "urgent" : hotel.status !== "sent" || hotel.named < hotel.nights)),
+      (hotel) => (!words || hotel.name.toLowerCase().includes(words)) && (filter === "all" || (filter === "urgent" ? hotel.urgency === "overdue" || hotel.urgency === "urgent" : hotel.status !== "sent" || hotel.named < hotel.nights || hotel.extraNights > 0)),
     );
   }, [data, words, filter]);
   const clients = useMemo(() => {
@@ -65,9 +67,12 @@ export function RoomingOverview({ eventId }: { eventId: string }) {
     return all.filter(
       (client) =>
         (!words || client.client.toLowerCase().includes(words) || client.properties.some((name) => name.toLowerCase().includes(words))) &&
-        (filter === "all" || (filter === "urgent" ? client.urgency === "overdue" || client.urgency === "urgent" : client.status !== "all-named" || client.pending > 0)),
+        (filter === "all" || (filter === "urgent" ? client.urgency === "overdue" || client.urgency === "urgent" : client.status !== "all-named" || client.pending > 0 || client.extraNights > 0)),
     );
   }, [data, words, filter]);
+
+  const extensions = (data?.extensions ?? []).filter((one) => !words || [one.client, one.property, one.room, ...one.guests].some((text) => text.toLowerCase().includes(words)));
+  const extraNights = (data?.extensions ?? []).reduce((sum, one) => sum + one.nights, 0);
 
   if (overview.isLoading) return <p className="text-ink-500 text-sm font-light">Loading the rooming lists…</p>;
   if (!data || (!data.properties.length && !data.clients.length))
@@ -83,7 +88,7 @@ export function RoomingOverview({ eventId }: { eventId: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Summary
           title="To the hotels"
           lines={[
@@ -106,6 +111,13 @@ export function RoomingOverview({ eventId }: { eventId: string }) {
           <p className={`mt-1 text-2xl font-semibold ${pressing ? "text-[#c03654]" : "text-[#0a7a47]"}`}>{pressing}</p>
           <p className="text-ink-500 text-[12px] font-light">overdue or urgent — a hotel&apos;s deadline within a week, or guests arriving within 2 weeks</p>
         </div>
+        <a href="#extra-nights" className={`rounded-xl border px-4 py-3 ${extraNights ? "border-[#e6c200] bg-[#fff8d6]" : "border-ink-200/60 bg-white"}`}>
+          <p className="text-ink-500 text-[11px] font-medium tracking-wider uppercase">Extra nights asked</p>
+          <p className={`mt-1 text-2xl font-semibold ${extraNights ? "text-[#8a5a00]" : "text-[#0a7a47]"}`}>{extraNights}</p>
+          <p className="text-ink-500 text-[12px] font-light">
+            {extraNights ? `night${extraNights === 1 ? "" : "s"} beyond the booking, in ${data.extensions.length} stay${data.extensions.length === 1 ? "" : "s"} — to get from the hotels` : "nothing asked beyond the bookings"}
+          </p>
+        </a>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -124,6 +136,50 @@ export function RoomingOverview({ eventId }: { eventId: string }) {
           ))}
         </div>
       </div>
+
+      {extensions.length > 0 && (
+        <section id="extra-nights" className="space-y-2">
+          <h2 className="text-ink-900 text-[15px] font-semibold">
+            ⚠ Extra nights asked <span className="text-ink-500 text-[12px] font-light">— beyond what the client booked; acquisitions has a task to get them, and they clear once sold to the client</span>
+          </h2>
+          <div className="overflow-x-auto rounded-xl border border-[#e6c200] bg-[#fffbe6]">
+            <table data-row-click className="w-full min-w-[820px] text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-[#f0d77a] text-[10px] tracking-wider text-[#5c4500] uppercase">
+                  <th className="px-3 py-2 font-medium">Client</th>
+                  <th className="px-3 py-2 font-medium">Property · room</th>
+                  <th className="px-3 py-2 font-medium">Guests</th>
+                  <th className="px-3 py-2 font-medium">Extra nights</th>
+                  <th className="px-3 py-2 font-medium">Asked</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f0d77a]">
+                {extensions.map((one) => (
+                  <tr key={one.stayId}>
+                    <td className="px-3 py-2.5">
+                      <Link href={`/sales/${one.salesRequestId}?from=rooming#rooming`} className="text-ink-900 font-medium hover:underline">
+                        {one.client}
+                      </Link>
+                    </td>
+                    <td className="text-ink-700 px-3 py-2.5">
+                      <Link href={`/properties/${one.propertyId}?event=${eventId}&from=rooming#rooming`} className="hover:underline">
+                        {one.property}
+                      </Link>
+                      <span className="text-ink-500 block text-[11px] font-light">{one.room}</span>
+                    </td>
+                    <td className="text-ink-700 px-3 py-2.5">{one.guests.join(", ") || <span className="text-ink-400">No names</span>}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#5c4500]">
+                      {one.nights} night{one.nights === 1 ? "" : "s"}
+                      <span className="block text-[11px] font-normal">{one.runs.map((run) => `${formatDate(parseDay(run.checkIn))} – ${formatDate(parseDay(run.checkOut))}`).join(", ")}</span>
+                    </td>
+                    <td className="text-ink-700 px-3 py-2.5">{one.askedAt ? formatDate(one.askedAt) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="space-y-2">
         <h2 className="text-ink-900 text-[15px] font-semibold">
@@ -159,6 +215,7 @@ export function RoomingOverview({ eventId }: { eventId: string }) {
                       <div className="flex flex-wrap items-center gap-1">
                         <Chip style={hotelStatus[hotel.status].style}>{hotelStatus[hotel.status].label(hotel)}</Chip>
                         {hotel.urgency && <Chip style={urgencyChip[hotel.urgency].style}>{urgencyChip[hotel.urgency].label}</Chip>}
+                        {hotel.extraNights > 0 && <Chip style={extraChip}>+{hotel.extraNights} extra night{hotel.extraNights === 1 ? "" : "s"} asked</Chip>}
                       </div>
                       {hotel.status === "changes" && (
                         <span className="text-ink-500 mt-0.5 block text-[11px] font-light">{[hotel.since.new && `${hotel.since.new} new`, hotel.since.changed && `${hotel.since.changed} changed`, hotel.since.removed && `${hotel.since.removed} taken out`].filter(Boolean).join(", ")}</span>
@@ -229,6 +286,7 @@ export function RoomingOverview({ eventId }: { eventId: string }) {
                       <div className="flex flex-wrap items-center gap-1">
                         <Chip style={clientStatus[client.status].style}>{clientStatus[client.status].label(client)}</Chip>
                         {client.urgency && <Chip style={urgencyChip[client.urgency].style}>{urgencyChip[client.urgency].label}</Chip>}
+                        {client.extraNights > 0 && <Chip style={extraChip}>+{client.extraNights} extra night{client.extraNights === 1 ? "" : "s"} asked</Chip>}
                       </div>
                       {!client.linkMade && client.status !== "no-link" && <span className="text-ink-500 mt-0.5 block text-[11px] font-light">Typed in by us — no link</span>}
                     </td>

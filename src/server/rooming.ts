@@ -1169,11 +1169,44 @@ export async function roomingOverview(db: Db, eventId: string, today: string) {
     };
   });
 
+  // Extra nights asked for (Ami, 2026-12-11: "the extra night request should be visible somewhere as
+  // it's important"): every stay reaching beyond the nights sold to its client, until they are sold.
+  const extensions = stays
+    .filter((stay) => !stay.removedAt)
+    .flatMap((stay) => {
+      const nightsSold = sold.get(`${stay.salesRequest.clientId}:${stay.slotId}`) ?? new Set<string>();
+      const extra = eachNight(stay.checkIn, stay.checkOut).filter((night) => !nightsSold.has(dayKey(night)));
+      if (!extra.length) return [];
+      const slot = stay.slot;
+      return [
+        {
+          stayId: stay.id,
+          salesRequestId: stay.salesRequestId,
+          clientId: stay.salesRequest.clientId,
+          client: names.get(stay.salesRequest.clientId) ?? "A client",
+          propertyId: slot.category.property.id,
+          property: slot.category.property.name,
+          room: `${slot.category.name} ${slot.unitNumber ? `No. ${slot.unitNumber}` : `#${slot.slotNumber}`}`,
+          guests: guestsOf(stay.guests).filter(isNamed).map(guestName),
+          nights: extra.length,
+          runs: runs(extra).map((run) => ({ checkIn: dayKey(run.checkIn), checkOut: dayKey(run.checkOut) })),
+          askedAt: stay.extraAskedAt,
+        },
+      ];
+    })
+    .sort((a, b) => a.runs[0]!.checkIn.localeCompare(b.runs[0]!.checkIn));
+  const extraBy = (key: "propertyId" | "clientId", id: string) => extensions.filter((one) => one[key] === id).reduce((sum, one) => sum + one.nights, 0);
+
   const rank = (one: { urgency: RoomingUrgency }) => urgencyOrder[one.urgency ?? "none"];
   const byDate = (a: { firstArrival: string | null }, b: { firstArrival: string | null }) => (a.firstArrival ?? "9999").localeCompare(b.firstArrival ?? "9999");
   properties.sort((a, b) => rank(a) - rank(b) || byDate(a, b) || a.name.localeCompare(b.name));
   clients.sort((a, b) => rank(a) - rank(b) || byDate(a, b) || a.client.localeCompare(b.client));
-  return { today, properties, clients };
+  return {
+    today,
+    properties: properties.map((property) => ({ ...property, extraNights: extraBy("propertyId", property.id) })),
+    clients: clients.map((client) => ({ ...client, extraNights: extraBy("clientId", client.clientId) })),
+    extensions,
+  };
 }
 
 // --- "A rooming list has been submitted", on the event and the property (the owner 2026-12-01) ---
