@@ -4,7 +4,7 @@ import { addDays, dayKey, today } from "~/lib/dates";
 import { formatDate } from "~/lib/format";
 import { openStages } from "~/lib/sales";
 import { MENTION_PATTERN } from "~/lib/updates";
-import { layoutEmail, layoutSections, sendEmail } from "~/server/email";
+import { type EmailItem, type EmailPill, layoutEmail, layoutSections, sendEmail } from "~/server/email";
 
 /**
  * Notifications (doc §2.9): what one person should know about, written for
@@ -164,26 +164,41 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     const fresh = tasks.filter((task) => newIds.has(task.id));
     const rest = tasks.filter((task) => !newIds.has(task.id));
     if (!fresh.length && !unread.length && !rest.length) continue;
-    const asItem = (task: (typeof tasks)[number]) => ({
-      title: task.title,
-      body:
-        [
-          task.deadline ? `${dayKey(task.deadline) < now.day ? "Overdue since" : "Due"} ${formatDate(task.deadline)}` : null,
-          task.status === "IN_PROGRESS" ? "In progress" : null,
-          task.priority ? `${task.priority[0]}${task.priority.slice(1).toLowerCase()} priority` : null,
-          task.event?.name ?? null,
-          task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? "Added by Claude" : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || null,
-      link: `/tasks/${task.id}`,
-    });
+    // Each task as labels (the owner, 2026-12-11: "more visually appealing"): late in red, due today
+    // in amber, under way in violet, the event in navy; who asked for it in small grey type.
+    const asItem = (task: (typeof tasks)[number]): EmailItem => {
+      const due = task.deadline ? dayKey(task.deadline) : null;
+      const pills: EmailPill[] = [];
+      if (due) pills.push(due < now.day ? { text: `Overdue · since ${formatDate(task.deadline!)}`, tone: "red" } : due === now.day ? { text: "Due today", tone: "amber" } : { text: `Due ${formatDate(task.deadline!)}`, tone: "grey" });
+      if (task.status === "IN_PROGRESS") pills.push({ text: "In progress", tone: "violet" });
+      if (task.priority === "HIGH") pills.push({ text: "High priority", tone: "red" });
+      else if (task.priority) pills.push({ text: `${task.priority[0]}${task.priority.slice(1).toLowerCase()} priority`, tone: "grey" });
+      if (task.event?.name) pills.push({ text: task.event.name, tone: "navy" });
+      return { title: task.title, pills, meta: task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? "Added by Claude" : null, link: `/tasks/${task.id}` };
+    };
+    const overdue = tasks.filter((task) => task.deadline && dayKey(task.deadline) < now.day).length;
     const subject = [fresh.length ? `${fresh.length} new ${fresh.length === 1 ? "task" : "tasks"}` : null, unread.length ? `${unread.length} unread` : null, rest.length ? `${rest.length} open ${rest.length === 1 ? "task" : "tasks"}` : null].filter(Boolean).join(", ") + " — We Lodge OS";
-    const { text, html } = layoutSections(`Good morning${person.name ? `, ${person.name.split(" ")[0]}` : ""}`, [
-      { heading: "New tasks for you since yesterday", items: fresh.map(asItem) },
-      { heading: "Unread in your bell", items: unread },
-      { heading: "Your other open tasks", items: rest.map(asItem) },
-    ]);
+    // The longest list is cut at a dozen, the soonest due first, the rest a click away on the board.
+    const SHOWN = 12;
+    const { text, html } = layoutSections(
+      `Good morning${person.name ? `, ${person.name.split(" ")[0]}` : ""}`,
+      [
+        { heading: "New tasks for you", items: fresh.map(asItem), tone: "violet" },
+        { heading: "Unread in your bell", items: unread.map((one) => ({ title: one.title, body: one.body, link: one.link })), tone: "navy" },
+        { heading: "Your open tasks", items: rest.slice(0, SHOWN).map(asItem), tone: overdue ? "red" : "violet", count: rest.length, more: rest.length > SHOWN ? { text: `${rest.length - SHOWN} more on your board`, link: "/tasks" } : null },
+      ],
+      {
+        lead: overdue ? `${overdue} of your tasks ${overdue === 1 ? "is" : "are"} overdue — here is your day.` : "Here is your day at We Lodge.",
+        dateLine: new Date(`${now.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
+        figures: [
+          { label: "New", value: fresh.length, tone: "violet" },
+          { label: "Unread", value: unread.length, tone: "navy" },
+          { label: "Overdue", value: overdue, tone: "red" },
+          { label: "Open", value: tasks.length, tone: "navy" },
+        ],
+        button: { text: "Open my tasks", link: "/tasks" },
+      },
+    );
     if (await sendEmail({ to: person.email!, subject, text, html })) sent += 1;
   }
   return sent;
