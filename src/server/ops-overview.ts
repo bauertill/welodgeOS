@@ -39,6 +39,8 @@ export type OverviewRow = {
   /** Why the stay ends before the booking does, when the rooming list says. */
   endReason: string | null;
   notes: string | null;
+  /** The stock sheet's notes on the nights booked (Ami, 2026-12-11: "no memo has reflected to the ops"). */
+  memos: string[];
   checkedInAt: Date | null;
   checkedOutAt: Date | null;
 };
@@ -53,13 +55,14 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
   const room = {
     slotNumber: true,
     unitNumber: true,
+    actualRoomType: true,
     category: { select: { name: true, capacity: true, property: { select: { id: true, name: true, city: true, type: true, cleaning: true } } } },
   } as const;
   const [nights, stays, requests] = await Promise.all([
     db.roomNight.findMany({
       // Rooms only — parking spaces are nobody's arrival (doc §3.9).
       where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { kind: "ROOM" } } },
-      select: { slotId: true, date: true, clientId: true, salesRequestId: true, client: { select: { name: true, shortName: true } }, slot: { select: room } },
+      select: { slotId: true, date: true, clientId: true, salesRequestId: true, acquisitionNotes: true, salesNotes: true, client: { select: { name: true, shortName: true } }, slot: { select: room } },
     }),
     db.roomingStay.findMany({
       where: { removedAt: null, salesRequest: { eventId } },
@@ -80,7 +83,8 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
     property: slot.category.property.name,
     town: slot.category.property.city,
     client: client.shortName ?? client.name,
-    roomType: slot.category.name,
+    // Run of house: the type the hotel actually gave, once known (Ami, 2026-12-11).
+    roomType: slot.actualRoomType ? `${slot.category.name} — ${slot.actualRoomType}` : slot.category.name,
     unit: unitOf(slot),
     capacity: slot.category.capacity,
     cleaning: slot.category.property.cleaning,
@@ -96,6 +100,15 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
     booked.set(key, entry);
   }
   const runsOf = new Map([...booked].map(([key, entry]) => [key, runs(entry.dates)]));
+  // The stock sheet's notes, night by night, for each room and client.
+  const memoNights = new Map<string, { date: string; texts: string[] }[]>();
+  for (const night of nights) {
+    const texts = [night.acquisitionNotes && `Supplier: ${night.acquisitionNotes.trim()}`, night.salesNotes && `Client: ${night.salesNotes.trim()}`].filter((text): text is string => Boolean(text && text.split(": ")[1]));
+    if (!texts.length) continue;
+    const key = `${night.slotId}|${night.clientId}`;
+    memoNights.set(key, [...(memoNights.get(key) ?? []), { date: dayKey(night.date), texts }]);
+  }
+  const memosOf = (key: string, from: string, to: string) => [...new Set((memoNights.get(key) ?? []).filter((night) => night.date >= from && night.date < to).flatMap((night) => night.texts))];
 
   const rows: OverviewRow[] = [];
   const named = new Set<string>();
@@ -143,6 +156,7 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
       })),
       endReason: endReasonLabel(stay.endReason),
       notes: stay.notes,
+      memos: run ? memosOf(key, dayKey(run.checkIn), dayKey(run.checkOut)) : [],
       checkedInAt: stay.checkedInAt,
       checkedOutAt: stay.checkedOutAt,
     });
@@ -165,6 +179,7 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
         guests: [],
         endReason: null,
         notes: null,
+        memos: memosOf(key, dayKey(run.checkIn), dayKey(run.checkOut)),
         checkedInAt: null,
         checkedOutAt: null,
       });

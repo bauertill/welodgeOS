@@ -17,6 +17,7 @@ import { severityHints, severityLabels, type Cause, type Severity } from "~/lib/
 import { blockKind, buildBlocks, continuesStay, type Block, type BlockKind } from "~/lib/stock-blocks";
 import { useRemembered } from "~/lib/remembered";
 import { readinessLabels, type Readiness } from "~/lib/inspections";
+import { unitWords, type RoomKind } from "~/lib/room-kind";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { RememberFilters } from "~/app/_components/remember-filters";
 
@@ -556,7 +557,7 @@ export function InventoryGrid({
   );
   // A hotel's rooms — its parking spaces are not rooms (doc §3.9), so "Select all rooms" leaves them out.
   const slotsOfProperty = useMemo(
-    () => new Map(allProperties.map((property) => [property.id, property.categories.filter((category) => category.kind !== "PARKING").flatMap((category) => category.slots.map((slot) => slot.id))] as const)),
+    () => new Map(allProperties.map((property) => [property.id, property.categories.filter((category) => category.kind === "ROOM").flatMap((category) => category.slots.map((slot) => slot.id))] as const)),
     [allProperties],
   );
   // Which hotel and room type each room is — so the side panel can say what is selected, not only how many (Ami, 2026-11-09).
@@ -577,7 +578,7 @@ export function InventoryGrid({
   };
   // All of a property's rooms, before the empty ones are hidden — to say what its line holds.
   const roomsOf = useMemo(
-    () => new Map(allProperties.map((property) => [property.id, property.categories.reduce((sum, category) => sum + (category.kind === "PARKING" ? 0 : category.slots.length), 0)])),
+    () => new Map(allProperties.map((property) => [property.id, property.categories.reduce((sum, category) => sum + (category.kind !== "ROOM" ? 0 : category.slots.length), 0)])),
     [allProperties],
   );
   const properties = useMemo(() => {
@@ -838,7 +839,7 @@ export function InventoryGrid({
   );
   // Rooms only: a free parking space is not a room to offer (doc §3.9).
   const freeInProperty = (property: (typeof properties)[number]) =>
-    property.categories.reduce((sum, category) => sum + (category.kind === "PARKING" ? 0 : (freeByCategory.get(category.id) ?? 0)), 0);
+    property.categories.reduce((sum, category) => sum + (category.kind !== "ROOM" ? 0 : (freeByCategory.get(category.id) ?? 0)), 0);
 
   // A room type where nobody holds anything in view — no client, and nothing
   // secured from the supplier — is drawn blank (§5.4), so it says why rather
@@ -1227,12 +1228,12 @@ export function InventoryGrid({
                                   <span className="text-ink-500 font-light">
                                     {available.data
                                       ? ` · ${roomsAvailable(freeByCategory.get(category.id) ?? 0, category.kind)}`
-                                      : ` · ${category.slots.length} ${category.kind === "PARKING" ? "spaces" : "rooms"}`}
+                                      : ` · ${category.slots.length} ${unitWords(category.kind)[1]}`}
                                     {nothingSecured.has(category.id) && " · nothing secured"}
                                   </span>
                                 </button>
                                 <span className="text-ink-500 text-[11px] font-light">
-                                  {(slotsOfCategory.get(category.id) ?? category.slots).length} {category.kind === "PARKING" ? "parking spaces" : "rooms"}
+                                  {(slotsOfCategory.get(category.id) ?? category.slots).length} {category.kind === "PARKING" ? "parking spaces" : unitWords(category.kind)[1]}
                                 </span>
                                 {(slotsOfCategory.get(category.id)?.length ?? 0) > 0 && (
                                   <button
@@ -2081,8 +2082,8 @@ function Legend() {
 }
 
 /** "25 rooms available" — always spelled out in full, so it cannot be misread. Parking: "3 spaces available". */
-function roomsAvailable(count: number, kind?: "ROOM" | "PARKING") {
-  const [one, many] = kind === "PARKING" ? ["space", "spaces"] : ["room", "rooms"];
+function roomsAvailable(count: number, kind?: RoomKind) {
+  const [one, many] = unitWords(kind);
   if (count === 0) return `No ${many} available`;
   return `${count} ${count === 1 ? one : many} available`;
 }

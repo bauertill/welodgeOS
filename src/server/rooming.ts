@@ -1,3 +1,4 @@
+import { isRunOfHouse } from "~/lib/room-kind";
 import { TRPCError } from "@trpc/server";
 
 import type { Prisma, PrismaClient } from "generated/prisma";
@@ -104,18 +105,22 @@ export async function roomingList(db: Db, salesRequestId: string, options: { for
 /** One client's list at an event — every property, or one. */
 export async function roomingFor(db: Db, scope: { clientId: string; eventId: string }, { forClient, propertyId }: { forClient: boolean; propertyId?: string }) {
   const request = { clientId: scope.clientId, event: { id: scope.eventId } };
-  const [nights, stays, versions, deadlines, parkingNights] = await Promise.all([
+  const [nights, stays, versions, deadlines, parkingNights, otherNights] = await Promise.all([
     db.roomNight.findMany({
       // Rooms only: parking spaces sold to the client are nobody's room (doc §3.9).
       where: { eventId: request.event.id, clientId: request.clientId, salesState: "SOLD", slot: { category: { kind: "ROOM", ...(propertyId && { propertyId }) } } },
       select: {
         slotId: true,
         date: true,
+        // The notes on the stock sheet (Ami, 2026-12-11: "no memo has reflected to the ops") — the team's only.
+        acquisitionNotes: !forClient,
+        salesNotes: !forClient,
         slot: {
           select: {
             slotNumber: true,
             unitNumber: true,
-            category: { select: { id: true, name: true, capacity: true, bedConfiguration: true, bedrooms: true, property: { select: { id: true, name: true, type: true, checkInTime: true, checkOutTime: true } } } },
+            actualRoomType: true,
+            category: { select: { id: true, name: true, capacity: true, bedConfiguration: true, bedrooms: true, sortOrder: true, property: { select: { id: true, name: true, type: true, checkInTime: true, checkOutTime: true } } } },
           },
         },
       },
@@ -133,6 +138,11 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
       where: { eventId: scope.eventId, clientId: scope.clientId, salesState: "SOLD", slot: { category: { kind: "PARKING", ...(propertyId && { propertyId }) } } },
       select: { date: true, slot: { select: { category: { select: { propertyId: true } } } } },
     }),
+    // Meeting rooms sold to the client: no guests, shown beside the list (Ami, 2026-12-11).
+    db.roomNight.findMany({
+      where: { eventId: scope.eventId, clientId: scope.clientId, salesState: "SOLD", slot: { category: { kind: "MEETING_ROOM", ...(propertyId && { propertyId }) } } },
+      select: { slotId: true, date: true, slot: { select: { category: { select: { name: true, sortOrder: true, property: { select: { id: true, name: true, type: true, checkInTime: true, checkOutTime: true } } } } } } },
+    }),
   ]);
   const dueAt = new Map(deadlines.map((entry) => [entry.propertyId, dayKey(entry.roomingListDeadline!)]));
 
@@ -141,6 +151,13 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
     slotNumber: number;
     unitNumber: string | null;
     category: string;
+    /** Run of house (Ami, 2026-12-11): the type the hotel actually gave the room, once known. */
+    runOfHouse: boolean;
+    actualRoomType: string | null;
+    /** The room type's place on the stock sheet — the list keeps the sheet's order (Ami, 2026-12-11). */
+    sortOrder: number;
+    /** The stock sheet's notes on the nights sold, each once — the team's only. */
+    memos: { side: "supplier" | "client"; text: string }[];
     capacity: number;
     /** A couple's bed (a King): one name, and a partner if there is one — not "sharing with". */
     oneBed: boolean;
@@ -169,6 +186,8 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
     }[];
   };
   type Entry = { room: Room; dates: Date[]; propertyId: string; propertyName: string; propertyType: string; times: string | null };
+  const timesOf = (property: { checkInTime: string | null; checkOutTime: string | null }) =>
+    [property.checkInTime && `check-in from ${property.checkInTime}`, property.checkOutTime && `check-out by ${property.checkOutTime}`].filter(Boolean).join(", ") || null;
   const bySlot = new Map<string, Entry>();
   for (const night of nights) {
     let entry = bySlot.get(night.slotId);
@@ -180,6 +199,10 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
           slotNumber: night.slot.slotNumber,
           unitNumber: night.slot.unitNumber,
           category: night.slot.category.name,
+          runOfHouse: isRunOfHouse(night.slot.category.name),
+          actualRoomType: night.slot.actualRoomType,
+          sortOrder: night.slot.category.sortOrder,
+          memos: [],
           capacity: night.slot.category.capacity,
           oneBed: sharesOneBed({ category: night.slot.category.name, bedConfiguration: night.slot.category.bedConfiguration, capacity: night.slot.category.capacity, bedrooms: night.slot.category.bedrooms }),
           booked: [],
@@ -193,11 +216,15 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
         propertyId: property.id,
         propertyName: property.name,
         propertyType: property.type,
-        times: [property.checkInTime && `check-in from ${property.checkInTime}`, property.checkOutTime && `check-out by ${property.checkOutTime}`].filter(Boolean).join(", ") || null,
+        times: timesOf(property),
       };
       bySlot.set(night.slotId, entry);
     }
     entry.dates.push(night.date);
+    for (const [side, text] of [["supplier", night.acquisitionNotes], ["client", night.salesNotes]] as const) {
+      const note = text?.trim();
+      if (note && !entry.room.memos.some((memo) => memo.side === side && memo.text === note)) entry.room.memos.push({ side, text: note });
+    }
   }
 
   const latest = new Map<string, (typeof versions)[number]>();
@@ -270,30 +297,49 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
      * neither is there.
      */
     parking: { spaces: number; cars: number; over: { night: string; cars: number; spaces: number }[] } | null;
+    /** Meeting rooms sold to the client here — no guests, so beside the list (Ami, 2026-12-11). */
+    meetingRooms: { name: string; booked: { checkIn: string; checkOut: string }[]; days: number }[];
+    /** The property's room types, to pick a run-of-house room's actual type from — the team's only. */
+    roomTypes: string[];
   };
   const properties = new Map<string, PropertyList>();
-  for (const entry of bySlot.values()) {
-    let property = properties.get(entry.propertyId);
+  const meetingBySlot = new Map<string, { name: string; sortOrder: number; dates: Date[]; property: { id: string; name: string; type: string; times: string | null } }>();
+  for (const night of otherNights) {
+    const category = night.slot.category;
+    const entry = meetingBySlot.get(night.slotId) ?? { name: category.name, sortOrder: category.sortOrder, dates: [], property: { id: category.property.id, name: category.property.name, type: category.property.type, times: timesOf(category.property) } };
+    entry.dates.push(night.date);
+    meetingBySlot.set(night.slotId, entry);
+  }
+  const holders = [
+    ...[...bySlot.values()].map((entry) => ({ id: entry.propertyId, name: entry.propertyName, type: entry.propertyType, times: entry.times, room: entry.room as Room | null })),
+    ...[...meetingBySlot.values()].map((entry) => ({ ...entry.property, room: null as Room | null })),
+  ];
+  for (const entry of holders) {
+    let property = properties.get(entry.id);
     if (!property) {
-      const last = latest.get(entry.propertyId);
+      const last = latest.get(entry.id);
       property = {
-        id: entry.propertyId,
-        name: entry.propertyName,
-        type: entry.propertyType,
+        id: entry.id,
+        name: entry.name,
+        type: entry.type,
         times: entry.times,
         sentAt: forClient ? null : (last?.sentAt ?? null),
         sentBy: forClient || !last?.sentBy ? null : (last.sentBy.name ?? last.sentBy.email),
         version: forClient ? null : (last?.number ?? null),
         versions: forClient
           ? []
-          : versions.filter((one) => one.propertyId === entry.propertyId).map((one) => ({ number: one.number, sentAt: one.sentAt, sentBy: one.sentBy ? (one.sentBy.name ?? one.sentBy.email) : null })),
+          : versions.filter((one) => one.propertyId === entry.id).map((one) => ({ number: one.number, sentAt: one.sentAt, sentBy: one.sentBy ? (one.sentBy.name ?? one.sentBy.email) : null })),
         rooms: [],
         parking: null,
+        meetingRooms: [],
+        roomTypes: [],
       };
-      properties.set(entry.propertyId, property);
+      properties.set(entry.id, property);
     }
-    property.rooms.push(entry.room);
+    if (entry.room) property.rooms.push(entry.room);
   }
+  for (const entry of [...meetingBySlot.values()].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)))
+    properties.get(entry.property.id)!.meetingRooms.push({ name: entry.name, booked: runs(entry.dates).map((run) => ({ checkIn: dayKey(run.checkIn), checkOut: dayKey(run.checkOut) })), days: entry.dates.length });
   for (const property of properties.values()) {
     const spaces = new Map<string, number>();
     for (const night of parkingNights) if (night.slot.category.propertyId === property.id) spaces.set(dayKey(night.date), (spaces.get(dayKey(night.date)) ?? 0) + 1);
@@ -313,7 +359,12 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
     property.parking = { spaces: Math.max(0, ...spaces.values()), cars: Math.max(0, ...cars.values()), over };
   }
   const list = [...properties.values()].sort((a, b) => a.name.localeCompare(b.name));
-  for (const property of list) property.rooms.sort((a, b) => a.slotNumber - b.slotNumber);
+  if (!forClient && list.some((property) => property.rooms.some((room) => room.runOfHouse))) {
+    const types = await db.roomCategory.findMany({ where: { propertyId: { in: list.map((property) => property.id) }, kind: "ROOM" }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { propertyId: true, name: true } });
+    for (const property of list) property.roomTypes = types.filter((type) => type.propertyId === property.id && !isRunOfHouse(type.name)).map((type) => type.name);
+  }
+  // The stock sheet's order (Ami, 2026-12-11): room type by room type as on the sheet, then our room number.
+  for (const property of list) property.rooms.sort((a, b) => a.sortOrder - b.sortOrder || a.category.localeCompare(b.category) || a.slotNumber - b.slotNumber);
   return list;
 }
 
@@ -813,7 +864,7 @@ export async function applyImport(db: PrismaClient, salesRequestId: string, shee
  */
 export async function masterList(db: Db, eventId: string, propertyId: string) {
   const [clients, versions, property] = await Promise.all([
-    db.roomNight.findMany({ where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { propertyId, kind: "ROOM" } } }, select: { clientId: true }, distinct: ["clientId"] }),
+    db.roomNight.findMany({ where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { propertyId, kind: { in: ["ROOM", "MEETING_ROOM"] } } } }, select: { clientId: true }, distinct: ["clientId"] }),
     db.roomingVersion.findMany({ where: { eventId, propertyId }, orderBy: { number: "desc" }, include: { sentBy: { select: { name: true, email: true } } } }),
     db.property.findUniqueOrThrow({ where: { id: propertyId }, select: { id: true, name: true, checkInTime: true, checkOutTime: true } }),
   ]);
@@ -832,6 +883,9 @@ export async function masterList(db: Db, eventId: string, propertyId: string) {
       salesRequestId: requests.find((one) => one.clientId === clientId)?.id ?? null,
       fields: requests.find((one) => one.clientId === clientId)?.roomingFields ?? [],
       rooms: list?.rooms ?? [],
+      parking: list?.parking ?? null,
+      meetingRooms: list?.meetingRooms ?? [],
+      roomTypes: list?.roomTypes ?? [],
     });
   }
   out.sort((a, b) => a.client.localeCompare(b.client));

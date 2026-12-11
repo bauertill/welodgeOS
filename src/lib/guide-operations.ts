@@ -116,6 +116,10 @@ export const operationsSections: GuideSection[] = [
       "**Click a row** to open that list — the property's master list or the client's rooming list. *← back* brings you here again.",
       "It opens on **Still to do**; **Pressing** shows only overdue and urgent; **All** shows everything. Search finds a hotel or a client.",
       "**Parking**: tick *Car plate (parking)* under *Also ask for, per guest* on the client's rooming list. A guest with a plate is a car; each hotel then shows the parking spaces sold against the most cars on one night, in amber when there are more cars than spaces.",
+      "**On a property's master list**: rooms follow the stock sheet's order — room type by room type, then our room number. Filter by client, room type, *Names missing*, *Changed since last sent* or *With notes*, or search a guest, room number or note.",
+      "**Run of house**: once the hotel says which room it gave, type or pick it beside *Actual type*. It shows on the list, the Operations overview and the hotel's Excel.",
+      "**Notes from the stock sheet** — the supplier and client notes on the nights sold — show in yellow under each room on the master list and on the Operations overview. The client never sees them.",
+      "**Meeting rooms and parking** have no guests: they show as a line under the client, not as rooms to name.",
     ],
     table: {
       head: ["Label", "When"],

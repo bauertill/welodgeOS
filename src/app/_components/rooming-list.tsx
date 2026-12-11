@@ -203,6 +203,7 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
             {property.times && <p className="text-ink-500 text-[13px] font-light">{property.times}</p>}
           </div>
           <ParkingLine parking={property.parking} />
+          <MeetingRoomsLine meetingRooms={property.meetingRooms} />
           <div className="text-ink-500 hidden grid-cols-[13rem_1fr] gap-4 border-b border-ink-200 py-2 text-[11px] font-medium tracking-wide uppercase md:grid">
             <span>Room</span>
             <div className={lineGrid}>
@@ -239,7 +240,8 @@ function ClientRoom({ room, rooming, fields }: { room: Room; rooming: ReturnType
             {room.unitNumber && <span className="text-ink-700 font-normal"> · No. {room.unitNumber}</span>}
           </p>
           <p className="text-ink-500 text-xs font-light">
-            {room.category} · sleeps {room.capacity}
+            {room.category}
+            {room.runOfHouse && room.actualRoomType && <> — {room.actualRoomType}</>} · sleeps {room.capacity}
           </p>
           <p className="text-ink-500 text-xs font-light">Booked {room.booked.map((booked) => range(booked.checkIn, booked.checkOut)).join(", ")}</p>
         </div>
@@ -439,6 +441,22 @@ function ParkingLine({ parking }: { parking: Property["parking"] }) {
   );
 }
 
+/** Meeting rooms sold at a property (Ami, 2026-12-11): booked like rooms, but nobody to name. */
+function MeetingRoomsLine({ meetingRooms }: { meetingRooms: Property["meetingRooms"] }) {
+  if (!meetingRooms.length) return null;
+  return (
+    <p className="text-ink-500 mt-1 text-xs font-light">
+      Meeting {meetingRooms.length === 1 ? "room" : "rooms"}, no guests to name:{" "}
+      {meetingRooms.map((room, i) => (
+        <span key={i}>
+          {i > 0 && " · "}
+          <span className="text-ink-700">{room.name}</span>, {room.booked.map((booked) => range(booked.checkIn, booked.checkOut)).join(", ")} ({room.days} day{room.days === 1 ? "" : "s"})
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function PropertySheet({ property, mode, rooming, fields }: { property: Property; mode: Mode; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const team = Boolean(mode.salesRequestId);
   const changes = property.rooms.flatMap((room) => room.stays).filter((stay) => stay.sinceSent).length;
@@ -450,6 +468,7 @@ function PropertySheet({ property, mode, rooming, fields }: { property: Property
           <h2 className="text-ink-900 text-[16px] font-medium">{property.name}</h2>
           {property.times && <p className="text-ink-500 text-xs font-light">At the property: {property.times}</p>}
           <ParkingLine parking={property.parking} />
+          <MeetingRoomsLine meetingRooms={property.meetingRooms} />
           {team && (
             <p className="text-ink-500 mt-0.5 text-xs font-light">
               The property&rsquo;s master list{" "}
@@ -478,13 +497,14 @@ function PropertySheet({ property, mode, rooming, fields }: { property: Property
           </a>
         )}
       </header>
-      <RoomsTable rooms={property.rooms} team={team} rooming={rooming} fields={fields} />
+      <RoomsTable rooms={property.rooms} team={team} rooming={rooming} fields={fields} roomTypes={property.roomTypes} />
     </section>
   );
 }
 
 /** A property's rooms as a sheet: a row per stay, an empty row for each room's unnamed nights. */
-function RoomsTable({ rooms, team, rooming, fields }: { rooms: Room[]; team: boolean; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
+function RoomsTable({ rooms, team, rooming, fields, roomTypes }: { rooms: Room[]; team: boolean; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[]; roomTypes: string[] }) {
+  if (!rooms.length) return null;
   const columns = Math.min(4, Math.max(1, ...rooms.map((room) => room.capacity)));
   const th = "text-ink-500 border-ink-200/60 border-b px-2 py-2 text-left text-[11px] font-medium tracking-wide whitespace-nowrap uppercase";
   return (
@@ -509,7 +529,7 @@ function RoomsTable({ rooms, team, rooming, fields }: { rooms: Room[]; team: boo
         </thead>
         <tbody>
           {rooms.map((room) => (
-            <RoomRows key={room.slotId} room={room} columns={columns} team={team} rooming={rooming} fields={fields} />
+            <RoomRows key={room.slotId} room={room} columns={columns} team={team} rooming={rooming} fields={fields} roomTypes={roomTypes} />
           ))}
         </tbody>
       </table>
@@ -526,6 +546,7 @@ function RoomsTable({ rooms, team, rooming, fields }: { rooms: Room[]; team: boo
  */
 export function MasterRoomingList({ propertyId, eventId: chosen }: { propertyId: string; eventId: string | null }) {
   const [eventId, setEventId] = useState<string | null>(chosen);
+  const [filter, setFilter] = useState<MasterFilter>(noFilter);
   const utils = api.useUtils();
   const data = api.rooming.forProperty.useQuery({ propertyId, eventId });
   const markSent = api.rooming.markSent.useMutation({ onSuccess: () => (void utils.rooming.invalidate(), void utils.audit.invalidate()) });
@@ -618,10 +639,15 @@ export function MasterRoomingList({ propertyId, eventId: chosen }: { propertyId:
           onClose={() => setSending(false)}
         />
       )}
-      {master.clients.map((client) => (
+      <MasterFilters master={master} filter={filter} setFilter={setFilter} />
+      {filtered(master.clients, filter).map((client) => (
         <section key={client.clientId} className="border-ink-200/60 overflow-hidden rounded-2xl border bg-white">
           <header className="border-ink-200/60 flex flex-wrap items-baseline justify-between gap-2 border-b px-5 py-3">
-            <h3 className="text-ink-900 text-[15px] font-medium">{client.client}</h3>
+            <div>
+              <h3 className="text-ink-900 text-[15px] font-medium">{client.client}</h3>
+              <ParkingLine parking={client.parking} />
+              <MeetingRoomsLine meetingRooms={client.meetingRooms} />
+            </div>
             {client.salesRequestId ? (
               <a href={`/sales/${client.salesRequestId}#rooming`} className="text-brand-700 text-xs hover:underline">
                 Their rooming list and link →
@@ -631,7 +657,7 @@ export function MasterRoomingList({ propertyId, eventId: chosen }: { propertyId:
             )}
           </header>
           {client.salesRequestId ? (
-            <ClientRooms salesRequestId={client.salesRequestId} rooms={client.rooms} fields={roomingExtraFields.filter((field) => client.fields.includes(field.key))} />
+            <ClientRooms salesRequestId={client.salesRequestId} rooms={client.rooms} roomTypes={client.roomTypes} fields={roomingExtraFields.filter((field) => client.fields.includes(field.key))} />
           ) : (
             // Rooms sold without a sales request: shown so the hotel's list is whole, but nobody can name guests in them yet.
             <ul className="text-ink-700 space-y-0.5 px-5 py-3 text-[13px] font-light">
@@ -654,10 +680,92 @@ export function MasterRoomingList({ propertyId, eventId: chosen }: { propertyId:
   );
 }
 
+/**
+ * Filters on the master list (Ami, 2026-12-11: "filters are important to have"): a client, a room
+ * type, a search through guests, room numbers and notes, and what still needs doing.
+ */
+type MasterFilter = { client: string; roomType: string; search: string; show: "all" | "missing" | "changed" | "notes" };
+const noFilter: MasterFilter = { client: "", roomType: "", search: "", show: "all" };
+type MasterClient = RouterOutputs["rooming"]["forProperty"]["master"] extends infer M ? (M extends { clients: (infer C)[] } ? C : never) : never;
+
+function roomShown(room: Room, filter: MasterFilter) {
+  if (filter.roomType && room.category !== filter.roomType && room.actualRoomType !== filter.roomType) return false;
+  if (filter.show === "missing" && room.named + room.leftEmpty >= room.nights) return false;
+  if (filter.show === "changed" && !room.stays.some((stay) => stay.sinceSent)) return false;
+  if (filter.show === "notes" && !room.memos.length && !room.stays.some((stay) => !stay.removed && stay.notes?.trim())) return false;
+  const words = filter.search.trim().toLowerCase();
+  if (!words) return true;
+  const text = [room.category, room.actualRoomType, room.unitNumber, ...room.memos.map((memo) => memo.text), ...room.stays.flatMap((stay) => [stay.notes, ...stay.guests.map(name)])].filter(Boolean).join(" ").toLowerCase();
+  return words.split(/\s+/).every((word) => text.includes(word));
+}
+
+function filtered(clients: MasterClient[], filter: MasterFilter): MasterClient[] {
+  const any = filter.roomType || filter.search.trim() || filter.show !== "all";
+  return clients
+    .filter((client) => !filter.client || client.clientId === filter.client)
+    .map((client) => (any ? { ...client, rooms: client.rooms.filter((room) => roomShown(room, filter)) } : client))
+    .filter((client) => !any || client.rooms.length > 0);
+}
+
+function MasterFilters({ master, filter, setFilter }: { master: { clients: MasterClient[] }; filter: MasterFilter; setFilter: (filter: MasterFilter) => void }) {
+  const rooms = master.clients.flatMap((client) => client.rooms);
+  const types = [...new Set(rooms.flatMap((room) => [room.category, room.actualRoomType ?? ""]).filter(Boolean))].sort();
+  const shown = filtered(master.clients, filter).flatMap((client) => client.rooms).length;
+  const on = filter.client || filter.roomType || filter.search || filter.show !== "all";
+  const select = "border-ink-200 rounded-full border bg-white px-3 py-1.5 text-xs";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        value={filter.search}
+        onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+        placeholder="Search a guest, room no. or note…"
+        aria-label="Search"
+        className="border-ink-200 focus:border-brand-400 w-64 rounded-full border bg-white px-3 py-1.5 text-xs outline-none"
+      />
+      {master.clients.length > 1 && (
+        <select value={filter.client} onChange={(e) => setFilter({ ...filter, client: e.target.value })} aria-label="Client" className={select}>
+          <option value="">Every client</option>
+          {master.clients.map((client) => (
+            <option key={client.clientId} value={client.clientId}>
+              {client.client}
+            </option>
+          ))}
+        </select>
+      )}
+      {types.length > 1 && (
+        <select value={filter.roomType} onChange={(e) => setFilter({ ...filter, roomType: e.target.value })} aria-label="Room type" className={select}>
+          <option value="">Every room type</option>
+          {types.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
+        </select>
+      )}
+      <select value={filter.show} onChange={(e) => setFilter({ ...filter, show: e.target.value as MasterFilter["show"] })} aria-label="Show" className={select}>
+        <option value="all">All rooms</option>
+        <option value="missing">Names missing</option>
+        <option value="changed">Changed since last sent</option>
+        <option value="notes">With notes</option>
+      </select>
+      {on && (
+        <>
+          <span className="text-ink-500 text-xs font-light">
+            {shown} of {rooms.length} rooms
+          </span>
+          <button type="button" onClick={() => setFilter(noFilter)} className="text-brand-700 text-xs hover:underline">
+            Clear
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** One client's rooms on the master list, edited as on their own list. */
-function ClientRooms({ salesRequestId, rooms, fields }: { salesRequestId: string; rooms: Room[]; fields: readonly ExtraField[] }) {
+function ClientRooms({ salesRequestId, rooms, fields, roomTypes }: { salesRequestId: string; rooms: Room[]; fields: readonly ExtraField[]; roomTypes: string[] }) {
   const rooming = useRooming({ salesRequestId });
-  return <RoomsTable rooms={rooms} team rooming={rooming} fields={fields} />;
+  return <RoomsTable rooms={rooms} team rooming={rooming} fields={fields} roomTypes={roomTypes} />;
 }
 
 /**
@@ -755,7 +863,7 @@ function bandText(band: Band, room: Room, team: boolean) {
 
 const bandTone = (band: Band) => (band.kind === "CHANGE" ? "border-[#bcd0f5] bg-[#f1f6ff] text-[#2a4f9c]" : "border-ink-300 bg-ink-50 text-ink-700 border-dashed");
 
-function RoomRows({ room, columns, team, rooming, fields }: { room: Room; columns: number; team: boolean; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
+function RoomRows({ room, columns, team, rooming, fields, roomTypes }: { room: Room; columns: number; team: boolean; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[]; roomTypes: string[] }) {
   const free = freeStretch(room);
   const empty = room.leftEmpty;
   const full = room.named + empty >= room.nights;
@@ -766,6 +874,8 @@ function RoomRows({ room, columns, team, rooming, fields }: { room: Room; column
         <span className="text-ink-900 font-medium">{room.category}</span>
         {team ? <UnitNumber room={room} /> : room.unitNumber ? <span className="text-ink-700 text-xs">No. {room.unitNumber}</span> : null}
       </div>
+      {room.runOfHouse &&
+        (team ? <ActualRoomType room={room} roomTypes={roomTypes} /> : room.actualRoomType ? <p className="text-ink-700 text-xs">Room type: {room.actualRoomType}</p> : null)}
       <p className="text-ink-400 text-[11px] font-light whitespace-nowrap">
         {team ? "our room" : "room"} {room.slotNumber} · sleeps {room.capacity} ·{" "}
         <span className={full ? "text-[#0a7a47]" : room.named > 0 ? "text-[#8a5a00]" : ""}>
@@ -773,6 +883,13 @@ function RoomRows({ room, columns, team, rooming, fields }: { room: Room; column
         </span>
       </p>
       <p className="text-ink-400 text-[11px] font-light">Booked {room.booked.map((booked) => range(booked.checkIn, booked.checkOut)).join(", ")}</p>
+      {/* The stock sheet's notes on these nights (Ami, 2026-12-11) — the team's only. */}
+      {team &&
+        room.memos.map((memo, i) => (
+          <p key={i} className="mt-1 max-w-[16rem] rounded-md border border-[#f0d77a] bg-[#fffbe6] px-2 py-1 text-[11px] whitespace-normal text-[#5c4500]">
+            <span className="font-medium">{memo.side === "supplier" ? "Supplier note" : "Client note"}:</span> {memo.text}
+          </p>
+        ))}
     </td>
   );
   const blank = <td className="bg-white" />;
@@ -1539,6 +1656,36 @@ function UnitNumber({ room }: { room: Room }) {
         aria-label="Room number"
         className="border-ink-200 focus:border-brand-400 w-20 rounded border-b border-dashed bg-transparent px-1 text-xs outline-none"
       />
+      {save.error && <span className="text-xs text-[#c03654]">{friendlyError(save.error)}</span>}
+    </span>
+  );
+}
+
+/** Run of house (Ami, 2026-12-11): the room type the hotel actually gave the room, typed or picked once known. */
+function ActualRoomType({ room, roomTypes }: { room: Room; roomTypes: string[] }) {
+  const utils = api.useUtils();
+  const [value, setValue] = useState(room.actualRoomType ?? "");
+  useEffect(() => setValue(room.actualRoomType ?? ""), [room.actualRoomType]);
+  const save = api.rooming.setActualRoomType.useMutation({ onSuccess: () => (void utils.rooming.invalidate(), void utils.audit.invalidate()) });
+  const list = `room-types-${room.slotId}`;
+  return (
+    <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+      <span className="text-ink-500">Actual type</span>
+      <input
+        value={value}
+        list={list}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => value.trim() !== (room.actualRoomType ?? "") && save.mutate({ slotId: room.slotId, actualRoomType: value })}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        placeholder="not known"
+        aria-label="Actual room type"
+        className={`focus:border-brand-400 w-40 rounded border-b border-dashed bg-transparent px-1 text-xs outline-none ${value ? "text-ink-900 border-ink-200" : "border-ink-200"}`}
+      />
+      <datalist id={list}>
+        {roomTypes.map((type) => (
+          <option key={type} value={type} />
+        ))}
+      </datalist>
       {save.error && <span className="text-xs text-[#c03654]">{friendlyError(save.error)}</span>}
     </span>
   );

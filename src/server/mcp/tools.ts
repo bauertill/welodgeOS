@@ -556,12 +556,12 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "add_room_type",
-    "Add a room type to a property (Double, 1-bedroom apartment…), with how many rooms and how many people one sleeps. Parking is added the same way with kind PARKING and rooms = the number of spaces: it is quoted, bought and sold like rooms but never counted as rooms.",
+    "Add a room type to a property (Double, 1-bedroom apartment…), with how many rooms and how many people one sleeps. Parking is added the same way with kind PARKING and rooms = the number of spaces, and a meeting room or event space with kind MEETING_ROOM: they are quoted, bought and sold like rooms but never counted as rooms and never on the rooming list with guests.",
     {
       propertyId: z.string(),
       name: z.string().min(1).max(200),
       rooms: z.number().int().min(0),
-      kind: z.enum(["ROOM", "PARKING"]).default("ROOM").describe("PARKING for parking spaces"),
+      kind: z.enum(["ROOM", "PARKING", "MEETING_ROOM"]).default("ROOM").describe("PARKING for parking spaces, MEETING_ROOM for a meeting room or event space"),
       sleeps: z.number().int().min(1).default(2),
       bedConfiguration: z.string().max(200).optional(),
       bedrooms: z.number().int().min(0).optional(),
