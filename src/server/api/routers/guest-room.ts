@@ -15,7 +15,7 @@ import { parseDay } from "~/lib/dates";
 import { slotSelect, unitName, withHeadlines } from "~/server/api/routers/inspection";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
-import { appUrl, sendEmail } from "~/server/email";
+import { appUrl, brandedEmail, paragraphsHtml, sendEmail } from "~/server/email";
 import { deliverImmediate, notify } from "~/server/notify";
 import { STORED_FILE_PREFIX, storedFile } from "~/server/files";
 import { storedLink } from "~/lib/file-link";
@@ -35,15 +35,11 @@ const photo = z.object({ url: z.string().min(1).max(2000), name: z.string().max(
 const newToken = () => randomBytes(24).toString("base64url");
 
 /** An email to guests: the lines as text, and as a simple page with the link as a button. */
-function guestEmail(lines: string[], link: string) {
-  const text = lines.join("\n");
-  const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const paragraphs = lines
-    .join("\n")
-    .split(/\n{2,}/)
-    .map((block) => (block.trim() === link ? `<p style="margin:20px 0"><a href="${link}" style="background:#7c5cff;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Open your room's page</a></p>` : `<p style="margin:0 0 14px">${escape(block).replace(/\n/g, "<br>")}</p>`))
-    .join("");
-  const html = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1d1d2b;max-width:520px;margin:0 auto;padding:24px">${paragraphs}</div>`;
+function guestEmail(heading: string, lines: string[], link: string) {
+  const text = [heading, "", ...lines].join("\n");
+  // In the same frame as every We Lodge email (the owner, 2026-12-11); the link is the button.
+  const body = paragraphsHtml(lines.filter((line) => line.trim() !== link && line.trim() !== "We Lodge").join("\n"));
+  const html = brandedEmail({ heading, body, button: { text: "Open your room's page", link }, footer: "We Lodge &middot; Any problem during your stay? Tell us on your room's page." });
   return { text, html };
 }
 const names = (guests: unknown) =>
@@ -77,6 +73,7 @@ async function sendStayLinks(db: Db, stayIds: string[]) {
         to: address,
         subject: `Your check-in: ${stay.slot.category.property.name}, ${formatRange(stay.checkIn, stay.checkOut)} — We Lodge`,
         ...guestEmail(
+          `Your check-in at ${stay.slot.category.property.name}`,
           [
             `Your room: ${unitName(stay.slot)}`,
             formatRange(stay.checkIn, stay.checkOut),
@@ -211,9 +208,7 @@ export const guestRoomRouter = createTRPCRouter({
     await sendEmail({
       to: input.email,
       subject: `Your room at ${stay.slot.category.property.name} — We Lodge`,
-      ...guestEmail([
-        `Welcome to ${room}.`,
-        "",
+      ...guestEmail(`Welcome to ${room}`, [
         "Everything about your room — codes, Wi-Fi, who to call, and a way to tell us about any problem — is on your page:",
         link,
         "",

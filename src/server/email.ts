@@ -144,7 +144,8 @@ function sectionHtml(base: string, section: EmailSection) {
 }
 
 /** The frame every email shares: logo, card, the body given, an optional button, the footer. */
-function shell(base: string, inner: string, options: { preheader?: string; dateLine?: string; button?: { text: string; link: string } } = {}) {
+function shell(base: string, inner: string, options: { preheader?: string; dateLine?: string; button?: { text: string; link: string }; footer?: string } = {}) {
+  const href = (link: string) => (/^https?:/.test(link) ? link : `${base}${link}`);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;padding:0;background:#f4f1fb">
 ${options.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escape(options.preheader)}</div>` : ""}
@@ -160,12 +161,12 @@ ${options.dateLine ? `<td align="right" style="color:#7b7e94;font-size:12px;font
 ${inner}
 ${
   options.button
-    ? `<tr><td align="center" style="padding:28px 32px 4px"><a href="${base}${escape(options.button.link)}" style="display:inline-block;background:#614fc9;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 28px;border-radius:999px">${escape(options.button.text)}</a></td></tr>`
+    ? `<tr><td align="center" style="padding:28px 32px 4px"><a href="${escape(href(options.button.link))}" style="display:inline-block;background:#614fc9;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 28px;border-radius:999px">${escape(options.button.text)}</a></td></tr>`
     : ""
 }
 <tr><td style="padding:28px 32px 28px"></td></tr>
 </table></td></tr>
-<tr><td align="center" style="padding:18px 12px 0;color:#9a9cb0;font-size:12px;line-height:18px">We Lodge OS &middot; <a href="${base}/team/profile" style="color:#7b6fd0;text-decoration:none">Change how you get these emails</a></td></tr>
+<tr><td align="center" style="padding:18px 12px 0;color:#9a9cb0;font-size:12px;line-height:18px">${options.footer ?? `We Lodge OS &middot; <a href="${base}/team/profile" style="color:#7b6fd0;text-decoration:none">Change how you get these emails</a>`}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -214,10 +215,33 @@ export function layoutSections(
   return { text, html: shell(base, inner, { preheader: options.lead ?? undefined, dateLine: options.dateLine, button: options.button }) };
 }
 
-/** A person's own message — to a hotel, say — as an email: their words, kept as typed. */
-export function plainEmail(body: string) {
+/** Text as paragraphs: a blank line starts a new one, a single line break stays one. */
+export const paragraphsHtml = (text: string) =>
+  text
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => `<p style="margin:0 0 14px;color:#2c2f45;font-size:15px;line-height:23px">${escape(block).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+
+/**
+ * Any other email in the same frame (the owner, 2026-12-11: "They should all look similar please"):
+ * a heading and a line under it, the body, a button, and a footer of its own — for the guests, a
+ * hotel, someone signing in. `body` is HTML (paragraphsHtml for plain text).
+ */
+export function brandedEmail(options: { heading?: string | null; lead?: string | null; body: string; button?: { text: string; link: string }; footer: string; preheader?: string; base?: string }) {
+  const base = (options.base ?? appUrl()).replace(/\/$/, "");
+  const inner = `${options.heading ? heroHtml(options.heading, options.lead) : ""}<tr><td style="padding:${options.heading ? "20px" : "30px"} 32px 0">${options.body}</td></tr>`;
+  return shell(base, inner, { preheader: options.preheader ?? options.lead ?? undefined, button: options.button, footer: options.footer });
+}
+
+/**
+ * A person's own message — the rooming list to a hotel — in the frame: their words, kept as typed,
+ * with who sent it at the foot (doc §6.9).
+ */
+export function plainEmail(body: string, from?: string | null) {
   return {
     text: body,
-    html: `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;color:#1d1d1f;max-width:640px;white-space:pre-line">${escape(body)}</div>`,
+    html: brandedEmail({ body: paragraphsHtml(body), footer: `${from ? `${escape(from)} &middot; ` : ""}We Lodge AG`, preheader: body.slice(0, 120) }),
   };
 }

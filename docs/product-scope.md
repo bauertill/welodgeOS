@@ -714,8 +714,12 @@ morning, Brandon* and a line saying how many tasks are overdue; **four tiles**: 
 overdue, open tasks; each part with a coloured dot and its count; each task's name in navy with
 **small coloured labels** — *Overdue · since 3 Dec* in red, *Due today* in amber, *Due 14 Dec* in
 grey, *In progress* in violet, *High priority* in red, the event in navy — and who asked (or *Added
-by Claude*) in small grey type; an **Open my tasks** button at the foot. Every other email the
-system sends (a mention, the overdue payments) has the same frame. A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
+by Claude*) in small grey type; an **Open my tasks** button at the foot. **Every email the system sends has the same frame** (the
+owner, same day: "They should all look similar please"): a mention, the overdue payments, the
+sign-in link, *Welcome to We Lodge OS*, the guests' check-in and room-page emails (with *Open your
+room's page* as the button), and the rooming list sent to a hotel — the sender's own words as
+typed, their name at the foot. The logo is a picture from the live site; a mail program that blocks
+pictures shows "We Lodge" in its place. A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
 all three parts are empty, and never twice in a day. A tick on *My profile*, *A daily email at
 8:00*, turns it off (on for everyone — switched on again for the whole team 2026-12-09, after it had
 been left off since 2026-11-17). **Each person chooses its hour** beside the tick, *Send it at*, in

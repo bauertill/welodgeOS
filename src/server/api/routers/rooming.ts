@@ -195,7 +195,7 @@ export const roomingRouter = createTRPCRouter({
         ctx.db.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { name: true } }),
       ]);
       const subject = `Rooming list V${number} — ${property.name} — ${event.name}`;
-      const body = plainEmail(input.message);
+      const body = plainEmail(input.message, me.name);
       for (const to of input.to) {
         const sent = await sendEmail({ to, subject, ...body, cc: me.email ? [me.email] : [], replyTo: me.email ?? undefined, fromName: me.name ? `${me.name} · We Lodge` : "We Lodge", attachments: [{ filename: name, content: file }] });
         if (!sent) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `The email to ${to} could not be sent — nothing was marked as sent. Try again in a moment.` });
