@@ -226,7 +226,7 @@ export const operationsSections: GuideSection[] = [
       "**Wi-Fi**: **Run the speed test ↗**, type the **download** and **upload** in Mbps, and add **a screenshot** of the result.",
       "Anything not on the list — a bad smell, a scratch — add it as a defect with its area.",
       "Describing a defect? **Tap the words under the box** — *broken*, *stained*, *scratched*, *leaking*… — so everyone writes the same thing.",
-      "**Safety items say how to check them**: press the smoke and carbon monoxide alarms' test button; a fire extinguisher is not needed inside each apartment (N/A if none); the water heater gives hot water, does not leak, and is strapped to the wall.",
+      "**Safety items say how to check them**: press the smoke and carbon monoxide alarms' test button; a fire extinguisher is not needed inside each apartment (N/A if none); the **water heater** (under *Laundry*) gives hot water, does not leak, and is strapped to the wall.",
       "For every defect choose **how serious**: Fix before check-in, Must fix, Just document, or Not sure.",
       "Write a **memo** if needed and click **Finish the inspection**. Your task is done.",
     ],

@@ -164,7 +164,7 @@ const safetyHints: Record<string, string> = {
   "Carbon monoxide alarm":
     "Press and hold its test button — it beeps (often a combined smoke + CO alarm, marked \"CO\"). Required by California law where there is gas, a fireplace or an attached garage; N/A if the apartment has none of these.",
   "Fire extinguisher": "Not required inside each apartment — buildings keep theirs in the halls. If there is one: the needle on its gauge is in the green. None in the apartment: N/A.",
-  "Water heater": "Hot water comes within a minute, no leak or puddle under the tank, and the tank is strapped to the wall (a California earthquake rule) — that is why it is under Safety.",
+  "Water heater": "Hot water comes within a minute, no leak or puddle under the tank, and the tank is strapped to the wall (a California earthquake rule).",
 };
 /** How to check an item: its own, else the standard one for its name — so lists made before hints existed get them too. */
 export const hintOf = (item: Pick<ChecklistItem, "label" | "hint">) => item.hint ?? safetyHints[item.label] ?? null;
@@ -200,8 +200,8 @@ export function standardChecklist(): ChecklistSection[] {
       items("Light", surfaces, "Stove", "Oven", "Range hood (fan and light)", "Refrigerator and freezer", "Dishwasher", "Sink and faucet", "Garbage disposal", "Cabinets and drawers"),
     ),
     section("facility", "Bathroom", items("Toilet (seat and flushing)", "Shower / tub and hot water", "Sink and faucet", "Light", surfaces, "Mirror", "Exhaust fan")),
-    section("facility", "Laundry", items("Washer", "Dryer")),
-    section("facility", "Safety", items("Carbon monoxide alarm", "Fire extinguisher", "Water heater").map((item) => ({ ...item, hint: safetyHints[item.label] }))),
+    section("facility", "Laundry", items("Washer", "Dryer", "Water heater").map(withHint)),
+    section("facility", "Safety", items("Carbon monoxide alarm", "Fire extinguisher").map(withHint)),
     section("facility", "Balcony / patio", items("Light", surfaces, "Door and lock")),
     section("inventory", "Entrance", items(["Keys / fobs", 2])),
     section(

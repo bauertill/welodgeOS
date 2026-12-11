@@ -5916,8 +5916,8 @@ the item on the inspection — written for Los Angeles: the smoke and carbon mon
 hold the test button (a CO alarm is required by California law where there is gas, a fireplace or an
 attached garage, else N/A); the fire extinguisher is not required inside each apartment — buildings
 keep theirs in the halls — so N/A when there is none, and when there is one its gauge is in the
-green; the water heater is under Safety because the tank must be strapped to the wall (a California
-earthquake rule), with hot water and no leak. An item can carry such a line on any checklist; the
+green; the water heater — hot water, no leak, the tank strapped to the wall (a California earthquake
+rule) — moved from Safety to Laundry the same day (the owner: "please move Water Heater from safety"). An item can carry such a line on any checklist; the
 standard ones show on lists made before the lines existed. Any can be
 changed — areas and items added, renamed, removed, reordered, counts set or left empty ("just
 count it") — and more added (a copy of the standard to start); one is **the standard**, used
