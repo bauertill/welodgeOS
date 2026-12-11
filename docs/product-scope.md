@@ -1913,12 +1913,14 @@ provider, we should have a space where the information relating to that provider
 we should be able to add a provider there and then see all our providers and their
 information"; before, a provider was reached only through an event). **Providers belong to
 events** (the owner, 2026-12-02: "providers are associated with an event"): each event's
-**Providers** tab, second after Properties (moved 2026-12-02), opens straight on the table of the
-providers with a property on that event — those properties, how many contacts and site visits
-each has — searched by its name or a property's, with **+ Add provider** (a new provider shows on
-the event once one of its properties is on it). It is not in the left-hand menu (taken out
-2026-12-02). Every provider, across events, is at /providers — where a provider with no
-property on any event goes back to.
+**Providers** tab, second after Properties (moved 2026-12-02), opens straight on the table of
+**every provider** (2026-12-11, the owner: "show all providers on the providers board even those not
+associated with a property"): first those with a property on that event — those properties, how
+many contacts and site visits each has — then, under *Not on this event*, every other provider,
+with no property on this event or none yet at all; searched by its name or a property's, with **+
+Add provider** (a new one shows under *Not on this event* until one of its properties is on it). It
+is not in the left-hand menu (taken out 2026-12-02). Every provider, across events, is also at
+/providers.
 
 **A provider's page** (laid out again 2026-12-02, the owner: "meeting notes, updates, these
 should be at the top, maybe the contact card on the right and the properties below it"): on
@@ -6990,7 +6992,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Hotels' terms on the rate card | **Built** (2026-11-27) | See the hotels' terms — a read-only popup over the rate card with each property's supplier contract and quotation payment and cancellation terms |
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |
-| §3.9 Provider page layout, event Providers table | **Built** (2026-12-02) | The event's Providers tab is the providers table for that event, with search and *+ Add provider*; a provider's page has meeting notes and updates first, then emails (no site visits, 2026-12-02), with contacts, properties (events and statuses) and details on the right, edited in a popup |
+| §3.9 Provider page layout, event Providers table | **Built** (2026-12-02) | The event's Providers tab is the providers table for that event — since 2026-12-11 every provider, those on the event first, then *Not on this event* — with search and *+ Add provider*; a provider's page has meeting notes and updates first, then emails (no site visits, 2026-12-02), with contacts, properties (events and statuses) and details on the right, edited in a popup |
 | §3.9 / §4.10 Property and provider emails, event Providers tab | **Built** (2026-12-01) | Emails with property and provider contacts brought in from connected Gmail; an *Emails* tab on each property (one contact to choose) and *Emails* on each provider's page; Claude reads them; a *Providers* tab on each event |
 | §3.9 Property and provider pages, 2026-12-01 | **Built** | The page of every provider with *+ Add provider* (out of the menu 2026-12-02); a *Provider* section on each property's Details panel; *Contacts* the second tab of the property form |
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
