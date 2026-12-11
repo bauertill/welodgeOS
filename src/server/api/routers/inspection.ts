@@ -344,6 +344,26 @@ export const inspectionRouter = createTRPCRouter({
     }),
 
   /**
+   * Take a suggested item off again while it waits (Ami, 2026-12-11: "I added the item to the wrong
+   * section but there is no button to delete"): off this inspection, with what was ticked or counted
+   * for it, and the suggestion withdrawn — by whoever suggested it, or someone who approves them.
+   */
+  withdrawSuggestion: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const suggestion = await ctx.db.checklistSuggestion.findUniqueOrThrow({ where: { id: input.id }, include: { inspection: { select: { id: true, status: true, checklist: true } } } });
+    if (suggestion.status !== "PENDING") throw new TRPCError({ code: "BAD_REQUEST", message: "This suggestion has already been decided." });
+    if (suggestion.inspection.status !== "IN_PROGRESS") throw new TRPCError({ code: "BAD_REQUEST", message: "Items are taken off while the inspection is under way." });
+    if (suggestion.suggestedById !== ctx.session.user.id && !(await approves(ctx.db, ctx.session.user.id)))
+      throw new TRPCError({ code: "FORBIDDEN", message: "Only whoever suggested it, or someone who approves suggestions, can take it off." });
+    const sections = readChecklist(suggestion.inspection.checklist).map((section) => ({ ...section, items: section.items.filter((item) => item.id !== suggestion.itemId) }));
+    await ctx.db.$transaction([
+      ctx.db.inspection.update({ where: { id: suggestion.inspectionId }, data: { checklist: sections.filter((section) => section.items.length) } }),
+      ctx.db.inspectionResult.deleteMany({ where: { inspectionId: suggestion.inspectionId, itemId: suggestion.itemId } }),
+      ctx.db.checklistSuggestion.delete({ where: { id: suggestion.id } }),
+    ]);
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: suggestion.propertyId, summary: `Suggestion withdrawn: ${suggestion.label} (${suggestion.area})` });
+  }),
+
+  /**
    * Approve a suggestion — onto the checklist its room was inspected with: the room type's own if
    * it has one, else the property's own copy (made from the standard one the first time) — or
    * decline it. The wording and count can be put right on the way.
@@ -694,7 +714,7 @@ export const inspectionRouter = createTRPCRouter({
         results: true,
         photos: { orderBy: { createdAt: "asc" } },
         task: { select: { id: true, status: true } },
-        suggestions: { select: { id: true, itemId: true, status: true, decidedBy: person } },
+        suggestions: { select: { id: true, itemId: true, label: true, status: true, decidedBy: person } },
       },
     });
     if (!row) return null;

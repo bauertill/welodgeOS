@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, FormError, friendlyError, Input, Textarea } from "~/app/_components/form";
 import { DefectBadge, DefectTaskPopup, ReadinessBadge, SeverityBadge } from "~/app/_components/operations";
 import { formatDate } from "~/lib/format";
-import { byArea, defectStatusLabels, defectStatusText, inspectionStatusLabels, isSpeedTest, type SheetAnswer, missingText, severityHints, severityLabels, severityOrder, speedTestUrl, type ChecklistItem, type ChecklistSection, type Readiness } from "~/lib/inspections";
+import { byArea, defectStatusLabels, defectStatusText, hintOf, inspectionStatusLabels, isSpeedTest, type SheetAnswer, missingText, severityHints, severityLabels, severityOrder, speedTestUrl, type ChecklistItem, type ChecklistSection, type Readiness } from "~/lib/inspections";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 /**
@@ -348,7 +348,8 @@ function FacilityRow({
       <div className="flex items-center gap-3">
         <span className={`min-w-0 flex-1 text-[14px] ${na ? "text-ink-500 line-through decoration-ink-300" : "text-ink-900"}`}>
           {item.label}
-          <SuggestedTag suggestion={suggestion} />
+          <SuggestedTag suggestion={suggestion} editable={editable} onChange={onSaved} />
+          {hintOf(item) && !na && <span className="text-ink-500 mt-0.5 block text-[12px] leading-snug font-light">{hintOf(item)}</span>}
           {was !== undefined && <WasAtCheckIn text={was === null ? "not checked" : was.notApplicable ? "N/A" : was.ok === true ? "✓ worked" : was.ok === false ? "✗ already not right" : "not checked"} />}
         </span>
         <div className="flex shrink-0 gap-2">
@@ -521,7 +522,7 @@ function InventoryRow({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className={`min-w-0 flex-1 text-[14px] ${na ? "text-ink-500 line-through decoration-ink-300" : "text-ink-900"}`}>
           {item.label}
-          <SuggestedTag suggestion={suggestion} />
+          <SuggestedTag suggestion={suggestion} editable={editable} onChange={onSaved} />
           {item.expected !== null && <span className="text-ink-500 block text-[12px] font-light no-underline">should be {item.expected}</span>}
           {was !== undefined && <WasAtCheckIn text={was === null || was.count === null ? (was?.notApplicable ? "N/A" : "not counted") : `${was.count} there`} />}
         </span>
@@ -681,8 +682,30 @@ function NotApplicableButton({ on, editable, onClick, label }: { on: boolean; ed
   );
 }
 
+/**
+ * Words to describe a problem with one tap (Ami, 2026-12-11: "for non-native English speakers it'd
+ * help to have a word list for issues, to avoid misunderstanding") — the same words every time.
+ */
+const issueWords = ["not working", "broken", "missing", "dirty", "stained", "scratched", "cracked", "chipped", "leaking", "loose", "bad smell", "mould", "noisy", "no hot water", "blocked / clogged", "burnt-out bulb", "low battery", "too weak"];
+
+function IssueWords({ onPick }: { onPick: (word: string) => void }) {
+  return (
+    <div>
+      <p className="text-ink-500 mb-1 text-[11px] font-medium tracking-wider uppercase">Tap to add</p>
+      <div className="flex flex-wrap gap-1.5">
+        {issueWords.map((word) => (
+          <button key={word} type="button" onClick={() => onPick(word)} className="border-ink-200 text-ink-700 hover:border-brand-300 rounded-full border bg-white px-2.5 py-1 text-[12px]">
+            {word}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** An item the inspector added: waiting for the office, on the list, or not added. */
-function SuggestedTag({ suggestion }: { suggestion?: Suggestion }) {
+function SuggestedTag({ suggestion, editable, onChange }: { suggestion?: Suggestion; editable: boolean; onChange: () => void }) {
+  const withdraw = api.inspection.withdrawSuggestion.useMutation({ onSuccess: onChange });
   if (!suggestion) return null;
   const [text, style] =
     suggestion.status === "PENDING"
@@ -690,7 +713,22 @@ function SuggestedTag({ suggestion }: { suggestion?: Suggestion }) {
       : suggestion.status === "APPROVED"
         ? ["Added to the list", "bg-[#d9f99d] text-[#2f4a00]"]
         : ["Not added to the list", "bg-ink-50 text-ink-500 ring-1 ring-ink-200"];
-  return <span className={`ml-2 inline-block rounded-full px-2 py-0.5 align-middle text-[10px] font-semibold whitespace-nowrap no-underline ${style}`}>{text}</span>;
+  return (
+    <>
+      <span className={`ml-2 inline-block rounded-full px-2 py-0.5 align-middle text-[10px] font-semibold whitespace-nowrap no-underline ${style}`}>{text}</span>
+      {/* Added in the wrong place, or by mistake: take it off again while it waits (Ami, 2026-12-11). */}
+      {editable && suggestion.status === "PENDING" && (
+        <button
+          type="button"
+          disabled={withdraw.isPending}
+          onClick={() => window.confirm(`Take "${suggestion.label}" off this inspection? The suggestion is withdrawn.`) && withdraw.mutate({ id: suggestion.id })}
+          className="text-ink-500 ml-2 align-middle text-[12px] font-normal hover:text-[#c03654] hover:underline"
+        >
+          {withdraw.isPending ? "Removing…" : "Remove"}
+        </button>
+      )}
+    </>
+  );
 }
 
 /**
@@ -838,6 +876,7 @@ function DefectForm({
         </div>
       )}
       <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is wrong — dirty fridge, broken handle…" aria-label="What is wrong" />
+      <IssueWords onPick={(word) => setDescription((current) => (current.trim() ? `${current.trim().replace(/[.]$/, "")}, ${word}` : word.charAt(0).toUpperCase() + word.slice(1)))} />
       <SeverityPicker value={severity} onChange={setSeverity} />
       <div className="flex flex-wrap items-center gap-2">
         {photos.map((photo) => (

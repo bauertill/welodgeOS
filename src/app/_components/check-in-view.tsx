@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { FormError, friendlyError } from "~/app/_components/form";
@@ -18,7 +19,14 @@ type Stay = RouterOutputs["guestRoom"]["checkIns"][number];
  */
 export function CheckInView({ eventId, timeZone }: { eventId: string; timeZone: string | null }) {
   const today = todayAt(timeZone);
-  const [day, setDay] = useState(today);
+  // A day from the calendar's "Check-in this day", else today.
+  const asked = useSearchParams().get("day");
+  const [day, setDay] = useState(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today);
+  // The days guests arrive, to jump to (Ami, 2026-12-11: "I didn't want to click a thousand times to
+  // see the actual check-in day in June 2027").
+  const overview = api.inspection.overview.useQuery({ eventId });
+  const arrivalDays = useMemo(() => [...new Set((overview.data?.apartments ?? []).flatMap((room) => room.arrivals))].sort(), [overview.data]);
+  const upcoming = arrivalDays.filter((one) => one >= today);
   const [propertyId, setPropertyId] = useState<string | null>(null);
   const stays = api.guestRoom.checkIns.useQuery({ eventId, day });
   const list = useMemo(() => stays.data ?? [], [stays.data]);
@@ -57,10 +65,33 @@ export function CheckInView({ eventId, timeZone }: { eventId: string; timeZone: 
         </button>
       </div>
 
+      {upcoming.length > 0 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[12px]">
+          <span className="text-ink-500 shrink-0 font-light">Arrival days</span>
+          {upcoming.slice(0, 20).map((one) => (
+            <button
+              key={one}
+              type="button"
+              onClick={() => setDay(one)}
+              className={`shrink-0 rounded-full border px-2.5 py-1 ${one === day ? "border-brand-500 bg-brand-50 text-brand-800 font-medium" : "border-ink-200 text-ink-700 hover:border-brand-300 bg-white"}`}
+            >
+              {formatDate(parseDay(one))}
+            </button>
+          ))}
+        </div>
+      )}
+
       {stays.isLoading ? (
         <p className="text-ink-500 text-sm font-light">Loading the arrivals…</p>
       ) : !properties.length ? (
-        <p className="text-ink-500 rounded-2xl bg-white p-6 text-center text-[14px] font-light">Nobody arrives this day.</p>
+        <div className="text-ink-500 rounded-2xl bg-white p-6 text-center text-[14px] font-light">
+          <p>Nobody arrives this day.</p>
+          {(upcoming.find((one) => one > day) ?? null) && (
+            <button type="button" onClick={() => setDay(upcoming.find((one) => one > day)!)} className="text-brand-700 mt-2 text-[13px] font-medium hover:underline">
+              Next arrivals: {formatDate(parseDay(upcoming.find((one) => one > day)!))} →
+            </button>
+          )}
+        </div>
       ) : !chosen ? (
         <div className="space-y-2">
           <p className="text-ink-500 text-[13px] font-light">Where are you checking guests in?</p>

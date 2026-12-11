@@ -43,7 +43,7 @@ export function InspectionReport({ eventId, propertyId }: { eventId: string; pro
     <div className="mx-auto max-w-4xl space-y-5 print:max-w-none print:space-y-4">
       {/* Controls — not printed */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <BackButton fallback={`/events/${eventId}/operations/reports`} />
+        <BackButton fallback={`/events/${eventId}/operations/rooms`} />
         <div className="flex flex-wrap items-center gap-2">
           <div className="border-ink-200 flex rounded-full border bg-white p-0.5 text-[12px]">
             {[
