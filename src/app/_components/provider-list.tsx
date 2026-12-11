@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { Button, FormError, friendlyError, Input } from "~/app/_components/form";
 import { EmptyState, ScoutingStatusBadge, Table, Td, Th } from "~/app/_components/ui";
@@ -29,8 +29,12 @@ export function ProviderList({ eventId }: { eventId?: string }) {
       ...provider,
       properties: eventId ? provider.properties.filter((property) => property.scoutingEntries.some((entry) => entry.event.id === eventId)) : provider.properties,
     }))
-    .filter((provider) => !eventId || provider.properties.length > 0)
+    // Every provider shows, on an event's tab too (the owner, 2026-12-11: "show all providers … even
+    // those not associated with a property"): those with a property on the event first, then the rest.
+    .sort((a, b) => (eventId ? Number(b.properties.length > 0) - Number(a.properties.length > 0) : 0))
     .filter((provider) => !term || provider.name.toLowerCase().includes(term) || provider.properties.some((property) => property.name.toLowerCase().includes(term)));
+
+  const onEvent = rows.filter((provider) => provider.properties.length > 0).length;
 
   return (
     <div className="space-y-4">
@@ -54,15 +58,14 @@ export function ProviderList({ eventId }: { eventId?: string }) {
         <p className="text-ink-500 text-sm font-light">Loading…</p>
       ) : rows.length === 0 ? (
         <EmptyState
-          title={term ? "No provider matches" : eventId ? "No providers on this event yet" : "No providers yet"}
+          title={term ? "No provider matches" : "No providers yet"}
           description={term ? "Try another name." : "Add one above, or choose a property's provider in the Provider section of its page."}
         />
       ) : (
         <>
           {eventId && (
             <p className="text-ink-500 text-xs font-light">
-              {rows.length} {rows.length === 1 ? "provider" : "providers"} with properties on this event. A provider added here shows on the event once one of its
-              properties is on it.
+              {onEvent} {onEvent === 1 ? "provider" : "providers"} with properties on this event, then every other provider — with no property on this event, or none yet at all.
             </p>
           )}
           <Table>
@@ -76,10 +79,19 @@ export function ProviderList({ eventId }: { eventId?: string }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((provider) => {
+              {rows.map((provider, index) => {
+                const divider = eventId && provider.properties.length === 0 && (index === 0 || rows[index - 1]!.properties.length > 0);
                 const events = [...new Map(provider.properties.flatMap((property) => property.scoutingEntries.map((entry) => [entry.event.id, entry.event.name] as const))).values()];
                 return (
-                  <tr key={provider.id} className="border-ink-200/60 hover:bg-ink-50/50 border-b last:border-0">
+                  <Fragment key={provider.id}>
+                  {divider && (
+                    <tr className="bg-ink-50/70 border-ink-200/60 border-b">
+                      <td colSpan={4} className="text-ink-500 px-4 py-2 text-[11px] font-semibold tracking-wider uppercase">
+                        Not on this event · {rows.length - onEvent}
+                      </td>
+                    </tr>
+                  )}
+                  <tr className="border-ink-200/60 hover:bg-ink-50/50 border-b last:border-0">
                     <Td>
                       <Link href={`/providers/${provider.id}${back}`} className="text-ink-900 hover:text-brand-700 font-medium">
                         {provider.name}
@@ -114,6 +126,7 @@ export function ProviderList({ eventId }: { eventId?: string }) {
                       <span className="block text-right">{provider._count.siteVisits || "—"}</span>
                     </Td>
                   </tr>
+                  </Fragment>
                 );
               })}
             </tbody>
