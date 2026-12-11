@@ -9,6 +9,7 @@ import { ChecklistEditor, cleanChecklist } from "~/app/_components/checklist-edi
 import { CheckInView } from "~/app/_components/check-in-view";
 import { CheckOutView } from "~/app/_components/check-out-view";
 import { GuestsView } from "~/app/_components/guest-links";
+import { OpsCasesView } from "~/app/_components/ops-cases";
 import { OpsOverview } from "~/app/_components/ops-overview";
 import { RoomingOverview } from "~/app/_components/rooming-overview";
 import { Button, Field, FormError, friendlyError, Input, Select } from "~/app/_components/form";
@@ -71,9 +72,11 @@ const guideSectionOf: Record<OperationsView, string> = {
   reports: "reports",
   guests: "guidelines",
   "check-out": "check-out",
+  issues: "call-log",
+  requests: "additional-requests",
 };
 
-export type OperationsView = "overview" | "calendar" | "rooming" | "check-in" | "check-out" | "rooms" | "defects" | "reports" | "guests";
+export type OperationsView = "overview" | "calendar" | "rooming" | "check-in" | "check-out" | "rooms" | "defects" | "reports" | "guests" | "issues" | "requests";
 
 /**
  * The event's Operations, in four views (doc §6.10, the owner 2026-11-29: "the Operations tab is
@@ -83,13 +86,17 @@ export type OperationsView = "overview" | "calendar" | "rooming" | "check-in" | 
 export function OperationsArea({ eventId, view }: { eventId: string; view: OperationsView }) {
   const overview = api.inspection.overview.useQuery({ eventId });
   const data = overview.data;
-  const views: { slug: OperationsView; label: string; count?: number; alert?: boolean }[] = [
+  // Extra nights asked show on the Rooming lists tab (Ami, 2026-12-11: "it's important").
+  const rooming = api.rooming.overview.useQuery({ eventId });
+  const extraNights = (rooming.data?.extensions ?? []).reduce((sum, one) => sum + one.nights, 0);
+  const cases = api.opsCase.counts.useQuery({ eventId });
+  const views: { slug: OperationsView; label: string; count?: number; alert?: boolean; warn?: boolean; title?: string }[] = [
     // The overview first: every booking, guest and flight in one list (the owner 2026-12-09).
     { slug: "overview", label: "Overview" },
     // Then the calendar (the owner 2026-11-29); checklist suggestions wait on the Defects view.
     { slug: "calendar", label: "Calendar" },
     // What the hotels have and what the clients have sent us — before anyone arrives (the owner 2026-11-30).
-    { slug: "rooming", label: "Rooming lists" },
+    { slug: "rooming", label: "Rooming lists", count: extraNights, warn: extraNights > 0, title: extraNights ? `${extraNights} extra night${extraNights === 1 ? "" : "s"} asked` : undefined },
     { slug: "rooms", label: "Pre-Inspections", count: data?.apartments.length },
     {
       slug: "defects",
@@ -98,6 +105,9 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
       alert: data?.inbox.some((defect) => defect.status === "OPEN" && (defect.severity === "BEFORE_CHECK_IN" || defect.severity === "NOT_SURE")) || (data?.canApprove && (data?.suggestions.length ?? 0) > 0),
     },
     { slug: "check-in", label: "Check-in" },
+    // During the stay: calls and messages about problems, and what guests ask for on top (Ami, 2026-12-11).
+    { slug: "issues", label: "Call log", count: cases.data?.issues, alert: (cases.data?.urgent ?? 0) > 0 },
+    { slug: "requests", label: "Additional requests", count: cases.data?.requests },
     { slug: "reports", label: "Reports" },
     { slug: "guests", label: "Apartment Guidelines" },
     // Last: the end of the stay (the owner 2026-11-30).
@@ -116,7 +126,7 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
             >
               {one.label}
               {one.count ? (
-                <span className={`rounded-full px-1.5 text-[11px] font-semibold ${one.alert ? "bg-[#c03654] text-white" : "bg-ink-100 text-ink-600"}`}>{one.count}</span>
+                <span className={`rounded-full px-1.5 text-[11px] font-semibold ${one.alert ? "bg-[#c03654] text-white" : one.warn ? "bg-[#ffe45c] text-[#5c4500]" : "bg-ink-100 text-ink-600"}`} title={one.title}>{one.count}</span>
               ) : null}
             </Link>
           );
@@ -133,6 +143,8 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
       {view === "check-in" && data && <CheckInView eventId={eventId} timeZone={data?.timeZone ?? null} />}
       {view === "check-out" && data && <CheckOutView eventId={eventId} timeZone={data?.timeZone ?? null} />}
       {view === "defects" && <DefectsView eventId={eventId} />}
+      {view === "issues" && <OpsCasesView eventId={eventId} kind="ISSUE" />}
+      {view === "requests" && <OpsCasesView eventId={eventId} kind="REQUEST" />}
       {view === "reports" && <ReportsView eventId={eventId} />}
       {view === "guests" && <GuestsView eventId={eventId} />}
     </div>

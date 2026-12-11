@@ -150,6 +150,8 @@ model Event {
   siteVisits            SiteVisit[]
   roomingListChecks     RoomingListCheck[]
 
+  opsCases OpsCase[]
+
   @@index([startDate])
 }
 
@@ -373,6 +375,8 @@ model Property {
   checklistSuggestions ChecklistSuggestion[]
   roomingListChecks    RoomingListCheck[]
 
+  opsCases OpsCase[]
+
   @@index([name])
   @@index([city])
 }
@@ -575,13 +579,13 @@ model Contractor {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  contacts   ContractorContact[]
-  properties ContractorProperty[]
-  contracts  Contract[]
-  updates    Update[]
-  tasks      Task[]
-  quotes     ContractorQuote[]
-  files      ContractorFile[]
+  contacts       ContractorContact[]
+  properties     ContractorProperty[]
+  contracts      Contract[]
+  updates        Update[]
+  tasks          Task[]
+  quotes         ContractorQuote[]
+  files          ContractorFile[]
   clientServices ClientService[]
 
   @@unique([eventId, name])
@@ -593,28 +597,28 @@ model Contractor {
 /// in its currency, with the quote's file or link. Accepted, it becomes the
 /// contractor's supplier contract.
 model ContractorQuote {
-  id           String                @id @default(cuid())
-  contractor   Contractor            @relation(fields: [contractorId], references: [id], onDelete: Cascade)
-  contractorId String
+  id             String                @id @default(cuid())
+  contractor     Contractor            @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  contractorId   String
   /// "Furniture for 40 apartments"
-  title        String
-  amountCents  Int?
-  currency     String                @default("USD")
-  receivedOn   DateTime?             @db.Date
-  validUntil   DateTime?             @db.Date
-  status       QuotationStatus       @default(RECEIVED)
-  documentUrl  String?
-  notes        String?
+  title          String
+  amountCents    Int?
+  currency       String                @default("USD")
+  receivedOn     DateTime?             @db.Date
+  validUntil     DateTime?             @db.Date
+  status         QuotationStatus       @default(RECEIVED)
+  documentUrl    String?
+  notes          String?
   /// The contract made from it, once accepted.
-  contract     Contract?             @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  contractId   String?               @unique
-  createdBy    User?                 @relation("ContractorQuoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdById  String?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  contract       Contract?             @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  contractId     String?               @unique
+  createdBy      User?                 @relation("ContractorQuoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
   /// What it is made of, when quoted line by line (transport: each vehicle
   /// type and how many). With lines, the total is their sum; without, the amount.
-  lines        ContractorQuoteLine[]
+  lines          ContractorQuoteLine[]
   /// Client services priced from it (doc §4.15).
   clientServices ClientService[]
 
@@ -661,68 +665,68 @@ enum ServiceStatus {
 /// contractors, by a property, or by someone named in words; priced line by line, with what
 /// the supplier charges and what the client pays.
 model ClientService {
-  id             String           @id @default(cuid())
-  salesRequest   SalesRequest     @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
-  salesRequestId String
+  id               String              @id @default(cuid())
+  salesRequest     SalesRequest        @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
+  salesRequestId   String
   /// "Airport transfers GIG ⇄ hotel"
-  title          String
-  payment        ServicePayment   @default(THROUGH_US)
-  status         ServiceStatus    @default(DRAFT)
-  contractor     Contractor?      @relation(fields: [contractorId], references: [id], onDelete: SetNull)
-  contractorId   String?
-  property       Property?        @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  propertyId     String?
+  title            String
+  payment          ServicePayment      @default(THROUGH_US)
+  status           ServiceStatus       @default(DRAFT)
+  contractor       Contractor?         @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  contractorId     String?
+  property         Property?           @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyId       String?
   /// The supplier in words, when it is neither a contractor nor a property in OS.
-  supplierName   String?
+  supplierName     String?
   /// The contractor's quote it was priced from, if any.
-  quote          ContractorQuote? @relation(fields: [quoteId], references: [id], onDelete: SetNull)
-  quoteId        String?
+  quote            ContractorQuote?    @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  quoteId          String?
   /// The client's currency: what they pay is in it.
-  currency       String
+  currency         String
   /// The supplier's currency, when it is another (a quote in BRL, sold in USD — the owner,
   /// 2026-12-10). Empty: the supplier is paid in the client's currency.
   supplierCurrency String?
   /// How many of the client's currency one unit of the supplier's is worth, set when the service is
   /// priced (today's rate by default, or the one we will pay at), so the margin stays what it was
   /// worked out at. Empty when both are in one currency.
-  exchangeRate   Float?
+  exchangeRate     Float?
   /// Written into the client's agreement, with the rooms (the owner, 2026-12-10: "optional, it can
   /// go into the agreement, not always"). Only for a service we sell, in the offer's currency.
-  inAgreement    Boolean          @default(false)
+  inAgreement      Boolean             @default(false)
   /// Services with the same choice on a request are options the client chooses one of, like
   /// "Group B": car or van (the owner, 2026-12-10). Never added together; accepting one declines
   /// the others. Empty for a service on its own.
-  choice         String?
+  choice           String?
   /// A heading on the client's proposal over several services, like "Airport transfers GIG ⇄
   /// Othon Palace" over its groups and options (the owner, 2026-12-10). Empty: on its own.
-  section        String?
+  section          String?
   /// What the client is told: when, for whom, what is included.
-  description    String?
+  description      String?
   /// For us only: never on the client's proposal.
-  notes          String?
-  lines          ClientServiceLine[]
-  createdBy      User?            @relation("ClientServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdById    String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  notes            String?
+  lines            ClientServiceLine[]
+  createdBy        User?               @relation("ClientServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById      String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
 
   @@index([salesRequestId])
 }
 
 /// One line of a client service: "2 × Car, GIG airport → hotel, per trip".
 model ClientServiceLine {
-  id             String        @id @default(cuid())
-  service        ClientService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  serviceId      String
-  description    String
+  id          String        @id @default(cuid())
+  service     ClientService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId   String
+  description String
   /// What one is: "per trip", "per day", "per person", "once".
-  unit           String?
-  quantity       Int
+  unit        String?
+  quantity    Int
   /// What the supplier charges for one, in the service's currency.
-  costCents      Int
+  costCents   Int
   /// What the client pays for one. Paid directly, it is the supplier's price.
-  priceCents     Int
-  position       Int           @default(0)
+  priceCents  Int
+  position    Int           @default(0)
 
   @@index([serviceId])
 }
@@ -1601,6 +1605,9 @@ model User {
   factsheetsMade              Factsheet[]           @relation("FactsheetMadeBy")
   eventReports                EventReport[]         @relation("EventReportAuthor")
   costAnalyses                CostAnalysisVersion[] @relation("CostAnalysisBy")
+  opsCasesAssigned            OpsCase[]             @relation("OpsCaseAssignee")
+  opsCasesLogged              OpsCase[]             @relation("OpsCaseCreatedBy")
+  opsCaseNotes                OpsCaseNote[]
 }
 
 // --- The team: profiles and internal chat (doc §2.7) --------------------------
@@ -1899,6 +1906,8 @@ model Client {
   contracts          Contract[]
   tasks              Task[]
   roomingSubmissions RoomingSubmission[]
+
+  opsCases OpsCase[]
 
   @@unique([name])
 }
@@ -2246,12 +2255,12 @@ model UpdateRevision {
 }
 
 model RoomSlot {
-  id         String  @id @default(cuid())
-  slotNumber Int
+  id             String  @id @default(cuid())
+  slotNumber     Int
   /// The building's own number for this room or apartment ("4B", "1203"),
   /// entered by the acquisitions team once known (doc §6.9) — what guests and
   /// the front desk use. Our slot number stays ours.
-  unitNumber String?
+  unitNumber     String?
   /// Run of house (Ami, 2026-12-11): the room type the hotel actually gave this room, once known
   /// ("Classic Side Sea View") — the category stays what we bought.
   actualRoomType String?
@@ -2264,6 +2273,8 @@ model RoomSlot {
   inspections  Inspection[]
   defects      Defect[]
   guestInfo    GuestRoomInfo[]
+
+  opsCases OpsCase[]
 
   @@unique([categoryId, slotNumber])
   @@index([categoryId])
@@ -2673,6 +2684,8 @@ enum NotificationKind {
   CHECKLIST_SUGGESTION
   /// A guest reported a problem from their room page — emailed at once (doc §6.11).
   GUEST_ISSUE
+  /// A call-log entry or an additional request was given to you (doc §6.14, 2026-12-11).
+  OPS_CASE
 }
 
 /// Which deadline reminders have gone out (doc §7.1), so none is sent twice:
@@ -3326,16 +3339,16 @@ enum StayEndReason {
 }
 
 model RoomingStay {
-  id             String       @id @default(cuid())
-  salesRequest   SalesRequest @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
+  id             String         @id @default(cuid())
+  salesRequest   SalesRequest   @relation(fields: [salesRequestId], references: [id], onDelete: Cascade)
   salesRequestId String
-  slot           RoomSlot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  slot           RoomSlot       @relation(fields: [slotId], references: [id], onDelete: Cascade)
   slotId         String
-  checkIn        DateTime     @db.Date
-  checkOut       DateTime     @db.Date
+  checkIn        DateTime       @db.Date
+  checkOut       DateTime       @db.Date
   /// The guests sharing the room for this stay: [{ firstName, lastName }], with the details the
   /// list asks for and each guest's own arrival — airport, flight, landing time (2026-12-09).
-  guests         Json         @default("[]")
+  guests         Json           @default("[]")
   /// Why the stay ends before the room's booking does, when it does (the owner, 2026-12-09).
   endReason      StayEndReason?
   notes          String?
@@ -3345,10 +3358,10 @@ model RoomingStay {
   /// extension request (doc §6.9); cleared once they are all sold to the client.
   extraAskedAt   DateTime?
   /// Who last changed it: the team member, or empty for the client by the link.
-  changedBy      User?        @relation("RoomingStayChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+  changedBy      User?          @relation("RoomingStayChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
   changedById    String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   /// The guests' room page (doc §6.11): its private link, when it was emailed to them, and their
   /// check-in inspection report — the email they gave to open it, when (the 24 hours start then),
@@ -3371,6 +3384,8 @@ model RoomingStay {
   /// [{ guest, url, name, at }].
   passports         Json         @default("[]")
   defects           Defect[]
+
+  opsCases OpsCase[]
 
   @@index([salesRequestId])
   @@index([slotId])
@@ -3756,6 +3771,8 @@ model Defect {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
+  opsCase OpsCase?
+
   @@index([eventId, status])
   @@index([slotId])
 }
@@ -3814,4 +3831,97 @@ model CostAnalysisVersion {
   createdAt      DateTime     @default(now())
 
   @@unique([salesRequestId, number])
+}
+
+// --- Call log and additional requests, on Operations (Ami, 2026-12-11) ----------------------------
+
+/// An issue someone called or wrote about during the stay, or a guest's additional request.
+enum OpsCaseKind {
+  ISSUE
+  REQUEST
+}
+
+/// Issues: Open → In progress → Solved (or Not an issue). Requests: Asked → Confirmed with the
+/// hotel → Done (or Declined).
+enum OpsCaseStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  DECLINED
+}
+
+enum OpsCaseUrgency {
+  URGENT
+  NORMAL
+  LOW
+}
+
+/// How it reached us.
+enum OpsChannel {
+  CALL
+  WHATSAPP
+  EMAIL
+  IN_PERSON
+  OTHER
+}
+
+/// One entry in the call log or the additional requests (doc §6.14): about a property, a room,
+/// a stay and its client where known; followed up with notes until it is done.
+model OpsCase {
+  id          String         @id @default(cuid())
+  kind        OpsCaseKind
+  event       Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId     String
+  property    Property?      @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyId  String?
+  slot        RoomSlot?      @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  slotId      String?
+  stay        RoomingStay?   @relation(fields: [stayId], references: [id], onDelete: SetNull)
+  stayId      String?
+  client      Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId    String?
+  /// Who called or asked — a guest, the client's coordinator, the hotel — in words.
+  reportedBy  String?
+  channel     OpsChannel?
+  title       String
+  details     String?
+  urgency     OpsCaseUrgency @default(NORMAL)
+  status      OpsCaseStatus  @default(OPEN)
+  /// Requests: what is asked — Extra bed, Early check-in, Late check-out, Transfer, Cleaning…
+  requestType String?
+  fromDate    DateTime?      @db.Date
+  toDate      DateTime?      @db.Date
+  /// Requests: what the hotel charges us, and what we charge the client — to be invoiced.
+  costCents   Int?
+  priceCents  Int?
+  currency    String?
+  assignee    User?          @relation("OpsCaseAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId  String?
+  createdBy   User?          @relation("OpsCaseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  /// An issue with the room itself, made a defect to fix (§6.10).
+  defect      Defect?        @relation(fields: [defectId], references: [id], onDelete: SetNull)
+  defectId    String?        @unique
+  reportedAt  DateTime       @default(now())
+  closedAt    DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  notes       OpsCaseNote[]
+
+  @@index([eventId, kind, status])
+}
+
+/// The history of a call-log entry or request: what was done, said or changed, by whom, when.
+model OpsCaseNote {
+  id     String         @id @default(cuid())
+  case   OpsCase        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  caseId String
+  text   String
+  /// The status it moved to with this note, if it did.
+  status OpsCaseStatus?
+  by     User?          @relation(fields: [byId], references: [id], onDelete: SetNull)
+  byId   String?
+  at     DateTime       @default(now())
+
+  @@index([caseId])
 }

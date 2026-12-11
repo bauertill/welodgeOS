@@ -5758,6 +5758,14 @@ list, in the Operations overview and the hotel's Excel (*Run of house — Classi
 the change is in the property's log. Parking and meeting rooms show as a line under each client on
 the master list.
 
+**Extra nights asked, in sight** (Ami, 2026-12-11: "the extra night request should be visible
+somewhere as it's important"). On Operations › *Rooming lists*, every stay reaching beyond the nights
+sold to its client is listed at the top in yellow — client, property and room, guests, the extra
+nights and their dates, when asked — with a tile (*Extra nights asked*, how many nights in how many
+stays), *+2 extra nights asked* on the hotel's and the client's rows (which then count as still to
+do), and the count on the *Rooming lists* tab itself, in yellow. They clear once the nights are sold
+to the client.
+
 **To the property.** **⬇ Download Excel for the hotel** gives the master list made to be read at a
 glance: a few lines first — *Rooming list — Hotel Carmel*, the event and how many clients, the
 version (*V2 — the latest, not yet marked as sent*), the property's check-in and check-out times,
@@ -6237,6 +6245,37 @@ where changes are made. **⬇ Excel** downloads the lines shown, in the old shee
 (contracted and actual dates, up to three guests each with gender, email, airport, flight number and landing time).
 
 Not in it yet: the departure flight, and the transport between airport and property (§9 when wanted).
+
+### 6.14 The call log and additional requests
+
+Ami, 2026-12-11: "We should also have call log (issue report list / history) and additional request
+tab." Two views on Operations, after *Check-in*, each one list of entries at the event; the owner
+chose an **issue tracker** for the call log and **requests with a price**.
+
+**Call log.** Every call or message about a problem during the stay — from a guest, the client's
+coordinator or the hotel — is an entry: the **property**, the **room** and the **stay** (its guests)
+where known, the **client** following from the stay or the room's sale; **who** called or wrote and
+**how** (call, WhatsApp, email, in person, other); the issue in a few words and its details;
+**urgency** (urgent, normal, low); **who handles it**, told in the bell and by email; and its status:
+*Open* → *In progress* → *Solved*, or *Not an issue*. Opened, an entry shows its **history** — logged
+by whom and when, then every note added, each with who, when and the status it moved to — and a box
+to add the next note and status; whoever handles it and whoever logged it are told of each. An issue
+with the room itself is **made a defect** in one click: a defect in that room (*Not sure* how serious,
+reported by the caller) on the Defects view (§6.10), the entry moving to *In progress* and linking to
+it. The tab counts the open entries, in red when one is urgent; the view has tiles (open, urgent and
+open, solved), *Open* / *Solved* / *All*, a property filter and a search through guests, rooms and
+notes, the open and urgent first.
+
+**Additional requests.** What a guest asks for on top of the room — an extra bed, a cot, an early
+check-in, a late check-out, a room change, a transfer, extra cleaning or linen, parking, or anything
+typed — with the same property, room, guests, who asked and how, details, who handles it and history;
+and the **dates**, **what the hotel charges us** and **what we charge the client** (in the event's
+currency unless changed), both optional. Its status: *Asked* → *Confirmed with the hotel* → *Done*, or
+*Declined*. The tab counts the open ones. Not yet: a request's charge going on an invoice or the
+client's offer (it is recorded for that, §7). Extra nights beyond a booking are not entered here: they
+come from the rooming list (§6.9).
+
+Every entry, change and note is in the event's log.
 
 ## 7. Financials
 
@@ -6831,6 +6870,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
 | §6.13 The overview | **Built** (2026-12-09) | First view on Operations: every booking at every property for every client in one list — status, property and town, client, room, contracted and actual dates, guests with gender and email and each guest's own airport, flight number and landing time, cleaning, notes; bookings with no names as lines of their own; today / tomorrow / next 7 days / all, check-ins / check-outs / in house, by property, client and search; tiles for arriving today and tomorrow, leaving today, in house, no names; the lines shown as Excel. Not yet: departure flights, transport |
+| §6.14 Call log and additional requests | **Built** (2026-12-11) | Two Operations views: issues called or written about (property, room, guests, who and how, urgency, who handles it, Open → In progress → Solved / Not an issue, history of notes and status changes, made a defect in one click) and guests' additional requests (what, dates, hotel's charge and ours, Asked → Confirmed → Done / Declined); counts on the tabs, filters and search. Not yet: a request's charge invoiced |
 | §6.11 The guests' room page | **Built** (2026-11-29; live 2026-12-02) | A private page per stay, emailed to the guests (each guest's email always asked on the rooming list, or taken in the lobby on the Check-in view) and as a QR card in the room; open from the morning of arrival (the event's time zone) to the day after check-out; a passport photo per guest first; on-site check-in on a phone — emails, send the check-in, key, checked in; the room's codes and Wi-Fi, the property's guest information, emergency numbers and our contact; *Report a problem* (with photos, urgent) as a defect from the guests, the event's team and the property's account manager told at once; the check-in inspection report, its 24 hours from the first visit on the day or the check-in, to confirm or say what does not match, then final |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |
