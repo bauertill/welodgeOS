@@ -375,6 +375,8 @@ export const operationsSections: GuideSection[] = [
       "Something wrong with the room itself? **Make it a defect** — it goes to **Defects**, to judge and fix.",
     ],
     points: [
+      "**Problems the guests send from their room page** arrive here by themselves (*Their room page*), as well as in Defects. When the defect is fixed the entry moves to *In progress*, and to *Solved* once checked.",
+      "**Through Claude**: tell it \"I just had a WhatsApp chat with the guest in room 12 — no hot water, the landlord is sending someone\" and it logs it, with the room and guests. Ask it what is open, or to add a follow-up.",
       "The tab shows how many are open, in red when one is **urgent**.",
       "It opens on **Open**; *Solved* and *All* show the rest. Search finds a guest, a room or a note.",
     ],

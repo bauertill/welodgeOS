@@ -54,6 +54,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
         "Services for a client besides the rooms — airport transfers, a meeting room, parking, catering — go on their sales request's Services tab, never into an artifact (the owner, 2026-12-10). The usual flow: record the contractor's quote on the event (add_contractor_quote, from their PDF), then make the client's service from it on the sales request (save_service with contractorId and quoteId, and the markup). The tools: list_services to see them, save_service to add or change one (from a contractor's quote, a property or a named supplier; sold by us with a markup, or paid by the client to the supplier directly; optionally in the agreement), set_service_status when it is proposed, accepted or declined, and save_services_page for what applies to all of them (an opening, and notes like Vehicles, Included, To book). Show the person the lines, both prices and the markup before saving. A proposal for the client never shows our costs or margin.",
         "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. An offer of SERVICES to a client — transfers, a meeting room, parking, catering — is never an artifact: make it on the client's sales request with save_service (from the contractor's quote, with the markup), and the Services tab's proposal page is what is sent. Rooms are offered with make_offer. Only an offer that fits neither starts from offer_page_template, keeping its look exactly, so every offer looks the same. Other pages, in We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
+        "Call log and additional requests (Operations): when the person says they had a call, a chat or a message about a problem during a stay, or a guest asked for something extra, find the event, the room and the guests (call_log_context — by the guest's name or room), and add it with log_call (kind ISSUE, or REQUEST for an extra bed, late check-out, transfer…): who and how, in a few words, the details, urgency, and status DONE with a note when it was already sorted. Never invent a charge. Say what you logged, with the link. Follow-ups go on the entry's history with update_call_log (list_call_log finds it). Problems the guests send from their room page are logged by themselves.",
         "Rooming lists: when the person shares a client's rooming list (Excel, CSV, PDF, an email), find the client's sales request at the event, read the file stay by stay — guests sharing a room together, with their dates, hotel, room type and room number as the file gives them — and run check_rooming_list. Show the person what would be added, changed, not placed (and why), missing from the file, and any problems; only after their yes run update_rooming_list, which saves it as the client's next version and says what changed since the last. Take guests out (takeOutMissing) only when the person says the file is the whole list.",
         "When the person shares a PDF — a hotel's quotation (their proposal to us), a contractor's quote (add_contractor_quote), a signed contract, a property's fact sheet — read it, find the event, property, client or contract it belongs to (search before adding, so nothing is added twice), then show the person in a short list what you will add and ask them to confirm before writing. Never guess a figure or a date the PDF does not give: leave it out and say so. Terms that do not fit a field go, in words, into the notes or terms. Afterwards say what you added, with the link.",
       ].join("\n"),
@@ -1500,6 +1501,97 @@ export function welodgeServer(person: Person, headers: Headers) {
       properties,
     };
   };
+
+  // --- The call log and additional requests on Operations (doc §6.14, the owner 2026-12-11) -------
+
+  tool(
+    "call_log_context",
+    "What a call-log entry or an additional request can be about, at an event: the properties with rooms sold, each room (slotId, its type and number, the client) and the stays in it (stayId, the guests and their dates); and the team, to hand it to. Find the guest the person talks about here.",
+    { eventId: z.string() },
+    read,
+    ({ eventId }) => caller.opsCase.context({ eventId }),
+  );
+
+  tool(
+    "list_call_log",
+    "The call log (kind ISSUE: problems called, written or sent from a guest's room page) or the additional requests (kind REQUEST: extra bed, late check-out…) at an event — open ones by default — each with its id, property, room, guests, client, who reported it and how, status, who handles it and its history.",
+    { eventId: z.string(), kind: z.enum(["ISSUE", "REQUEST"]).default("ISSUE"), openOnly: z.boolean().default(true) },
+    read,
+    async ({ eventId, kind, openOnly }) => {
+      const { cases } = await caller.opsCase.list({ eventId, kind });
+      return cases
+        .filter((one) => !openOnly || one.status === "OPEN" || one.status === "IN_PROGRESS")
+        .map((one) => ({
+          id: one.id,
+          title: one.title,
+          details: one.details,
+          requestType: one.requestType,
+          property: one.property?.name ?? null,
+          room: one.room,
+          guests: one.guests,
+          client: one.client,
+          reportedBy: one.reportedBy,
+          channel: one.channel,
+          reportedAt: one.reportedAt,
+          urgency: one.urgency,
+          status: one.status,
+          dates: one.fromDate ? { from: one.fromDate, to: one.toDate } : null,
+          hotelCharges: one.costCents != null ? one.costCents / 100 : null,
+          weCharge: one.priceCents != null ? one.priceCents / 100 : null,
+          currency: one.currency,
+          handledBy: one.assignee?.name ?? null,
+          defect: one.defect ? one.defect.status : null,
+          history: one.notes.map((note) => ({ at: note.at, by: note.by, text: note.text, status: note.status })),
+        }));
+    },
+  );
+
+  tool(
+    "log_call",
+    "Add to the call log (kind ISSUE) — a call, chat or message the person had about a problem during a stay — or to the additional requests (kind REQUEST: an extra bed, early check-in, late check-out, transfer…). Find the room and guests first with call_log_context; give what is known, leave out what is not. status and note record what was already done (a call that was solved on the spot: status DONE with a note). Changing an existing entry: pass its id with every field as it should be.",
+    {
+      id: z.string().optional().describe("To change an entry from list_call_log"),
+      eventId: z.string(),
+      kind: z.enum(["ISSUE", "REQUEST"]),
+      propertyId: z.string().optional(),
+      slotId: z.string().optional().describe("The room, from call_log_context"),
+      stayId: z.string().optional().describe("The guests' stay, from call_log_context — the client follows from it"),
+      reportedBy: z.string().max(200).optional().describe("Who called, wrote or asked: the guest's name, the client's coordinator, the hotel"),
+      channel: z.enum(["CALL", "WHATSAPP", "EMAIL", "IN_PERSON", "OTHER"]).optional(),
+      reportedAt: z.string().optional().describe("When it came, ISO date-time — leave out for now"),
+      title: z.string().min(1).max(300).describe("The issue or request in a few words"),
+      details: z.string().max(5000).optional(),
+      urgency: z.enum(["URGENT", "NORMAL", "LOW"]).default("NORMAL"),
+      requestType: z.string().max(100).optional().describe("REQUEST: Extra bed, Baby cot, Early check-in, Late check-out, Room change, Transfer, Extra cleaning…"),
+      fromDate: z.string().optional().describe("REQUEST: YYYY-MM-DD"),
+      toDate: z.string().optional().describe("REQUEST: YYYY-MM-DD"),
+      hotelCharges: z.number().min(0).optional().describe("REQUEST: what the hotel charges us, in the currency"),
+      weCharge: z.number().min(0).optional().describe("REQUEST: what we charge the client"),
+      currency: z.string().length(3).optional(),
+      assigneeId: z.string().optional().describe("Who handles it, from call_log_context's team — told by bell and email"),
+      status: z.enum(["OPEN", "IN_PROGRESS", "DONE", "DECLINED"]).optional(),
+      note: z.string().max(5000).optional().describe("What was done or said, for its history"),
+    },
+    write,
+    async ({ status, note, hotelCharges, weCharge, reportedAt, ...input }) => {
+      const saved = await caller.opsCase.save({
+        ...input,
+        reportedAt: reportedAt ? new Date(reportedAt) : null,
+        costCents: hotelCharges != null ? Math.round(hotelCharges * 100) : null,
+        priceCents: weCharge != null ? Math.round(weCharge * 100) : null,
+      });
+      if (note || (status && status !== "OPEN")) await caller.opsCase.addNote({ id: saved.id, text: note ?? "", status: status ?? null });
+      return { id: saved.id, link: `/events/${input.eventId}/operations/${input.kind === "ISSUE" ? "issues" : "requests"}?case=${saved.id}` };
+    },
+  );
+
+  tool(
+    "update_call_log",
+    "Add to an entry's history in the call log or the additional requests: what was done or said, and its new status — ISSUE: OPEN, IN_PROGRESS, DONE (solved) or DECLINED (not an issue); REQUEST: OPEN (asked), IN_PROGRESS (confirmed with the hotel), DONE or DECLINED.",
+    { id: z.string(), note: z.string().max(5000).default(""), status: z.enum(["OPEN", "IN_PROGRESS", "DONE", "DECLINED"]).optional() },
+    write,
+    ({ id, note, status }) => caller.opsCase.addNote({ id, text: note, status: status ?? null }),
+  );
 
   tool(
     "get_rooming_list",

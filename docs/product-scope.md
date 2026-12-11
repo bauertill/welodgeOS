@@ -840,6 +840,12 @@ guests for a room, the same guest in two rooms at once, missing passport or othe
 list asks for, and which version each property was last sent. Sending the list to the hotel
 stays on the site.
 
+**The call log through Claude** (the owner, 2026-12-11: "team will type in claude, i had this chat or
+got this call"). Claude logs a call, chat or message about a problem — or a guest's additional
+request — on Operations (§6.14): it finds the room and guests (*call_log_context*), adds the entry
+(*log_call*, with when it came, who and how, and a status and note when already sorted), lists what
+is open (*list_call_log*) and adds follow-ups to its history (*update_call_log*).
+
 **It cannot** delete anything, buy or sell rooms, take or extend options, mark an agreement sent or
 signed, or mark a request Contracted on registering its contract — those stay on the site, by
 hand. Widening that is a decision for the owner, tool by tool.
@@ -6275,7 +6281,17 @@ currency unless changed), both optional. Its status: *Asked* → *Confirmed with
 client's offer (it is recorded for that, §7). Extra nights beyond a booking are not entered here: they
 come from the rooming list (§6.9).
 
-Every entry, change and note is in the event's log.
+**From the guests' room page and through Claude** (the owner, 2026-12-11: "the MCP needs to be able
+to add to the call log … people will also submit issues through their link, it should update here as
+well"). A problem the guests send from their room page (§6.11) is logged by itself as well as being a
+defect: *Their room page* as how it came, the guest as who reported it, the room, the stay and the
+client, urgent when they said so, linked to its defect — and problems sent before this was built were
+added when it went live. Any entry linked to a defect follows it: the defect said to be fixed, the
+entry is *In progress*; fixed and checked, it is *Solved* — each a line in its history. Through
+Claude, the team says "I had this chat" or "a guest called about…": Claude finds the room and guests
+(*call_log_context*), logs it (*log_call* — an issue or a request, with when it came, who and how,
+and, if it was already sorted, its status and a note), lists what is open (*list_call_log*) and adds
+follow-ups (*update_call_log*). It never invents a charge.
 
 ## 7. Financials
 
@@ -6870,7 +6886,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
 | §6.13 The overview | **Built** (2026-12-09) | First view on Operations: every booking at every property for every client in one list — status, property and town, client, room, contracted and actual dates, guests with gender and email and each guest's own airport, flight number and landing time, cleaning, notes; bookings with no names as lines of their own; today / tomorrow / next 7 days / all, check-ins / check-outs / in house, by property, client and search; tiles for arriving today and tomorrow, leaving today, in house, no names; the lines shown as Excel. Not yet: departure flights, transport |
-| §6.14 Call log and additional requests | **Built** (2026-12-11) | Two Operations views: issues called or written about (property, room, guests, who and how, urgency, who handles it, Open → In progress → Solved / Not an issue, history of notes and status changes, made a defect in one click) and guests' additional requests (what, dates, hotel's charge and ours, Asked → Confirmed → Done / Declined); counts on the tabs, filters and search. Not yet: a request's charge invoiced |
+| §6.14 Call log and additional requests | **Built** (2026-12-11) | Two Operations views: issues called or written about (property, room, guests, who and how, urgency, who handles it, Open → In progress → Solved / Not an issue, history of notes and status changes, made a defect in one click; guests' room-page reports logged by themselves and following their defect; logged and followed up through Claude) and guests' additional requests (what, dates, hotel's charge and ours, Asked → Confirmed → Done / Declined); counts on the tabs, filters and search. Not yet: a request's charge invoiced |
 | §6.11 The guests' room page | **Built** (2026-11-29; live 2026-12-02) | A private page per stay, emailed to the guests (each guest's email always asked on the rooming list, or taken in the lobby on the Check-in view) and as a QR card in the room; open from the morning of arrival (the event's time zone) to the day after check-out; a passport photo per guest first; on-site check-in on a phone — emails, send the check-in, key, checked in; the room's codes and Wi-Fi, the property's guest information, emergency numbers and our contact; *Report a problem* (with photos, urgent) as a defect from the guests, the event's team and the property's account manager told at once; the check-in inspection report, its 24 hours from the first visit on the day or the check-in, to confirm or say what does not match, then final |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
 | Deadline windows configurable | **Not built** | 7 days and 48 hours are constants in the code, with no screen to change them |

@@ -8,6 +8,7 @@ import { blocksCheckIn, checklistInput, compareCheckout, compareUnits, defectHea
 import { isApartmentLike } from "~/lib/scouting";
 import { taskRouter } from "~/server/api/routers/task";
 import { createCallerFactory, createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { followDefect } from "~/server/ops-cases";
 import { logAudit } from "~/server/audit";
 import { notify } from "~/server/notify";
 
@@ -1031,6 +1032,7 @@ export const inspectionRouter = createTRPCRouter({
     });
     if (before.taskId && before.task?.status !== "DONE") await taskCaller(ctx).update({ id: before.taskId, status: "DONE" });
     await sheetShowsFixed(ctx.db, defect);
+    await followDefect(ctx.db, input.id, ctx.session.user.id);
     await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: defect.slot.category.property.id, summary: `Defect fixed and checked: ${defect.description} — ${unitName(defect.slot)}` });
     const latest = await ctx.db.inspection.findFirst({ where: { eventId: defect.eventId, slotId: defect.slotId }, orderBy: { createdAt: "desc" }, select: { status: true } });
     const defects = await ctx.db.defect.findMany({ where: { eventId: defect.eventId, slotId: defect.slotId }, select: { severity: true, status: true } });
@@ -1039,6 +1041,7 @@ export const inspectionRouter = createTRPCRouter({
 
   markFixed: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     await ctx.db.defect.update({ where: { id: input.id }, data: { status: "FIXED", fixedAt: new Date() } });
+    await followDefect(ctx.db, input.id, ctx.session.user.id);
   }),
 
   /**
@@ -1052,6 +1055,7 @@ export const inspectionRouter = createTRPCRouter({
       select: { eventId: true, slotId: true, inspectionId: true, itemId: true },
     });
     if (input.fixed) await sheetShowsFixed(ctx.db, defect);
+    await followDefect(ctx.db, input.id, ctx.session.user.id);
     const latest = await ctx.db.inspection.findFirst({ where: { eventId: defect.eventId, slotId: defect.slotId }, orderBy: { createdAt: "desc" }, select: { status: true } });
     const defects = await ctx.db.defect.findMany({ where: { eventId: defect.eventId, slotId: defect.slotId }, select: { severity: true, status: true } });
     return { readiness: readinessOf(latest, defects) };

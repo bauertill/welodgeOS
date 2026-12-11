@@ -3862,6 +3862,8 @@ enum OpsChannel {
   WHATSAPP
   EMAIL
   IN_PERSON
+  /// Sent by the guests from their room page (doc §6.11) — logged by itself.
+  GUEST_PAGE
   OTHER
 }
 
