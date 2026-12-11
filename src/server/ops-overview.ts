@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "generated/prisma";
 
 import { dayKey, nightsBetween, parseDay } from "~/lib/dates";
 import { isApartmentLike } from "~/lib/scouting";
-import { endReasonLabel, guestName, isNamed } from "~/lib/rooming";
+import { endReasonLabel, guestName, isNamed, type Guest } from "~/lib/rooming";
 import { guestsOf, runs } from "~/server/rooming";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -19,6 +19,8 @@ export type OverviewRow = {
   id: string;
   stayId: string | null;
   salesRequestId: string | null;
+  /** The room, so its stays line up as one bar (Ami, 2026-12-11). */
+  slotId: string;
   status: OverviewStatus;
   propertyId: string;
   property: string;
@@ -38,6 +40,17 @@ export type OverviewRow = {
   guests: { name: string; gender: string | null; email: string | null; nationality: string | null; airport: string | null; flight: string | null; lands: string | null }[];
   /** Why the stay ends before the booking does, when the rooming list says. */
   endReason: string | null;
+  endReasonKey: string | null;
+  /** The guests as kept — to change them here, without opening the client's list (Ami, 2026-12-11). */
+  guestRecords: Guest[];
+  /** The guest details the client's list asks for (gender, passport…) — the panel shows those. */
+  fields: string[];
+  /** Nights of the stay outside what the client bought. */
+  extraNights: number;
+  /** The day this stay's guests leave and others come in — the room needs a guest-change cleaning (Ami, 2026-12-11: "we mainly work on the master RL so we should see it there"). */
+  changeOut: string | null;
+  /** The day this stay's guests come in after others left. */
+  changeIn: string | null;
   notes: string | null;
   /** The stock sheet's notes on the nights booked (Ami, 2026-12-11: "no memo has reflected to the ops"). */
   memos: string[];
@@ -70,10 +83,11 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
       include: { slot: { select: room }, salesRequest: { select: { id: true, clientId: true, client: { select: { name: true, shortName: true } } } } },
     }),
     // A night sold without its request noted still opens the client's list: it is one list per client at an event.
-    db.salesRequest.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, clientId: true } }),
+    db.salesRequest.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, clientId: true, roomingFields: true } }),
   ]);
   const requestOf = new Map<string, string>();
   for (const request of requests) if (!requestOf.has(request.clientId)) requestOf.set(request.clientId, request.id);
+  const fieldsOf = (id: string | null) => requests.find((request) => request.id === id)?.roomingFields ?? [];
 
   type Slot = (typeof nights)[number]["slot"];
   const unitOf = (slot: Slot) => (slot.unitNumber ? `${isApartmentLike(slot.category.property.type) ? "Apt" : "Room"} ${slot.unitNumber}` : `#${slot.slotNumber}`);
@@ -136,11 +150,19 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
             : checkOut <= today
               ? "checked-out"
               : "not-checked-in";
+    const outside = run ? Math.max(0, nightsBetween(stay.checkIn, run.checkIn)) + Math.max(0, nightsBetween(run.checkOut, stay.checkOut)) : nightsBetween(stay.checkIn, stay.checkOut);
     rows.push({
       id: stay.id,
       stayId: stay.id,
       salesRequestId: stay.salesRequest.id,
+      slotId: stay.slotId,
       status,
+      endReasonKey: stay.endReason,
+      guestRecords: guestsOf(stay.guests),
+      fields: fieldsOf(stay.salesRequest.id),
+      extraNights: outside,
+      changeOut: null,
+      changeIn: null,
       ...base(stay.slot, stay.salesRequest.client),
       contracted: run ? span(run.checkIn, run.checkOut) : null,
       actual: span(stay.checkIn, stay.checkOut),
@@ -171,7 +193,14 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
         id: `${key}|${dayKey(run.checkIn)}`,
         stayId: null,
         salesRequestId: entry.salesRequestId,
+        slotId: key.split("|")[0]!,
         status: past ? "checked-out" : "no-names",
+        endReasonKey: null,
+        guestRecords: [],
+        fields: fieldsOf(entry.salesRequestId),
+        extraNights: 0,
+        changeOut: null,
+        changeIn: null,
         ...base(entry.slot, entry.client),
         contracted: span(run.checkIn, run.checkOut),
         actual: null,
@@ -183,6 +212,21 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
         checkedInAt: null,
         checkedOutAt: null,
       });
+    }
+  }
+
+  // Guest changes: one stay leaves and another, with other people, comes in the same day in the same room —
+  // or the list says another guest comes in and they are not on it yet.
+  const bySlot = new Map<string, OverviewRow[]>();
+  for (const row of rows) if (row.actual && row.occupancy) bySlot.set(row.slotId, [...(bySlot.get(row.slotId) ?? []), row]);
+  for (const list of bySlot.values()) {
+    for (const row of list) {
+      const next = list.find((other) => other !== row && other.actual!.checkIn === row.actual!.checkOut);
+      const same = next && next.guests.map((guest) => guest.name).sort().join("|") === row.guests.map((guest) => guest.name).sort().join("|");
+      if (next && !same) {
+        row.changeOut = row.actual!.checkOut;
+        next.changeIn = next.actual!.checkIn;
+      } else if (!next && row.endReasonKey === "NEXT_GUEST") row.changeOut = row.actual!.checkOut;
     }
   }
 

@@ -6261,14 +6261,49 @@ every client**, from what is already in the system — nothing is typed into it:
   property's **cleaning**; the stay's **notes**.
 
 A booking with nobody named is a line of its own, so the list shows every room we sold, named or not.
+Each client has a colour, the same on the summary, the client tag and the timeline. Under
+*Cleaning*, besides the property's cleaning, a **🧹 guest change** — the stay's guests leave and
+others come into the room the same day, or the list says another guest comes in — so the cleaning is
+arranged from here (Ami, 2026-12-11: "we see the guest change cleaning warning in the client's RL but
+not here … we mainly work on this"); a stay with nights outside what was sold says how many.
 
-**Finding a day.** Tiles on top count **arriving today**, **arriving tomorrow**, **leaving today**,
-**in house tonight** and **booked with no names** — a click shows them. Then: **Today / Tomorrow / Next
-7 days / All dates**, and for a day or a week **Check-ins & check-outs / Check-ins / Check-outs / In
-house**; a property, a client, and a search (a guest, a flight, a room). It opens on today's check-ins
-and check-outs, in date order, then by property and client. A line opens the client's rooming list,
-where changes are made. **⬇ Excel** downloads the lines shown, in the old sheet's columns
-(contracted and actual dates, up to three guests each with gender, email, airport, flight number and landing time).
+**The summary** (Ami, 2026-12-11: "11 no names: which client? 11 rooms? 11 nights? can we filter only
+the units needing action?"). Four cards, each a number with what it counts, a bar split by client and
+the clients' counts, and a line of detail; **a click lists only those**, again (or *show everything*)
+to go back. **Before the event**: **names missing** — rooms with no one named, and the first arrival
+among them; **flights missing** — guests yet to arrive with no flight number; **outside the
+contract** — nights of stays beyond what was sold; **client notes** — stays with a note. **During the
+event**: **guest change today** — rooms to clean between out and in; **arriving today**; **leaving
+today**; **in house tonight**. It shows *During* from the first arrival, *Before* until then; either
+can be chosen.
+
+**Finding what you need.** **All dates / Today / Tomorrow / Next 7 days / Pick dates**; for a day or a
+week **Check-ins & check-outs / Check-ins / Check-outs / In house**; **Pick dates** lists every booking
+with a night in the period — with a client chosen, what that client has then. A property, a client,
+and a search (a guest, a flight, a room). It opens on **all dates** (Ami, 2026-12-11), in date order;
+**any column sorts** A–Z, and Z–A on a second click.
+
+**List or timeline** (Ami, 2026-12-11, "a bar style"). The timeline shows each room of each client as
+a bar across the dates shown: what was sold faintly behind, each stay a block with its guests and
+dates — **✈** when every guest's flight is in, struck through when not, **🅿** a car plate, **💬** a
+note, an orange line under nights outside the contract — *no names yet* in pink, *TBC* in amber, past
+stays faded, **today a red line**; on the left the room's status (*Turnover today* on a guest change)
+and what is next (*Next: check-out 14 Jul*, *Next: check-in 10 Jul*), and under the bar the guest
+changes to clean. The list stays for scanning and the Excel; the timeline for seeing the rooms over
+time.
+
+**Changing a stay here** (Ami, 2026-12-11: "it jumps to the client page and takes a few seconds, then
+the rooming list another few … ideally we can change the info directly — not all clients update every
+time there is a change"). A line, or a block on the timeline, opens **the stay in a panel on the
+side**, over the list: the guests and room, the client; the dates (with the contracted ones, nights
+outside the contract and a guest change shown); why they leave early when they leave before the
+booking ends; each guest's name, the details the client's list asks for and their airport, flight and
+landing time — **missing ones in red**; another guest up to what the room sleeps; the notes and the
+stock sheet's notes. **Save** writes it to the client's rooming list exactly as typing there would —
+in its history as changed by that person, counted as a change since the hotel's last version, and so
+in the master list's next version. A room with no names yet is named the same way. *Their whole
+rooming list →* opens the client's list. **⬇ Excel** downloads the lines shown, in the old sheet's columns
+(contracted and actual dates, the guest-change day, up to three guests each with gender, email, airport, flight number and landing time).
 
 Not in it yet: the departure flight, and the transport between airport and property (§9 when wanted).
 
@@ -6905,7 +6940,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
-| §6.13 The overview | **Built** (2026-12-09) | First view on Operations: every booking at every property for every client in one list — status, property and town, client, room, contracted and actual dates, guests with gender and email and each guest's own airport, flight number and landing time, cleaning, notes; bookings with no names as lines of their own; today / tomorrow / next 7 days / all, check-ins / check-outs / in house, by property, client and search; tiles for arriving today and tomorrow, leaving today, in house, no names; the lines shown as Excel. Not yet: departure flights, transport |
+| §6.13 The overview | **Built** (2026-12-09) | First view on Operations: every booking at every property for every client in one list — status, property and town, client, room, contracted and actual dates, guests with gender and email and each guest's own airport, flight number and landing time, cleaning, notes; bookings with no names as lines of their own; today / tomorrow / next 7 days / all, check-ins / check-outs / in house, by property, client and search; tiles for arriving today and tomorrow, leaving today, in house, no names; the lines shown as Excel. Built 2026-12-11: opens on all dates; a summary before / during the event split by client that filters the list; pick any period; sort by any column; guest changes to clean; a timeline view per room; a stay opened and changed in a side panel, saved to the client's list. Not yet: departure flights, transport |
 | §6.14 Call log and additional requests | **Built** (2026-12-11) | Two Operations views: issues called or written about (property, room, guests, who and how, urgency, who handles it, Open → In progress → Solved / Not an issue, history of notes and status changes, made a defect in one click; guests' room-page reports logged by themselves and following their defect; logged and followed up through Claude) and guests' additional requests (what, dates, hotel's charge and ours, Asked → Confirmed → Done / Declined); counts on the tabs, filters and search. Not yet: a request's charge invoiced |
 | §6.11 The guests' room page | **Built** (2026-11-29; live 2026-12-02) | A private page per stay, emailed to the guests (each guest's email always asked on the rooming list, or taken in the lobby on the Check-in view) and as a QR card in the room; open from the morning of arrival (the event's time zone) to the day after check-out; a passport photo per guest first; on-site check-in on a phone — emails, send the check-in, key, checked in; the room's codes and Wi-Fi, the property's guest information, emergency numbers and our contact; *Report a problem* (with photos, urgent) as a defect from the guests, the event's team and the property's account manager told at once; the check-in inspection report, its 24 hours from the first visit on the day or the check-in, to confirm or say what does not match, then final |
 | §7 Financials | **Built** | Buy and sell price per night; committed cost, contracted revenue, realised and pipeline margin, cost at risk, idle cost — per currency, never converted |
