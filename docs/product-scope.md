@@ -704,12 +704,18 @@ everyone at 8am their local time… not just the things they missed but also all
 were assigned to them, make it one email. New tasks should be at the top"). Each morning at 8:00
 — in each person's own time zone, as their browser reports it (before their browser has said,
 Swiss time) — **one email**, in three parts:
-1. **New tasks for you since yesterday** — given to them since the last email, new or handed over later, not done yet.
-2. **Unread in your bell** since the last email (a deadline reminder already emailed is not repeated; a new task listed above is not listed twice).
-3. **Your other open tasks** — everything else they complete that is not done, soonest deadline first, overdue ones marked.
+1. **New tasks for you** — given to them since the last email, new or handed over later, not done yet.
+2. **Unread in your bell** since the last email (a deadline reminder already emailed is not repeated; a new task listed above is not listed twice), a comment's words set off under it.
+3. **Your open tasks** — everything else they complete that is not done, soonest deadline first; **the first twelve**, then *N more on your board →* (2026-12-11).
 
-Each task shows its deadline, whether it is in progress, priority, event and who asked (or *Added
-by Claude*). A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
+**How it looks** (2026-12-11, the owner: "It must be more visually appealing"): in We Lodge's look —
+the logo, the day's date, a white card on a soft lilac ground with a purple band on top — *Good
+morning, Brandon* and a line saying how many tasks are overdue; **four tiles**: new, unread,
+overdue, open tasks; each part with a coloured dot and its count; each task's name in navy with
+**small coloured labels** — *Overdue · since 3 Dec* in red, *Due today* in amber, *Due 14 Dec* in
+grey, *In progress* in violet, *High priority* in red, the event in navy — and who asked (or *Added
+by Claude*) in small grey type; an **Open my tasks** button at the foot. Every other email the
+system sends (a mention, the overdue payments) has the same frame. A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
 all three parts are empty, and never twice in a day. A tick on *My profile*, *A daily email at
 8:00*, turns it off (on for everyone — switched on again for the whole team 2026-12-09, after it had
 been left off since 2026-11-17). **Each person chooses its hour** beside the tick, *Send it at*, in
