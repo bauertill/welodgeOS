@@ -138,7 +138,8 @@ export const isNamed = (guest: { firstName: string; lastName: string }) => !isPl
 export const namedGuests = <G extends { firstName: string; lastName: string }>(guests: G[]) => guests.filter(isNamed);
 
 /** A stay as kept in a sent version, and as compared with the list now. */
-export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; notes: string | null };
+/** A stay as a version keeps it. Why it ends early is kept since 2026-12-11 — older versions do not have it. */
+export type StaySnapshot = { stayId: string; slotId: string; checkIn: string; checkOut: string; guests: Guest[]; notes: string | null; endReason?: string | null };
 
 /** What changed in a stay since a version, in words — empty when nothing did. */
 export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (slotId: string) => string) {
@@ -152,6 +153,8 @@ export function stayChanges(was: StaySnapshot, now: StaySnapshot, roomLabel: (sl
   const arriving = (stay: StaySnapshot) => stay.guests.map((guest) => arrivalOf(guest)).filter(Boolean).join("; ");
   if (arriving(was) !== arriving(now)) changes.push(`arriving: ${arriving(was) || "—"} → ${arriving(now) || "—"}`);
   if ((was.notes ?? "") !== (now.notes ?? "")) changes.push(`notes: ${was.notes ?? "—"} → ${now.notes ?? "—"}`);
+  // Why the stay ends early (Ami, 2026-12-11) — only once both versions kept it.
+  if (was.endReason !== undefined && now.endReason !== undefined && (was.endReason ?? null) !== (now.endReason ?? null)) changes.push("why it ends early");
   const details = (stay: StaySnapshot) => JSON.stringify(stay.guests.map((guest) => roomingExtraFields.map((field) => guest[field.key] ?? "")));
   if (details(was) !== details(now)) changes.push("guest details");
   return changes;
@@ -184,7 +187,7 @@ export function sharesOneBed(room: { category: string; bedConfiguration?: string
 /** A stay in a submitted rooming list (doc §6.9): with its property and room in words, as they were then. */
 export type SubmittedStay = StaySnapshot & { propertyId: string; property: string; room: string; slotNumber: number };
 
-export type ListChange = { kind: "new" | "changed" | "removed"; property: string; room: string; guests: string; dates: string; detail: string[] };
+export type ListChange = { kind: "new" | "changed" | "removed"; property: string; room: string; guests: string; dates: string; detail: string[]; stayId?: string; slotId?: string; checkIn?: string; checkOut?: string };
 
 /**
  * What changed between two submissions of a client's list — or between the
@@ -201,7 +204,7 @@ export function listChanges(before: SubmittedStay[] | null, now: SubmittedStay[]
   const out: ListChange[] = [];
   for (const stay of [...now].sort(order)) {
     const earlier = was.get(stay.stayId);
-    const base = { property: stay.property, room: stay.room, guests: names(stay), dates: dates(stay) };
+    const base = { property: stay.property, room: stay.room, guests: names(stay), dates: dates(stay), stayId: stay.stayId, slotId: stay.slotId, checkIn: stay.checkIn, checkOut: stay.checkOut };
     if (!earlier) out.push({ kind: "new", ...base, detail: [] });
     else {
       const detail = stayChanges(earlier, stay, label);
@@ -210,7 +213,7 @@ export function listChanges(before: SubmittedStay[] | null, now: SubmittedStay[]
   }
   const still = new Set(now.map((stay) => stay.stayId));
   for (const stay of [...(before ?? [])].sort(order)) {
-    if (!still.has(stay.stayId)) out.push({ kind: "removed", property: stay.property, room: stay.room, guests: names(stay), dates: dates(stay), detail: [] });
+    if (!still.has(stay.stayId)) out.push({ kind: "removed", property: stay.property, room: stay.room, guests: names(stay), dates: dates(stay), detail: [], stayId: stay.stayId, slotId: stay.slotId, checkIn: stay.checkIn, checkOut: stay.checkOut });
   }
   return out;
 }

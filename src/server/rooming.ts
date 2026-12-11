@@ -79,13 +79,14 @@ async function requestOf(db: Db, salesRequestId: string) {
  */
 const scopeOf = (request: { clientId: string; eventId: string | null }) => ({ salesRequest: { clientId: request.clientId, eventId: request.eventId } });
 
-export const snapshotOf = (stay: { id: string; slotId: string; checkIn: Date; checkOut: Date; guests: unknown; notes: string | null }): StaySnapshot => ({
+export const snapshotOf = (stay: { id: string; slotId: string; checkIn: Date; checkOut: Date; guests: unknown; notes: string | null; endReason?: string | null }): StaySnapshot => ({
   stayId: stay.id,
   slotId: stay.slotId,
   checkIn: dayKey(stay.checkIn),
   checkOut: dayKey(stay.checkOut),
   guests: guestsOf(stay.guests),
   notes: stay.notes,
+  endReason: stay.endReason ?? null,
 });
 
 export const snapshotsOf = (json: unknown) => (Array.isArray(json) ? (json as StaySnapshot[]).map((stay) => ({ ...stay, guests: guestsOf(stay.guests) })) : []);

@@ -7,8 +7,9 @@ import { Popup } from "~/app/_components/popup";
 import { Card } from "~/app/_components/ui";
 import { parseDay } from "~/lib/dates";
 import { formatDate, formatRange } from "~/lib/format";
-import { arrivalOf, changeCount, clientNamesDue, endsEarly, isExtraKey, isNamed, isPlaceholderName, isToBeConfirmed, travelFields, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason, type TravelKey } from "~/lib/rooming";
+import { arrivalOf, changeCount, clientNamesDue, endReasonLabel, endsEarly, isExtraKey, isNamed, isPlaceholderName, isToBeConfirmed, travelFields, roomingExtraFields, stayEndReasons, type Guest, type ListChange, type RoomingExtraKey, type StayEndReason, type TravelKey } from "~/lib/rooming";
 import { cellDate, cellText, readSheetFile, type Cell, type ReadSheet } from "~/lib/sheet-read";
+import { VersionTimeline } from "~/app/_components/rooming-timeline";
 import { api, type RouterInputs, type RouterOutputs } from "~/trpc/react";
 
 /**
@@ -191,9 +192,6 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
           </span>
           {asked.length > 0 && <span className="text-[#2a4f9c]">{asked.reduce((sum, stay) => sum + stay.extraNights, 0)} extra nights asked for — we will confirm</span>}
         </div>
-        <div className="bg-ink-100 mt-1.5 h-1.5 overflow-hidden rounded-full">
-          <div className="h-full rounded-full bg-[#0a7a47] transition-all" style={{ width: `${rooms.length ? (done / rooms.length) * 100 : 0}%` }} />
-        </div>
       </div>
 
       {properties.map((property) => (
@@ -207,8 +205,14 @@ function ClientRoomingView({ properties, rooming, fields, onUpload }: { properti
           <div className="text-ink-500 hidden grid-cols-[13rem_1fr] gap-4 border-b border-ink-200 py-2 text-[11px] font-medium tracking-wide uppercase md:grid">
             <span>Room</span>
             <div className={lineGrid}>
-              <span>Guest</span>
-              <span>{property.rooms.every((room) => room.oneBed) ? "Partner" : property.rooms.some((room) => room.oneBed) ? "Sharing with / partner" : "Sharing with"}</span>
+              {property.rooms.every((room) => room.capacity < 2 && !room.oneBed) ? (
+                <span className="md:col-span-2">Guest — one per room</span>
+              ) : (
+                <>
+                  <span>Guest</span>
+                  <span>{property.rooms.every((room) => room.oneBed) ? "Partner" : property.rooms.some((room) => room.oneBed) ? "Sharing with / partner" : "Sharing with"}</span>
+                </>
+              )}
               <span>From</span>
               <span>To</span>
               <span>Notes</span>
@@ -266,6 +270,8 @@ function ClientRoom({ room, rooming, fields }: { room: Room; rooming: ReturnType
 /** One stay as a line: guest, who shares, from, to, arriving, notes — labelled on a phone. */
 function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?: Stay; start?: { checkIn: string; checkOut: string }; rooming: ReturnType<typeof useRooming>; fields: readonly ExtraField[] }) {
   const columns = Math.min(4, room.capacity);
+  // A room for one: the guest takes the "sharing with" space too (Ami, 2026-12-11), its details on one line.
+  const single = columns < 2 && !room.oneBed;
   const { draft, setDraft, state, problem, setProblem, dirty, rowId, save, onBlur } = useStayDraft({ room, stay, start, columns, fields, rooming });
   const [more, setMore] = useState(draft.names.slice(2).some(Boolean));
   const [partner, setPartner] = useState(false);
@@ -280,7 +286,7 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
     draft.names[i]?.trim() ? (
       <>
         {fields.length > 0 && (
-          <div className="mt-1 grid grid-cols-2 gap-1">
+          <div className={`mt-1 grid grid-cols-2 gap-1 ${single ? "md:grid-cols-4" : ""}`}>
             {fields.map((field) => (
               <input
                 key={field.key}
@@ -293,7 +299,7 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
             ))}
           </div>
         )}
-        <div className="mt-1 grid grid-cols-[1fr_1.2fr_0.9fr] gap-1" title="Arriving — the flight number above all, so we can follow a delay">
+        <div className={`mt-1 grid grid-cols-[1fr_1.2fr_0.9fr] gap-1 ${single ? "md:max-w-[75%]" : ""}`} title="Arriving — the flight number above all, so we can follow a delay">
           {travelFields.map((field) => (
             <input
               key={field.key}
@@ -310,7 +316,7 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
   const extra = stay && stay.extraNights > 0;
   return (
     <div data-stay={rowId} onBlur={onBlur} className={`grid grid-cols-2 gap-2 ${lineGrid} ${stay ? "" : "opacity-90"}`}>
-      <div className="col-span-2 md:col-span-1">
+      <div className={`col-span-2 ${single ? "md:col-span-2" : "md:col-span-1"}`}>
         <label className={label}>Guest</label>
         <div className="flex gap-1">
           <input value={draft.names[0] ?? ""} onChange={(e) => setName(0, e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} placeholder={stay ? "" : "Full name"} aria-label="Guest" className={box} />
@@ -332,7 +338,7 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
         </div>
         {details(0)}
       </div>
-      <div className="col-span-2 md:col-span-1">
+      {!single && <div className="col-span-2 md:col-span-1">
         <label className={label}>{room.oneBed ? "Partner" : "Sharing with"}</label>
         {room.oneBed ? (
           // One bed (a King): one name, and their partner only if there is one.
@@ -364,10 +370,8 @@ function ClientLine({ room, stay, start, rooming, fields }: { room: Room; stay?:
                 </button>
               ))}
           </>
-        ) : (
-          <p className="text-ink-400 px-1 py-2 text-xs">Sleeps one</p>
-        )}
-      </div>
+        ) : null}
+      </div>}
       <div>
         <label className={label}>From</label>
         <input type="date" value={draft.checkIn} onChange={(e) => setDraft({ ...draft, checkIn: e.target.value })} aria-label="From" className={box} />
@@ -1870,7 +1874,7 @@ function Submissions({ mode }: { mode: Mode }) {
           </div>
         </div>
       )}
-      {open && <VersionPopup version={open} client={client} onClose={() => setOpen(null)} />}
+      {open && <VersionPopup version={open} client={client} mode={mode} previous={versions.find((one) => one.number < open.number)?.number ?? null} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -1879,12 +1883,33 @@ const changeTone: Record<ListChange["kind"], string> = { new: "text-[#0a7a47]", 
 const changeWord: Record<ListChange["kind"], string> = { new: "New", changed: "Changed", removed: "Taken out" };
 
 /** One submitted version: what it changed from the one before, and the list as it was. */
-function VersionPopup({ version, client, onClose }: { version: Version; client: boolean; onClose: () => void }) {
+function VersionPopup({ version, client, mode, previous, onClose }: { version: Version; client: boolean; mode: Mode; previous: number | null; onClose: () => void }) {
   const properties = [...new Set(version.stays.map((stay) => stay.property))].sort();
+  const rooming = useRooming(mode);
+  // The timeline first (Ami, 2026-12-11: "easy to visualize the whole stay per unit and what was updated").
+  const [view, setView] = useState<"timeline" | "table">("timeline");
+  const who = rooming.data?.client ?? "";
   return (
-    <Popup title={`Version ${version.number} — ${stamp(version.submittedAt)}`} subtitle={`Submitted by ${version.by} · ${changeCount(version.changes)}${version.number === 1 ? " (the first)" : ` since version ${version.number - 1}`}`} onClose={onClose}>
+    <Popup
+      title={`${who ? `${who} — ` : ""}Version ${version.number}`}
+      subtitle={`${properties.join(" · ")}${properties.length ? " · " : ""}submitted ${stamp(version.submittedAt)} by ${version.by} · ${changeCount(version.changes)}${version.number === 1 ? " (the first)" : ` since version ${previous ?? version.number - 1}`}`}
+      onClose={onClose}
+    >
       <div className="space-y-6 text-[13px]">
-        {version.changes.length > 0 && (
+        <div className="border-ink-200 flex w-fit overflow-hidden rounded-full border bg-white text-[12px]">
+          {(
+            [
+              ["timeline", "Timeline"],
+              ["table", "As a list"],
+            ] as const
+          ).map(([key, label]) => (
+            <button key={key} type="button" onClick={() => setView(key)} className={`px-3 py-1 ${view === key ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-ink-50"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {view === "timeline" && <VersionTimeline version={version} previous={previous} properties={rooming.data?.properties ?? []} client={who} />}
+        {view === "table" && version.changes.length > 0 && (
           <section>
             <h3 className="text-ink-900 mb-2 text-[14px] font-medium">{version.number === 1 ? "In it" : `What changed since version ${version.number - 1}`}</h3>
             <ul className="divide-ink-100 divide-y">
@@ -1901,7 +1926,7 @@ function VersionPopup({ version, client, onClose }: { version: Version; client: 
             </ul>
           </section>
         )}
-        {properties.map((property) => (
+        {view === "table" && properties.map((property) => (
           <section key={property}>
             <h3 className="text-ink-900 border-ink-900 mb-1 border-b-2 pb-1 text-[14px] font-medium">{property}</h3>
             <table className="w-full text-left">
@@ -1924,7 +1949,10 @@ function VersionPopup({ version, client, onClose }: { version: Version; client: 
                       <td className="text-ink-900 py-1.5 pr-3">{stay.guests.map(name).filter(Boolean).join(", ") || "—"}</td>
                       <td className="py-1.5 pr-3 whitespace-nowrap">{range(stay.checkIn, stay.checkOut)}</td>
                       <td className="py-1.5 pr-3">{stay.guests.map((guest) => arrivalOf(guest)).filter(Boolean).join("; ")}</td>
-                      <td className="py-1.5">{stay.notes ?? ""}</td>
+                      <td className="py-1.5">
+                        {stay.notes ?? ""}
+                        {stay.endReason && <span className="text-ink-500 block text-xs">{endReasonLabel(stay.endReason)}</span>}
+                      </td>
                     </tr>
                   ))}
               </tbody>
@@ -1932,7 +1960,11 @@ function VersionPopup({ version, client, onClose }: { version: Version; client: 
           </section>
         ))}
         {!version.stays.length && <p className="text-ink-500 font-light">Nobody was named in this version.</p>}
-        {client && <p className="text-ink-500 text-xs font-light">This is the list as you submitted it then. Your list now is on the page.</p>}
+        <p className="text-ink-500 text-xs font-light">
+          {client
+            ? `This is the list exactly as you submitted it on ${stamp(version.submittedAt)}. To change anything, close this, edit the list on this page and submit again — it becomes your next version.`
+            : `This is the list exactly as it was submitted on ${stamp(version.submittedAt)}; the list as it stands now is on the page.`}
+        </p>
       </div>
     </Popup>
   );
