@@ -19,6 +19,8 @@ export type ChecklistItem = {
   speedTest?: boolean;
   /** On an inspection only: added there by the inspector, waiting for the office (doc §6.10). */
   suggestionId?: string;
+  /** How to check it, shown under the item on the inspection (Ami, 2026-12-11: "how do we know…?"). */
+  hint?: string;
 };
 export type ChecklistSection = { id: string; kind: "facility" | "inventory"; area: string; items: ChecklistItem[] };
 
@@ -28,6 +30,7 @@ export const checklistItem = z.object({
   expected: z.number().int().min(0).max(999).nullable(),
   speedTest: z.boolean().optional(),
   suggestionId: z.string().max(40).optional(),
+  hint: z.string().trim().max(300).optional(),
 });
 
 /**
@@ -151,6 +154,22 @@ export function compareUnits(a: { unitNumber: string | null; slotNumber: number 
 /** A missing item, written for the defect: "2 missing Spoons (Kitchen)". */
 export const missingText = (label: string, missing: number, area: string) => `${missing} missing ${label.replace(/\s*\(\s*\d*\s*\)\s*$/, "")} (${area})`;
 
+/**
+ * How to check the safety items (Ami, 2026-12-11: "How do we know if there is a carbon monoxide
+ * alarm and if it's working? Should each unit have a fire extinguisher by law? Safety = water
+ * heater?"). Written for Los Angeles (California rules); a property's list can change them.
+ */
+const safetyHints: Record<string, string> = {
+  "Smoke alarm": "Press and hold its test button — it beeps loudly. Every bedroom and the hall outside should have one.",
+  "Carbon monoxide alarm":
+    "Press and hold its test button — it beeps (often a combined smoke + CO alarm, marked \"CO\"). Required by California law where there is gas, a fireplace or an attached garage; N/A if the apartment has none of these.",
+  "Fire extinguisher": "Not required inside each apartment — buildings keep theirs in the halls. If there is one: the needle on its gauge is in the green. None in the apartment: N/A.",
+  "Water heater": "Hot water comes within a minute, no leak or puddle under the tank, and the tank is strapped to the wall (a California earthquake rule) — that is why it is under Safety.",
+};
+/** How to check an item: its own, else the standard one for its name — so lists made before hints existed get them too. */
+export const hintOf = (item: Pick<ChecklistItem, "label" | "hint">) => item.hint ?? safetyHints[item.label] ?? null;
+const withHint = (item: ChecklistItem): ChecklistItem => (safetyHints[item.label] ? { ...item, hint: safetyHints[item.label] } : item);
+
 const items = (...rows: (string | [string, number])[]): ChecklistItem[] =>
   rows.map((row) => (Array.isArray(row) ? { id: newId(), label: row[0], expected: row[1] } : { id: newId(), label: row, expected: null }));
 
@@ -168,13 +187,13 @@ export function standardChecklist(): ChecklistSection[] {
   const section = (kind: ChecklistSection["kind"], area: string, list: ChecklistItem[]): ChecklistSection => ({ id: newId(), kind, area, items: list });
   const surfaces = "Floor, walls and ceiling";
   return [
-    section("facility", "Entrance", items("Main door and lock", "Doorbell / intercom", "Light", surfaces, "Smoke alarm")),
+    section("facility", "Entrance", items("Main door and lock", "Doorbell / intercom", "Light", surfaces, "Smoke alarm").map(withHint)),
     section(
       "facility",
       "Living room",
-      items("Light", surfaces, "Windows and blinds", "AC and heating", "Thermostat", "Wi-Fi", "TV", "Power outlets").map((item) => (item.label === "Wi-Fi" ? { ...item, speedTest: true } : item)),
+      items("Light", surfaces, "Windows and blinds", "AC and heating", "Thermostat", "Wi-Fi", "TV").map((item) => (item.label === "Wi-Fi" ? { ...item, speedTest: true } : item)),
     ),
-    section("facility", "Bedroom", items("Door", "Light", surfaces, "Windows and blinds", "Closet", "Smoke alarm")),
+    section("facility", "Bedroom", items("Door", "Light", surfaces, "Windows and blinds", "Closet", "Smoke alarm").map(withHint)),
     section(
       "facility",
       "Kitchen",
@@ -182,7 +201,7 @@ export function standardChecklist(): ChecklistSection[] {
     ),
     section("facility", "Bathroom", items("Toilet (seat and flushing)", "Shower / tub and hot water", "Sink and faucet", "Light", surfaces, "Mirror", "Exhaust fan")),
     section("facility", "Laundry", items("Washer", "Dryer")),
-    section("facility", "Safety", items("Carbon monoxide alarm", "Fire extinguisher", "Water heater")),
+    section("facility", "Safety", items("Carbon monoxide alarm", "Fire extinguisher", "Water heater").map((item) => ({ ...item, hint: safetyHints[item.label] }))),
     section("facility", "Balcony / patio", items("Light", surfaces, "Door and lock")),
     section("inventory", "Entrance", items(["Keys / fobs", 2])),
     section(

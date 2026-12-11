@@ -69,14 +69,13 @@ const guideSectionOf: Record<OperationsView, string> = {
   rooms: "pre-inspections",
   defects: "defects",
   "check-in": "check-in",
-  reports: "reports",
   guests: "guidelines",
   "check-out": "check-out",
   issues: "call-log",
   requests: "additional-requests",
 };
 
-export type OperationsView = "overview" | "calendar" | "rooming" | "check-in" | "check-out" | "rooms" | "defects" | "reports" | "guests" | "issues" | "requests";
+export type OperationsView = "overview" | "calendar" | "rooming" | "check-in" | "check-out" | "rooms" | "defects" | "guests" | "issues" | "requests";
 
 /**
  * The event's Operations, in four views (doc §6.10, the owner 2026-11-29: "the Operations tab is
@@ -97,7 +96,7 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
     { slug: "calendar", label: "Calendar" },
     // What the hotels have and what the clients have sent us — before anyone arrives (the owner 2026-11-30).
     { slug: "rooming", label: "Rooming lists", count: extraNights, warn: extraNights > 0, title: extraNights ? `${extraNights} extra night${extraNights === 1 ? "" : "s"} asked` : undefined },
-    { slug: "rooms", label: "Pre-Inspections", count: data?.apartments.length },
+    { slug: "rooms", label: "Pre-Inspections", count: data?.apartments.filter((room) => room.inspected).length },
     {
       slug: "defects",
       label: "Defects",
@@ -108,7 +107,6 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
     // During the stay: calls and messages about problems, and what guests ask for on top (Ami, 2026-12-11).
     { slug: "issues", label: "Call log", count: cases.data?.issues, alert: (cases.data?.urgent ?? 0) > 0 },
     { slug: "requests", label: "Additional requests", count: cases.data?.requests },
-    { slug: "reports", label: "Reports" },
     { slug: "guests", label: "Apartment Guidelines" },
     // Last: the end of the stay (the owner 2026-11-30).
     { slug: "check-out", label: "Check-out" },
@@ -145,7 +143,6 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
       {view === "defects" && <DefectsView eventId={eventId} />}
       {view === "issues" && <OpsCasesView eventId={eventId} kind="ISSUE" />}
       {view === "requests" && <OpsCasesView eventId={eventId} kind="REQUEST" />}
-      {view === "reports" && <ReportsView eventId={eventId} />}
       {view === "guests" && <GuestsView eventId={eventId} />}
     </div>
   );
@@ -190,56 +187,68 @@ function NeedsYou({ eventId, overview }: { eventId: string; overview: Overview |
  * with the hotel — by phone, or there — and its task the day before.
  */
 function ConfirmWithHotel({ eventId, propertyId, days, onChange }: { eventId: string; propertyId: string; days: Overview["confirmations"][number]["days"]; onChange: () => void }) {
-  const confirm = api.inspection.confirmRoomingList.useMutation({ onSuccess: onChange });
   const tasks = api.inspection.confirmationTasks.useMutation({ onSuccess: onChange });
   const today = dayKey(new Date());
   if (!days.length) return null;
   const missingTask = days.some((one) => one.day >= today && !one.task && !one.confirmedAt);
+  const done = days.filter((one) => one.confirmedAt).length;
   return (
-    <div className="border-[#7bc043]/40 border-b bg-[#f7fcf0] px-4 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-ink-900 text-[12px] font-semibold">Rooming list with the hotel — the day before each arrival, call them, or go and check</p>
-        {missingTask && (
-          <button type="button" disabled={tasks.isPending} onClick={() => tasks.mutate({ eventId, propertyId })} className="text-brand-700 text-[12px] hover:underline">
-            Make the tasks for new arrival days
-          </button>
-        )}
-      </div>
-      <ul className="mt-1.5 space-y-1">
-        {days.map((one) => (
-          <li key={one.day} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
-            <span className="text-ink-900 w-40 font-medium">
-              {formatDate(parseDay(one.day))} · {one.rooms} {one.rooms === 1 ? "room" : "rooms"}
-            </span>
-            {one.confirmedAt ? (
-              <>
-                <span className="font-semibold text-[#0a7a47]">
-                  ✓ Confirmed {one.how === "VISIT" ? "on site" : "by phone"} {formatDate(one.confirmedAt)}
-                  {one.confirmedBy ? ` · ${one.confirmedBy.name?.split(" ")[0] ?? one.confirmedBy.email}` : ""}
-                </span>
-                <button type="button" onClick={() => confirm.mutate({ eventId, propertyId, day: one.day, how: null })} className="text-ink-400 hover:underline">
-                  undo
-                </button>
-              </>
-            ) : (
-              <>
-                <span className={one.day <= dayKey(new Date(Date.now() + 864e5)) && one.day >= today ? "font-medium text-[#c03654]" : "text-ink-500"}>
-                  Confirm by {formatDate(new Date(parseDay(one.day).getTime() - 864e5))}
-                  {one.task ? ` · task with ${one.task.assignees.map((person) => person.name?.split(" ")[0]).join(", ") || "nobody yet"}` : ""}
-                </span>
-                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ eventId, propertyId, day: one.day, how: "CALL" })} className="rounded-full border border-[#0a7a47]/40 px-2.5 py-0.5 font-medium text-[#0a7a47] hover:bg-[#e8f6ee]">
-                  📞 Called — it matches
-                </button>
-                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ eventId, propertyId, day: one.day, how: "VISIT" })} className="rounded-full border border-[#0a7a47]/40 px-2.5 py-0.5 font-medium text-[#0a7a47] hover:bg-[#e8f6ee]">
-                  🏨 Checked there
-                </button>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      <FormError message={confirm.error ? friendlyError(confirm.error) : tasks.error ? friendlyError(tasks.error) : null} />
+    <div className="border-[#7bc043]/40 flex flex-wrap items-center justify-between gap-2 border-b bg-[#f7fcf0] px-4 py-2 text-[12px]">
+      <p className="text-ink-900">
+        <span className="font-semibold">Rooming list with the hotel</span> — the day before each arrival, call them or go and check, then mark it on the rooms below.{" "}
+        <span className="text-ink-500 font-light">
+          {done} of {days.length} arrival {days.length === 1 ? "day" : "days"} confirmed.
+        </span>
+      </p>
+      {missingTask && (
+        <button type="button" disabled={tasks.isPending} onClick={() => tasks.mutate({ eventId, propertyId })} className="text-brand-700 hover:underline">
+          Make the tasks for new arrival days
+        </button>
+      )}
+      <FormError message={tasks.error ? friendlyError(tasks.error) : null} />
     </div>
+  );
+}
+
+/**
+ * On each hotel room's row (Ami, 2026-12-11: "the Called button can be in each row to avoid any
+ * confusion"): whether its arrival day was confirmed with the hotel, or the buttons to say so. One
+ * call covers every room arriving that day, so they all show it.
+ */
+function HotelCall({ eventId, propertyId, day, onChange }: { eventId: string; propertyId: string; day: Overview["confirmations"][number]["days"][number] | undefined; onChange: () => void }) {
+  const confirm = api.inspection.confirmRoomingList.useMutation({ onSuccess: onChange });
+  const today = dayKey(new Date());
+  if (!day) return <span className="text-ink-400">—</span>;
+  const others = day.rooms > 1 ? ` — for all ${day.rooms} rooms arriving ${formatDate(parseDay(day.day))}` : "";
+  if (day.confirmedAt)
+    return (
+      <span className="text-[12px]">
+        <span className="font-semibold text-[#0a7a47]" title={`Confirmed with the hotel${others}`}>
+          ✓ {day.how === "VISIT" ? "Checked there" : "Called"} {formatDate(day.confirmedAt)}
+          {day.confirmedBy ? ` · ${day.confirmedBy.name?.split(" ")[0] ?? day.confirmedBy.email}` : ""}
+        </span>{" "}
+        <button type="button" onClick={() => confirm.mutate({ eventId, propertyId, day: day.day, how: null })} className="text-ink-400 hover:underline">
+          undo
+        </button>
+      </span>
+    );
+  const due = new Date(parseDay(day.day).getTime() - 864e5);
+  return (
+    <span className="flex flex-col gap-1 text-[12px]">
+      <span className={day.day <= dayKey(new Date(Date.now() + 864e5)) && day.day >= today ? "font-medium text-[#c03654]" : "text-ink-500 font-light"}>
+        By {formatDate(due)}
+        {day.task ? ` · ${day.task.assignees.map((person) => person.name?.split(" ")[0]).join(", ") || "nobody yet"}` : ""}
+      </span>
+      <span className="flex flex-wrap gap-1.5">
+        <button type="button" disabled={confirm.isPending} title={`It matches${others}`} onClick={() => confirm.mutate({ eventId, propertyId, day: day.day, how: "CALL" })} className="rounded-full border border-[#0a7a47]/40 px-2 py-0.5 font-medium text-[#0a7a47] hover:bg-[#e8f6ee]">
+          📞 Called
+        </button>
+        <button type="button" disabled={confirm.isPending} title={`It matches${others}`} onClick={() => confirm.mutate({ eventId, propertyId, day: day.day, how: "VISIT" })} className="rounded-full border border-[#0a7a47]/40 px-2 py-0.5 font-medium text-[#0a7a47] hover:bg-[#e8f6ee]">
+          🏨 Checked there
+        </button>
+      </span>
+      <FormError message={confirm.error ? friendlyError(confirm.error) : null} />
+    </span>
   );
 }
 
@@ -267,6 +276,20 @@ function GuestsCell({ arrivals }: { arrivals: Apartment["arrivalClients"] }) {
 /** A room is at risk on its arrival day: not ready, and no inspection done or planned by then. */
 const atRisk = (room: Apartment, arrival: string) =>
   room.readiness !== "READY" && !(room.inspection && (room.inspection.status !== "PLANNED" || (room.inspection.scheduledOn && dayKey(room.inspection.scheduledOn) <= arrival)));
+
+/** The room's next arrival from today on — what the urgency counts down to; none left: null. */
+const nextArrival = (room: Apartment, today: string) => [...room.arrivals].sort().find((day) => day >= today) ?? null;
+const daysUntil = (day: string, today: string) => Math.round((parseDay(day).getTime() - parseDay(today).getTime()) / 864e5);
+/** The last day of next week (weeks start on Monday): what "this week and next" reaches. */
+const endOfNextWeek = (today: string) => dayKey(new Date(parseDay(today).getTime() + (13 - ((parseDay(today).getUTCDay() + 6) % 7)) * 864e5));
+
+/** How close a check-in is, coloured once it is a week away and the room is not ready (Ami, 2026-12-11). */
+function CountDown({ day, today, ready }: { day: string; today: string; ready: boolean }) {
+  const days = daysUntil(day, today);
+  const text = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+  const tone = ready ? "text-ink-500 font-light" : days <= 3 ? "font-semibold text-[#c03654]" : days <= 7 ? "font-semibold text-[#b25e00]" : "text-ink-500 font-light";
+  return <span className={`block text-[11px] ${tone}`}>{text}</span>;
+}
 
 const monthName = (year: number, month: number) => new Date(Date.UTC(year, month, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -413,7 +436,7 @@ function CalendarView({ eventId }: { eventId: string }) {
           <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#efe9ff] align-middle" /> rooms whose guests leave — check-out
         </span>
       </p>
-      {picked && <DayPanel day={picked} arriving={arrivals.get(picked) ?? []} inspecting={inspections.get(picked) ?? []} onPlan={(slotIds) => setPlanning({ slotIds, day: undefined })} onPlanOn={(slotIds) => setPlanning({ slotIds, day: picked })} />}
+      {picked && <DayPanel eventId={eventId} day={picked} arriving={arrivals.get(picked) ?? []} inspecting={inspections.get(picked) ?? []} onPlan={(slotIds) => setPlanning({ slotIds, day: undefined })} onPlanOn={(slotIds) => setPlanning({ slotIds, day: picked })} />}
       {planning && (
         <PlanPopup
           eventId={eventId}
@@ -467,7 +490,7 @@ function ArrivalsHover({ day, rooms, align }: { day: string; rooms: Apartment[];
 }
 
 /** One day on the calendar: who arrives, where each room stands, and the inspections that day. */
-function DayPanel({ day, arriving, inspecting, onPlan, onPlanOn }: { day: string; arriving: Apartment[]; inspecting: Apartment[]; onPlan: (slotIds: string[]) => void; onPlanOn: (slotIds: string[]) => void }) {
+function DayPanel({ eventId, day, arriving, inspecting, onPlan, onPlanOn }: { eventId: string; day: string; arriving: Apartment[]; inspecting: Apartment[]; onPlan: (slotIds: string[]) => void; onPlanOn: (slotIds: string[]) => void }) {
   const unplanned = arriving.filter((room) => atRisk(room, day));
   const byProperty = (rows: Apartment[]) => [...new Map(rows.map((row) => [row.propertyId, { name: row.property, rows: rows.filter((one) => one.propertyId === row.propertyId).sort(compareUnits) }])).values()];
   const label = new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -478,6 +501,12 @@ function DayPanel({ day, arriving, inspecting, onPlan, onPlanOn }: { day: string
           <div>
             <p className="text-ink-900 font-semibold">Arriving {label}</p>
             <p className="text-ink-500 text-[12px] font-light">{arriving.length ? `${arriving.length} ${arriving.length === 1 ? "room" : "rooms"}${unplanned.length ? `, ${unplanned.length} with no inspection planned by then` : ""}` : "Nobody arrives this day."}</p>
+            {/* Straight to that day's check-in, rather than clicking day by day there (Ami, 2026-12-11). */}
+            {arriving.length > 0 && (
+              <Link href={`/events/${eventId}/operations/check-in?day=${day}`} className="text-brand-700 text-[12px] font-medium hover:underline">
+                Check-in this day →
+              </Link>
+            )}
           </div>
           {unplanned.length > 0 && (
             <Button type="button" className="px-3 py-1 text-[12px]" onClick={() => onPlan(unplanned.map((room) => room.slotId))}>
@@ -597,126 +626,7 @@ function DefectsView({ eventId }: { eventId: string }) {
         )}
         <Input className="w-48 py-1 text-[12px]" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search — fridge, 102…" />
       </div>
-      {shown.length ? <DefectInbox eventId={eventId} inbox={shown} /> : <Empty title="Nothing matches" text="Try another filter." />}
-    </div>
-  );
-}
-
-type ReportSort = "name" | "defects" | "progress" | "arrival";
-
-/**
- * A report per property where we hold rooms to inspect (doc §6.10) — a list to search and sort, as
- * there will be many (the owner 2026-11-29): rooms, inspected, ready, open defects, what stops a
- * check-in, the first arrival; a click opens the property's report.
- */
-function ReportsView({ eventId }: { eventId: string }) {
-  const overview = api.inspection.overview.useQuery({ eventId });
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<ReportSort>("name");
-  const today = dayKey(new Date());
-  const rows = useMemo(() => {
-    const rooms = overview.data?.apartments ?? [];
-    const inbox = overview.data?.inbox ?? [];
-    return [...new Map(rooms.map((room) => [room.propertyId, room.property])).entries()].map(([id, name]) => {
-      const own = rooms.filter((room) => room.propertyId === id);
-      const arrivals = own.flatMap((room) => room.arrivals).sort();
-      return {
-        id,
-        name,
-        rooms: own.length,
-        inspected: own.filter((room) => room.inspection?.status === "DONE").length,
-        ready: own.filter((room) => room.readiness === "READY").length,
-        open: inbox.filter((defect) => defect.propertyId === id && defect.status === "OPEN").length,
-        stopping: own.filter((room) => room.blocking > 0).length,
-        notPlanned: own.filter((room) => room.readiness === "NOT_PLANNED").length,
-        nextArrival: arrivals.find((day) => day >= today) ?? arrivals[0] ?? null,
-      };
-    });
-  }, [overview.data, today]);
-  if (overview.isLoading) return <p className="text-ink-500 text-sm font-light">Loading…</p>;
-  if (!rows.length) return <Empty title="No reports yet" text="A property gets a report once its rooms are on the Rooms view." />;
-  const words = search.trim().toLowerCase();
-  const shown = rows
-    .filter((row) => !words || row.name.toLowerCase().includes(words))
-    .sort((a, b) =>
-      sort === "defects"
-        ? b.open - a.open || a.name.localeCompare(b.name)
-        : sort === "progress"
-          ? a.ready / a.rooms - b.ready / b.rooms || a.name.localeCompare(b.name)
-          : sort === "arrival"
-            ? (a.nextArrival ?? "9999").localeCompare(b.nextArrival ?? "9999") || a.name.localeCompare(b.name)
-            : a.name.localeCompare(b.name),
-    );
-  const head = (label: string, by: ReportSort | null, align = "text-left") => (
-    <th className={`px-3 py-2 font-medium ${align}`}>
-      {by ? (
-        <button type="button" onClick={() => setSort(by)} className={`hover:text-ink-900 uppercase ${sort === by ? "text-ink-900" : ""}`}>
-          {label}
-          {sort === by ? " ↓" : ""}
-        </button>
-      ) : (
-        label
-      )}
-    </th>
-  );
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Input className="w-64 py-1.5 text-[13px]" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search properties…" />
-        <span className="text-ink-500 text-[12px] font-light">
-          {shown.length === rows.length ? `${rows.length} ${rows.length === 1 ? "property" : "properties"}` : `${shown.length} of ${rows.length} properties`}
-        </span>
-      </div>
-      <div className="border-ink-200/60 overflow-x-auto rounded-xl border bg-white">
-        <table data-row-click className="w-full min-w-[760px] text-left text-[13px]">
-          <thead>
-            <tr className="text-ink-500 border-ink-200/60 border-b text-[10px] tracking-wider uppercase">
-              {head("Property", "name")}
-              {head("Rooms", null, "text-right")}
-              {head("Inspected", null, "text-right")}
-              {head("Ready", "progress")}
-              {head("Open defects", "defects", "text-right")}
-              {head("Next arrival", "arrival")}
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody className="divide-ink-200/40 divide-y">
-            {shown.map((row) => (
-              <tr key={row.id}>
-                <td className="px-3 py-2.5">
-                  <Link href={`/events/${eventId}/operations/reports/${row.id}`} className="text-ink-900 font-medium hover:underline">
-                    {row.name}
-                  </Link>
-                  {row.notPlanned > 0 && <span className="block text-[11px] text-[#8a4b00]">{row.notPlanned} not planned yet</span>}
-                </td>
-                <td className="text-ink-700 px-3 py-2.5 text-right tabular-nums">{row.rooms}</td>
-                <td className="text-ink-700 px-3 py-2.5 text-right tabular-nums">{row.inspected}</td>
-                <td className="px-3 py-2.5">
-                  <span className="flex items-center gap-2">
-                    <span className="bg-ink-100 h-1.5 w-24 overflow-hidden rounded-full">
-                      <span className="block h-full rounded-full bg-[#0a7a47]" style={{ width: `${row.rooms ? (row.ready / row.rooms) * 100 : 0}%` }} />
-                    </span>
-                    <span className="text-ink-700 tabular-nums">
-                      {row.ready}/{row.rooms}
-                    </span>
-                  </span>
-                </td>
-                <td className="px-3 py-2.5 text-right tabular-nums">
-                  {row.open ? <span className="font-medium text-[#c03654]">{row.open}</span> : <span className="text-ink-400">—</span>}
-                  {row.stopping > 0 && <span className="block text-[11px] text-[#8f1d35]">{row.stopping} room{row.stopping === 1 ? "" : "s"} stopped</span>}
-                </td>
-                <td className="text-ink-700 px-3 py-2.5">{row.nextArrival ? formatDate(parseDay(row.nextArrival)) : "—"}</td>
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  <Link href={`/events/${eventId}/operations/reports/${row.id}`} className="text-brand-700 hover:underline">
-                    Report →
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!shown.length && <p className="text-ink-500 px-4 py-6 text-center text-[13px] font-light">No property matches &ldquo;{search}&rdquo;.</p>}
-      </div>
+      {shown.length ? <DefectInbox eventId={eventId} inbox={shown} rooms={overview.data?.apartments ?? []} /> : <Empty title="Nothing matches" text="Try another filter." />}
     </div>
   );
 }
@@ -728,6 +638,9 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
   const [checklistFor, setChecklistFor] = useState<{ categoryId: string; label: string } | null>(null);
   const [propertyChecklistFor, setPropertyChecklistFor] = useState<{ propertyId: string; name: string } | null>(null);
   const [filter, setFilter] = useState<Readiness | null>(null);
+  // Only the check-ins of this week and next, at first (Ami, 2026-12-11: "we only call nearer the time").
+  const [when, setWhen] = useState<"soon" | "all">("soon");
+  const today = dayKey(new Date());
   // Properties folded away, remembered on this device per event (the owner 2026-11-29).
   const foldKey = `operations-folded:${eventId}`;
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -749,7 +662,17 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
       return next;
     });
 
-  const apartments = overview.data?.apartments ?? [];
+  const allRooms = useMemo(() => overview.data?.apartments ?? [], [overview.data]);
+  const horizon = endOfNextWeek(today);
+  // The first check-in on top (Ami, 2026-12-11): by the next arrival, then the building's order.
+  const apartments = useMemo(
+    () =>
+      allRooms
+        .filter((room) => when === "all" || (nextArrival(room, today) ?? "9999") <= horizon)
+        .sort((a, b) => (nextArrival(a, today) ?? a.arrivals[0] ?? "9999").localeCompare(nextArrival(b, today) ?? b.arrivals[0] ?? "9999") || compareUnits(a, b)),
+    [allRooms, when, today, horizon],
+  );
+  const comingNext = allRooms.map((room) => nextArrival(room, today)).filter((day): day is string => !!day && day > horizon).sort()[0] ?? null;
   const notInspected = overview.data?.notInspected ?? [];
   const setInspected = api.inspection.setInspected.useMutation({ onSuccess: () => void overview.refetch() });
   const router = useRouter();
@@ -808,8 +731,20 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
       </div>
       <FormError message={setInspected.error ? friendlyError(setInspected.error) : startError} />
 
-      {apartments.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+      {allRooms.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="border-ink-200 inline-flex overflow-hidden rounded-full border bg-white text-[12px]">
+            {(
+              [
+                ["soon", "Check-in this week & next"],
+                ["all", "All dates"],
+              ] as const
+            ).map(([value, label]) => (
+              <button key={value} type="button" onClick={() => setWhen(value)} className={`px-3 py-1 ${when === value ? "bg-brand-50 text-brand-800 font-medium" : "text-ink-600 hover:bg-ink-50"}`}>
+                {label}
+              </button>
+            ))}
+          </span>
           {(["NOT_PLANNED", "PLANNED", "IN_PROGRESS", "TO_FIX", "TO_CHECK", "READY"] as Readiness[]).map((readiness) => {
             const count = counts.get(readiness) ?? 0;
             if (!count) return null;
@@ -837,8 +772,22 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
 
       {apartments.length === 0 ? (
         <div className="border-ink-200/60 rounded-xl border bg-white p-6 text-[13px] font-light">
-          <p className="text-ink-900 font-medium">Nothing to inspect here yet.</p>
-          <p className="text-ink-500 mt-1">A room shows once we have bought nights at a property on this event, or sold them to a client.</p>
+          {allRooms.length ? (
+            <>
+              <p className="text-ink-900 font-medium">No check-ins this week or next.</p>
+              <p className="text-ink-500 mt-1">
+                {comingNext ? `The next is on ${formatDate(parseDay(comingNext))}. ` : ""}
+                <button type="button" onClick={() => setWhen("all")} className="text-brand-700 font-medium hover:underline">
+                  Show all dates
+                </button>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-ink-900 font-medium">Nothing to inspect here yet.</p>
+              <p className="text-ink-500 mt-1">A room shows once we have bought nights at a property on this event, or sold them to a client.</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -939,17 +888,19 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                       <tr className="text-ink-500 border-ink-200/60 border-b text-[10px] tracking-wider uppercase">
                         <th className="w-8 px-4 py-2" />
                         <th className="px-2 py-2 font-medium">{group.isApartment ? "Apartment" : "Room"}</th>
-                        <th className="px-2 py-2 font-medium">First check-in</th>
+                        <th className="px-2 py-2 font-medium">Next check-in</th>
                         <th className="px-2 py-2 font-medium">Guests</th>
-                        <th className="px-2 py-2 font-medium">Inspection</th>
+                        <th className="px-2 py-2 font-medium">{group.inspected ? "Inspection" : "Hotel confirmed"}</th>
                         <th className="px-2 py-2 font-medium">Defects</th>
                         <th className="px-2 py-2 font-medium">Stands</th>
                         <th className="px-4 py-2" />
                       </tr>
                     </thead>
                     <tbody className="divide-ink-200/40 divide-y">
-                      {group.rows.map((row) => (
-                        <tr key={row.slotId}>
+                      {group.rows.map((row) => {
+                        const next = nextArrival(row, today);
+                        return (
+                        <tr key={row.slotId} className={row.blocking ? "bg-[#fdf0f2]" : row.openDefects ? "bg-[#fff8ec]" : ""}>
                           <td className="px-4 py-2.5">
                             <input
                               type="checkbox"
@@ -963,18 +914,43 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                           <td className="px-2 py-2.5">
                             <span className="text-ink-900 font-medium">{unitLabel(row)}</span> <span className="text-ink-500 font-light">· {row.roomType}</span>
                           </td>
-                          <td className="text-ink-700 px-2 py-2.5 font-light">{row.firstCheckIn ? formatDate(row.firstCheckIn) : "—"}</td>
+                          <td className="text-ink-700 px-2 py-2.5 font-light whitespace-nowrap">
+                            {next ? (
+                              <>
+                                {formatDate(parseDay(next))}
+                                <CountDown day={next} today={today} ready={row.readiness === "READY"} />
+                              </>
+                            ) : row.firstCheckIn ? (
+                              <span className="text-ink-400">{formatDate(row.firstCheckIn)} · arrived</span>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                           <td className="px-2 py-2.5">
                             <GuestsCell arrivals={row.arrivalClients} />
                           </td>
                           <td className="text-ink-700 px-2 py-2.5 font-light">
-                            {!row.inspected
-                              ? "Not needed"
-                              : row.inspection
+                            {!row.inspected ? (
+                              <HotelCall
+                                eventId={eventId}
+                                propertyId={row.propertyId}
+                                day={overview.data?.confirmations.find((one) => one.propertyId === row.propertyId)?.days.find((one) => one.day === (next ?? row.arrivals[0]))}
+                                onChange={() => void overview.refetch()}
+                              />
+                            ) : row.inspection
                               ? [inspectionStatusLabels[row.inspection.status], row.inspection.scheduledOn ? formatDate(row.inspection.scheduledOn) : null, row.inspection.inspector?.name?.split(" ")[0]].filter(Boolean).join(" · ")
                               : "—"}
                           </td>
-                          <td className="text-ink-700 px-2 py-2.5 font-light">{row.openDefects ? `${row.openDefects} open${row.blocking ? `, ${row.blocking} stop check-in` : ""}` : "—"}</td>
+                          <td className="px-2 py-2.5">
+                            {/* Which room has a problem, at a glance (Ami, 2026-12-11). */}
+                            {row.openDefects ? (
+                              <Link href={`/events/${eventId}/operations/defects`} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap hover:underline ${row.blocking ? "bg-[#fbd5dc] text-[#8f1d35]" : "bg-[#fde3c4] text-[#8a4b00]"}`}>
+                                ⚠ {row.openDefects} open{row.blocking ? ` · ${row.blocking} stop${row.blocking === 1 ? "s" : ""} check-in` : ""}
+                              </Link>
+                            ) : (
+                              <span className="text-ink-400">—</span>
+                            )}
+                          </td>
                           <td className="px-2 py-2.5">
                             <ReadinessBadge readiness={row.readiness} />
                           </td>
@@ -1003,7 +979,8 @@ export function OperationsBoard({ eventId }: { eventId: string }) {
                             )}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1042,6 +1019,16 @@ function PlanPopup({ eventId, slotIds, onClose, onDone, day: presetDay }: { even
   const [inspectorId, setInspectorId] = useState<string>("");
   const plan = api.inspection.plan.useMutation({ onSuccess: onDone });
   const chosenInspector = inspectorId || me.data?.id || "";
+  // Each room's own day, shown before planning (Ami, 2026-12-11: "the timing depends on each
+  // check-in date or property"): its first arrival, less the days before — never before today.
+  const overview = api.inspection.overview.useQuery({ eventId });
+  const today = dayKey(new Date());
+  const rooms = (overview.data?.apartments ?? []).filter((room) => slotIds.includes(room.slotId)).sort((a, b) => (a.arrivals[0] ?? "9999").localeCompare(b.arrivals[0] ?? "9999") || a.property.localeCompare(b.property) || compareUnits(a, b));
+  const inspectOn = (room: Apartment) => {
+    const arrival = room.arrivals[0];
+    const day = arrival ? dayKey(new Date(parseDay(arrival).getTime() - daysBefore * 864e5)) : today;
+    return day < today ? today : day;
+  };
   return (
     <Popup size="medium" title={slotIds.length > 1 ? `Plan ${slotIds.length} inspections` : "Plan the inspection"} subtitle="The inspector gets a task on the board for each day." onClose={onClose}>
       <form
@@ -1089,6 +1076,30 @@ function PlanPopup({ eventId, slotIds, onClose, onDone, day: presetDay }: { even
             </Select>
           </Field>
         </div>
+        {mode === "arrival" && rooms.length > 0 && (
+          <div className="border-ink-200/60 max-h-64 overflow-y-auto rounded-xl border">
+            <table className="w-full text-left text-[12px]">
+              <thead>
+                <tr className="text-ink-500 border-ink-200/60 bg-ink-50/60 border-b text-[10px] tracking-wider uppercase">
+                  <th className="px-3 py-1.5 font-medium">Room</th>
+                  <th className="px-3 py-1.5 font-medium">Check-in</th>
+                  <th className="px-3 py-1.5 font-medium">Inspected on</th>
+                </tr>
+              </thead>
+              <tbody className="divide-ink-200/40 divide-y">
+                {rooms.map((room) => (
+                  <tr key={room.slotId}>
+                    <td className="px-3 py-1.5">
+                      <span className="text-ink-900 font-medium">{room.property}</span> <span className="text-ink-500 font-light">· {unitLabel(room)}</span>
+                    </td>
+                    <td className="text-ink-700 px-3 py-1.5 font-light">{room.arrivals[0] ? formatDate(parseDay(room.arrivals[0])) : "—"}</td>
+                    <td className="text-ink-900 px-3 py-1.5 font-medium">{formatDate(parseDay(inspectOn(room)))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <FormError message={plan.error ? friendlyError(plan.error) : null} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -1310,7 +1321,11 @@ function SuggestionInbox({ eventId, suggestions, canApprove }: { eventId: string
  * by property, then room in the building's order, the most serious first in each room. Each reads
  * with the item it was found on, and its photos.
  */
-function DefectInbox({ eventId, inbox }: { eventId: string; inbox: InboxDefect[] }) {
+function DefectInbox({ eventId, inbox, rooms }: { eventId: string; inbox: InboxDefect[]; rooms: Apartment[] }) {
+  const today = dayKey(new Date());
+  // How soon each room's guests come (Ami, 2026-12-11: "the urgency of each unit depending on how
+  // many days we have before check-in"): the soonest first.
+  const arrivalOf = useMemo(() => new Map(rooms.map((room) => [room.slotId, { day: nextArrival(room, today), ready: room.readiness === "READY" }])), [rooms, today]);
   const utils = api.useUtils();
   const refresh = () => void utils.inspection.overview.invalidate({ eventId });
   const update = api.inspection.updateDefect.useMutation({ onSuccess: refresh });
@@ -1327,8 +1342,11 @@ function DefectInbox({ eventId, inbox }: { eventId: string; inbox: InboxDefect[]
       property.rooms.set(defect.slotId, room);
       byProperty.set(defect.propertyId, property);
     }
-    return [...byProperty.values()];
-  }, [inbox]);
+    const soonest = (slotId: string) => arrivalOf.get(slotId)?.day ?? "9999";
+    return [...byProperty.values()]
+      .map((property) => ({ ...property, rooms: new Map([...property.rooms.entries()].sort((a, b) => soonest(a[0]).localeCompare(soonest(b[0])))) }))
+      .sort((a, b) => soonest([...a.rooms.keys()][0]!).localeCompare(soonest([...b.rooms.keys()][0]!)));
+  }, [inbox, arrivalOf]);
   if (!inbox.length) return null;
   const stopping = inbox.filter((defect) => defect.status === "OPEN" && (defect.severity === "BEFORE_CHECK_IN" || defect.severity === "NOT_SURE")).length;
   const toCheck = inbox.filter((defect) => defect.status === "FIXED").length;
@@ -1364,6 +1382,12 @@ function DefectInbox({ eventId, inbox }: { eventId: string; inbox: InboxDefect[]
                 ) : (
                   room.unit
                 )}
+                {arrivalOf.get(slotId)?.day ? (
+                  <span className="text-ink-500 mt-0.5 block text-[11px] font-light">
+                    Check-in {formatDate(parseDay(arrivalOf.get(slotId)!.day!))}
+                    <CountDown day={arrivalOf.get(slotId)!.day!} today={today} ready={false} />
+                  </span>
+                ) : null}
               </p>
               <ul className="divide-ink-200/40 divide-y">
                 {room.defects.map((defect) => (
