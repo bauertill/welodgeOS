@@ -676,6 +676,87 @@ export function financials(nights: NightRecord[], rates: DayRates | null = null)
   };
 }
 
+/** One client's share of an event (doc §5, the owner 2026-12-14: "per-client margin and nights"). */
+export type ClientPosition = {
+  clientId: string;
+  clientName: string;
+  /** Room-nights sold to them, and of those, bought from the supplier. */
+  soldNights: number;
+  soldAndBought: number;
+  /** Room-nights blocked for them, not yet sold. */
+  blockedNights: number;
+  /** What they owe us for the nights sold. */
+  revenue: Money[];
+  /** Margin on nights both bought and sold — and on the rest with both prices known. Never added together. */
+  realisedMargin: Money[];
+  pipelineMargin: Money[];
+  /** Realised margin over the revenue of those same nights, where one currency: 0.18 is 18%. */
+  realisedPercent: number | null;
+  /** Sold nights with no selling or buying price yet, so no margin. */
+  unpriced: number;
+};
+
+/**
+ * Each client's nights and margin at an event, the busiest first. The same rules as the event's
+ * own money (§7): a margin bought in another currency uses the contract's locked rate, else today's;
+ * realised and pipeline margin are kept apart.
+ */
+export function clientPositions(nights: NightRecord[], rates: DayRates | null = null): ClientPosition[] {
+  type Row = ClientPosition & { revenuePurse: Purse; realisedPurse: Purse; pipelinePurse: Purse; realisedRevenue: Purse };
+  const rows = new Map<string, Row>();
+  for (const night of nights) {
+    if (!night.clientId || (night.salesState !== "SOLD" && night.salesState !== "BLOCKED")) continue;
+    let row = rows.get(night.clientId);
+    if (!row) {
+      row = {
+        clientId: night.clientId,
+        clientName: night.clientName ?? "A client",
+        soldNights: 0,
+        soldAndBought: 0,
+        blockedNights: 0,
+        revenue: [],
+        realisedMargin: [],
+        pipelineMargin: [],
+        realisedPercent: null,
+        unpriced: 0,
+        revenuePurse: new Purse(),
+        realisedPurse: new Purse(),
+        pipelinePurse: new Purse(),
+        realisedRevenue: new Purse(),
+      };
+      rows.set(night.clientId, row);
+    }
+    if (sold(night)) {
+      row.soldNights += 1;
+      if (held(night)) row.soldAndBought += 1;
+      row.revenuePurse.add(night.sellPriceCents, night.sellCurrency);
+    } else {
+      row.blockedNights += 1;
+    }
+    const hasBoth = night.buyPriceCents !== null && night.sellPriceCents !== null && night.buyCurrency && night.sellCurrency;
+    const cost = hasBoth ? costInSellCurrency(night, rates) : null;
+    if (cost === null) {
+      if (sold(night)) row.unpriced += 1;
+      continue;
+    }
+    const margin = night.sellPriceCents! - cost.cents;
+    if (held(night) && sold(night)) {
+      row.realisedPurse.add(margin, night.sellCurrency);
+      row.realisedRevenue.add(night.sellPriceCents, night.sellCurrency);
+    } else if (sold(night)) {
+      row.pipelinePurse.add(margin, night.sellCurrency);
+    }
+  }
+  return [...rows.values()]
+    .map(({ revenuePurse, realisedPurse, pipelinePurse, realisedRevenue, ...row }) => {
+      const margin = realisedPurse.total;
+      const base = realisedRevenue.total;
+      const percent = margin.length === 1 && base.length === 1 && margin[0]!.currency === base[0]!.currency && base[0]!.cents > 0 ? margin[0]!.cents / base[0]!.cents : null;
+      return { ...row, revenue: revenuePurse.total, realisedMargin: margin, pipelineMargin: pipelinePurse.total, realisedPercent: percent };
+    })
+    .sort((a, b) => b.soldNights - a.soldNights || b.blockedNights - a.blockedNights || a.clientName.localeCompare(b.clientName));
+}
+
 // ---------------------------------------------------------------------------
 // The headline numbers, for the top of a screen
 // ---------------------------------------------------------------------------

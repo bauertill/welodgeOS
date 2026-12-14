@@ -38,6 +38,7 @@ export function PositionReport({ eventId }: { eventId: string }) {
   const availability = api.reporting.availability.useQuery(scope);
   const money = api.reporting.financials.useQuery(scope);
   const position = api.reporting.position.useQuery(scope);
+  const clients = api.reporting.byClient.useQuery(scope);
 
   const properties = structure.data ?? [];
   const stats = summary.data;
@@ -294,6 +295,66 @@ export function PositionReport({ eventId }: { eventId: string }) {
             different currencies and today&apos;s rate could not be fetched, so
             their margin is left out for now rather than guessed.
           </p>
+        )}
+      </Collapsible>
+
+      {/* --- per client (the owner, 2026-12-14) ------------------------------ */}
+      <Collapsible
+        title="By client"
+        hint="Each client's room-nights and what they earn us. Realised margin is on nights both bought and sold; pipeline margin on nights sold but not bought yet — never added together."
+      >
+        {(clients.data ?? []).length === 0 ? (
+          <p className="text-ink-500 text-sm font-light">No room-nights sold or blocked for a client yet.</p>
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Client</Th>
+                <Th>Sold</Th>
+                <Th>Blocked</Th>
+                <Th>Revenue</Th>
+                <Th>Realised margin</Th>
+                <Th>Pipeline margin</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {(clients.data ?? []).map((row) => (
+                <tr key={row.clientId}>
+                  <Td>
+                    <a href={`/clients/${row.clientId}`} className="text-brand-700 hover:underline">
+                      {row.clientName}
+                    </a>
+                  </Td>
+                  <Td>
+                    {row.soldNights || "—"}
+                    {row.soldNights > 0 && (
+                      <span className="text-ink-500 block text-xs font-light">
+                        {row.soldAndBought === row.soldNights ? "all bought" : `${row.soldAndBought} bought · ${row.soldNights - row.soldAndBought} short`}
+                      </span>
+                    )}
+                  </Td>
+                  <Td>{row.blockedNights || "—"}</Td>
+                  <Td>
+                    <MoneyTotal amounts={row.revenue} empty="—" />
+                  </Td>
+                  <Td>
+                    <MoneyTotal amounts={row.realisedMargin} empty="—" />
+                    {row.realisedPercent !== null && (
+                      <span className="text-ink-500 block text-xs font-light">{(row.realisedPercent * 100).toFixed(1)}% of what those nights bring in</span>
+                    )}
+                  </Td>
+                  <Td>
+                    <MoneyTotal amounts={row.pipelineMargin} empty="—" />
+                    {row.unpriced > 0 && (
+                      <span className="text-ink-500 block text-xs font-light">
+                        {row.unpriced} sold {row.unpriced === 1 ? "night" : "nights"} without both prices — no margin yet
+                      </span>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         )}
       </Collapsible>
 

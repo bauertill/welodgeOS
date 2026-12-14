@@ -22,7 +22,8 @@ const tabs = [
   { slug: "providers", label: "Providers", hint: "The landlords, chains and groups of its properties" },
   { slug: "inventory", label: "Inventory", hint: "What we hold and what we promised" },
   { slug: "deadlines", label: "Deadlines", hint: "What runs out soon" },
-  { slug: "position", label: "Position", hint: "Where we are exposed" },
+  // For management only — shown to those who may see it (the owner, 2026-12-14).
+  { slug: "position", label: "Position", hint: "Where we are exposed, the money and each client's margin" },
   // Furniture, cleaning and other companies working on it (the owner, 2026-11-19).
   { slug: "contractors", label: "Contractors", hint: "The furniture, cleaning and other companies working on it" },
   // Getting apartments ready for check-in: inspections and defects (doc §6.10, 2026-11-26).
@@ -87,7 +88,7 @@ export function EventTabs({ eventId }: { eventId: string }) {
       </div>
     )}
     <nav className="border-ink-200/60 mb-6 flex flex-wrap gap-1 border-b">
-      {tabs.map((tab) => {
+      {tabs.filter((tab) => tab.slug !== "position" || me.data?.seesPosition).map((tab) => {
         const href = tab.slug ? `${base}/${tab.slug}` : base;
         // A contractor's page sits under its event's Contractors tab (doc §3.11).
         const active = pathname === href || (tab.slug === "contractors" && pathname.startsWith(`${href}/`));

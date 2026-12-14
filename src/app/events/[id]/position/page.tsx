@@ -21,6 +21,9 @@ export default async function EventPositionPage({
   const { id } = await params;
   const event = await api.event.byId({ id });
   if (!event) notFound();
+  // Management only (the owner, 2026-12-14): Ami, Volki, Brandon and Raphael.
+  const me = await api.user.me();
+  if (!me.seesPosition) notFound();
 
   return (
     <>

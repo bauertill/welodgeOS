@@ -1,8 +1,11 @@
 import { z } from "zod";
 import type { PrismaClient } from "generated/prisma";
 
+import { TRPCError } from "@trpc/server";
+
 import {
   availability,
+  clientPositions,
   deadlines,
   exposure,
   financials,
@@ -29,6 +32,17 @@ const scope = z.object({
 });
 
 type Scope = z.infer<typeof scope>;
+
+/**
+ * The Position tab's figures — exposure, the money, each client's margin — are for management only
+ * (the owner, 2026-12-14: "only Ami, Volki, Brandon and Raphael should see it"): those marked
+ * seesPosition. The headline counts and what can still be offered stay open to the team.
+ */
+const positionProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const me = await ctx.db.user.findUnique({ where: { id: ctx.session.user.id }, select: { seesPosition: true } });
+  if (!me?.seesPosition) throw new TRPCError({ code: "FORBIDDEN", message: "The position is not open to you." });
+  return next();
+});
 
 /** Every report reads the same nights through the same filter. */
 async function load(db: PrismaClient, input: Scope) {
@@ -61,12 +75,12 @@ export const reportingRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => summarise(await load(ctx.db, input))),
 
   /** §5.1 — counts and net position for every (property, category, night). */
-  position: protectedProcedure
+  position: positionProcedure
     .input(scope)
     .query(async ({ ctx, input }) => positionByNight(await load(ctx.db, input))),
 
   /** §5.2 — every night where the sales position is stronger than the supply. */
-  exposure: protectedProcedure
+  exposure: positionProcedure
     .input(scope)
     .query(async ({ ctx, input }) => exposure(await load(ctx.db, input))),
 
@@ -115,7 +129,7 @@ export const reportingRouter = createTRPCRouter({
    * A margin bought and sold in different currencies uses the rate locked when
    * its contract was signed, else today's.
    */
-  financials: protectedProcedure
+  financials: positionProcedure
     .input(scope)
     .query(async ({ ctx, input }) => {
       // Lock any newly signed contract's rate before the nights are read.
@@ -123,4 +137,11 @@ export const reportingRouter = createTRPCRouter({
       const [nights, rates] = await Promise.all([load(ctx.db, input), usdRates()]);
       return financials(nights, rates);
     }),
+
+  /** Each client's nights and margin at the event (the owner, 2026-12-14). */
+  byClient: positionProcedure.input(scope).query(async ({ ctx, input }) => {
+    await lockContractRates(ctx.db);
+    const [nights, rates] = await Promise.all([load(ctx.db, input), usdRates()]);
+    return clientPositions(nights, rates);
+  }),
 });
