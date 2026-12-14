@@ -251,6 +251,7 @@ export const guideSections: GuideSection[] = [
       "Signing at once makes the client's **contract** for Finance, turns the blocked rooms into **Sold**, moves the request to **Contracted**, closes the Contract task, and gives each hotel an **Acquire task**.",
       "**Trust guarantee**: only Volki can vouch that a client will sign, so the rooms are sold before the signed copy is back. Add the signed agreement later.",
       "We Lodge always signs the client's agreement as **Raphael Angelo Dornier, President of the Board** — for every event, in the United States too.",
+      "**Invoicing the client**: on the client's contract, each payment has **Create invoice**. Check the invoice in the popup — the wording, the PO as reference, the due date — and click **Create invoice in AbaNinja**. AbaNinja numbers it; the PDF, with the schedule behind it, appears on the payment as **R0234 · PDF** to send to the client. The first time, choose the client's AbaNinja customer. The event needs its invoice code and AbaNinja product code on *Event details*.",
     ],
     shots: [
       { src: "/guide/request-contracting.webp", caption: "Contracting details, and the client's link to fill them in." },
@@ -258,7 +259,7 @@ export const guideSections: GuideSection[] = [
       { src: "/guide/client-signed.webp", caption: "✓ Client signed: the date and the Drive link to the signed copy." },
       { src: "/guide/contracted.webp", caption: "A contracted request: the client signed, hotels to secure." },
     ],
-    keywords: "agreement contract sign signed docusign pdf print lawyers vat signatory trust guarantee drive contracted acquire",
+    keywords: "agreement contract sign signed docusign pdf print lawyers vat signatory trust guarantee drive contracted acquire invoice invoicing abaninja product code",
   },
   {
     id: "addenda",

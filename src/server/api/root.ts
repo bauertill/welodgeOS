@@ -11,6 +11,7 @@ import { emailRouter } from "~/server/api/routers/email";
 import { eventRouter } from "~/server/api/routers/event";
 import { exchangeRouter } from "~/server/api/routers/exchange";
 import { financeRouter } from "~/server/api/routers/finance";
+import { invoiceRouter } from "~/server/api/routers/invoice";
 import { inventoryRouter } from "~/server/api/routers/inventory";
 import { roomMoveRouter } from "~/server/api/routers/room-move";
 import { mapLayerRouter } from "~/server/api/routers/map-layer";
@@ -81,6 +82,7 @@ export const appRouter = createTRPCRouter({
   inventory: inventoryRouter,
   roomMove: roomMoveRouter,
   finance: financeRouter,
+  invoice: invoiceRouter,
   exchange: exchangeRouter,
   reporting: reportingRouter,
   travel: travelRouter,

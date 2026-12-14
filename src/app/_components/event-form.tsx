@@ -24,6 +24,9 @@ export type EventFormValues = {
   status: "PLANNING" | "ACTIVE" | "CLOSED";
   /** The currency its hotels quote in — new quotations and rates start in it (doc §2.3). */
   currency?: string;
+  /** What invoices call it, and its AbaNinja product (doc §7.2). */
+  invoiceCode?: string;
+  abaninjaProductCode?: string;
 };
 
 export const emptyEvent: EventFormValues = {
@@ -96,6 +99,7 @@ export function EventForm({
       endDate,
       status: values.status,
       currency: values.currency,
+      ...(initial.id ? { invoiceCode: values.invoiceCode ?? "", abaninjaProductCode: values.abaninjaProductCode ?? "" } : {}),
     };
 
     if (initial.id) update.mutate({ ...payload, id: initial.id });
@@ -177,6 +181,17 @@ export function EventForm({
               ))}
             </Select>
           </Field>
+
+          {isEdit && (
+            <>
+              <Field label="Invoice code" hint="What our invoices call the event — SOL28.">
+                <Input value={values.invoiceCode ?? ""} onChange={(e) => set("invoiceCode", e.target.value)} placeholder="SOL28" />
+              </Field>
+              <Field label="AbaNinja product code" hint="The product its client invoices are booked on — how the accountant links them. D0008 for LA28.">
+                <Input value={values.abaninjaProductCode ?? ""} onChange={(e) => set("abaninjaProductCode", e.target.value)} placeholder="D0008" />
+              </Field>
+            </>
+          )}
         </div>
 
         <p className="text-ink-500 mt-4 text-xs font-light">

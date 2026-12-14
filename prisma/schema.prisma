@@ -136,6 +136,11 @@ model Event {
   /// We Lodge's contact for guests at this event — who they call, on the
   /// client's property information page (doc §6.8).
   guestContact          String?
+  /// What our invoices call the event — "SOL28" — and the AbaNinja product
+  /// they are booked on — "D0008" — which is how the accountant links them
+  /// (doc §7.2, the owner 2026-12-14). No invoice is made without both.
+  invoiceCode           String?
+  abaninjaProductCode   String?
   /// The local emergency numbers, on every guest's room page (doc §6.11): "Fire, ambulance, police: 911".
   emergencyNumbers      String?
   /// Where the event is, for the guests' pages: their room's details show from the arrival morning
@@ -1395,23 +1400,29 @@ model Contract {
 
 /// One payment a contract schedules — a share of its total, or a set amount.
 model ContractPayment {
-  id                 String        @id @default(cuid())
-  contract           Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  contractId         String
+  id                  String        @id @default(cuid())
+  contract            Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contractId          String
   /// "1st deposit", "Final payment + tax".
-  description        String
-  dueOn              DateTime      @db.Date
+  description         String
+  dueOn               DateTime      @db.Date
   /// A share of the contract's total, in hundredths of a percent: 20% is 2000.
-  percentBasisPoints Int?
+  percentBasisPoints  Int?
   /// A set amount instead, where the payment is not a plain share of the total.
-  amountCents        Int?
+  amountCents         Int?
   /// This payment also takes all of the contract's taxes (doc §7.1).
-  plusTaxes          Boolean       @default(false)
-  status             PaymentStatus @default(TO_BE_PAID)
-  paidOn             DateTime?     @db.Date
-  invoiceUrl         String?
-  proofUrl           String?
-  beneficiary        String?
+  plusTaxes           Boolean       @default(false)
+  status              PaymentStatus @default(TO_BE_PAID)
+  paidOn              DateTime?     @db.Date
+  invoiceUrl          String?
+  proofUrl            String?
+  /// The invoice made for it in AbaNinja (doc §7.2): its number there
+  /// ("R0234"), its id, and the day it is dated.
+  invoiceNumber       String?
+  abaninjaInvoiceUuid String?
+  invoicedOn          DateTime?     @db.Date
+  invoiceDueOn        DateTime?     @db.Date
+  beneficiary         String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1877,17 +1888,23 @@ model Client {
   // Contracting details (doc §4.10): the legal entity a contract is signed
   // with. Same names as on a sales request, which starts from these and,
   // when the client sends their own, writes them back here.
-  tradeName             String?
-  companyAddress        String?
-  vatNumber             String?
-  registrationNumber    String?
-  signatory1Name        String?
-  signatory1Designation String?
-  signatory2Name        String?
-  signatory2Designation String?
+  tradeName              String?
+  companyAddress         String?
+  vatNumber              String?
+  registrationNumber     String?
+  signatory1Name         String?
+  signatory1Designation  String?
+  signatory2Name         String?
+  signatory2Designation  String?
   /// Where invoices go — an email address, a portal to upload to, a PO to quote
   /// (the owner, 2026-12-04: "clients have different needs of where we send invoices").
-  invoiceInstructions   String?
+  invoiceInstructions    String?
+  /// The client's customer in AbaNinja, which their invoices are made out to
+  /// (doc §7.2): chosen once from AbaNinja's customers.
+  abaninjaCompanyUuid    String?
+  abaninjaAddressUuid    String?
+  abaninjaCustomerNumber String?
+  abaninjaName           String?
 
   /// The monday.com contact or deal this client was first imported from.
   mondayRef String?

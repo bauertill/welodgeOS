@@ -16,6 +16,9 @@ const eventInput = z.object({
   status: z.enum(["PLANNING", "ACTIVE", "CLOSED"]).default("PLANNING"),
   /** The currency its hotels quote in (doc §2.3). */
   currency: z.string().length(3).optional(),
+  /** What invoices call it ("SOL28") and its AbaNinja product ("D0008") — doc §7.2. */
+  invoiceCode: z.string().trim().max(40).optional(),
+  abaninjaProductCode: z.string().trim().max(40).optional(),
 });
 
 export const eventRouter = createTRPCRouter({
@@ -244,7 +247,10 @@ export const eventRouter = createTRPCRouter({
       ctx.db.$transaction(async (tx) => {
         const { id, ...data } = input;
         const before = await tx.event.findUniqueOrThrow({ where: { id } });
-        const updated = await tx.event.update({ where: { id }, data });
+        const updated = await tx.event.update({
+          where: { id },
+          data: { ...data, invoiceCode: data.invoiceCode === undefined ? undefined : data.invoiceCode || null, abaninjaProductCode: data.abaninjaProductCode === undefined ? undefined : data.abaninjaProductCode.toUpperCase() || null },
+        });
         await logFieldChanges(
           tx,
           { actorId: ctx.session.user.id, entity: "Event", entityId: id, summary: "Updated" },
@@ -258,6 +264,8 @@ export const eventRouter = createTRPCRouter({
             { key: "endDate", label: "End date" },
             { key: "status", label: "Status" },
             { key: "currency", label: "Currency" },
+            { key: "invoiceCode", label: "Invoice code" },
+            { key: "abaninjaProductCode", label: "AbaNinja product code" },
           ],
         );
         return updated;
