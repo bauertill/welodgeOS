@@ -47,7 +47,7 @@ export default async function EventsPage() {
         <p className="text-[12px] font-medium tracking-[0.18em] text-white/70 uppercase">Welcome to We Lodge OS</p>
         <h1 className="mt-2 text-3xl font-semibold md:text-4xl">Hi {firstName}, which event are you working on?</h1>
         <p className="mt-3 max-w-2xl text-[15px] font-light text-white/85">
-          Pick one to open its properties board. Sales, tasks and updates are in the menu on the left.
+          Pick one to open its properties board. Sales, tasks and updates are in the menu — on the left, or ☰ at the top on a phone.
         </p>
       </div>
 

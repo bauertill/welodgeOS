@@ -3,7 +3,7 @@ import Link from "next/link";
 import { GmailPrompt } from "~/app/_components/gmail-prompt";
 import { HeaderAuth } from "~/app/_components/header-auth";
 import { NotificationBell } from "~/app/_components/notification-bell";
-import { Nav, TeamChrome } from "~/app/_components/nav";
+import { MobileMenu, Nav, TeamChrome } from "~/app/_components/nav";
 import {
   MessageSound,
   PresenceHeartbeat,
@@ -62,6 +62,17 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <TeamChrome>
         <header className="bg-ink-700 flex h-14 items-center justify-between gap-4 px-6 md:h-16 print:hidden">
+          {session?.user && (
+            <MobileMenu>
+              <div className="space-y-4">
+                <TeamMenu />
+                <div className="flex flex-wrap items-center gap-3">
+                  <StatusPicker />
+                  <HeaderAuth email={session.user.name ?? session.user.email ?? null} />
+                </div>
+              </div>
+            </MobileMenu>
+          )}
           <Link href="/" className="md:hidden">
             <span className="inline-flex rounded-lg bg-white px-3 py-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- an SVG needs no optimisation */}
@@ -77,9 +88,16 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="ml-auto flex items-center gap-4">
             {session?.user && <TeamHeaderLink />}
-            {session?.user && <StatusPicker />}
+            {/* On a phone, the status and Sign out are in the ☰ menu, to leave the header room. */}
+            {session?.user && (
+              <span className="hidden md:inline-flex">
+                <StatusPicker />
+              </span>
+            )}
             {session?.user && <NotificationBell />}
-            <HeaderAuth email={session?.user?.name ?? session?.user?.email ?? null} />
+            <span className={session?.user ? "hidden items-center gap-4 md:flex" : "flex items-center gap-4"}>
+              <HeaderAuth email={session?.user?.name ?? session?.user?.email ?? null} />
+            </span>
           </div>
         </header>
         </TeamChrome>

@@ -385,6 +385,14 @@ of the sidebar, which opens a small menu — *My profile*, *Team* and *Messages*
 where there is no sidebar, a *Team* link in the header leads to the same place. A count of
 unread messages shows beside the company name, so it is visible without opening the menu.
 
+**On a phone** (the owner, 2026-12-14: "the mobile version of OS does not have the right menu
+so we can't access anything other than the events"), the sidebar is hidden for room, so **☰**
+at the top left of the header opens it as a drawer: the whole menu — Events, Tasks, Updates,
+Marketing, Sales, Finances and, for those who have it, the President's Briefing — opening the
+same panels as on a laptop, with *We Lodge AG*, the status and *Sign out* at its foot. It
+closes on going to a page, on ×, or on tapping beside it. The header itself keeps ☰, the logo,
+*Team* and the bell.
+
 **The profile.** Each person completes their own, and only their own: their name, a job
 title, and any number of phone numbers. Every number is marked **Mobile**, **WhatsApp** or
 **Mobile & WhatsApp** — the third exists because one number is usually both, and making
