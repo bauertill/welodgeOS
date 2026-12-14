@@ -7,7 +7,7 @@ import { autoDetailOf, groupOf } from "~/lib/stages";
 import { categoryContractStatusLabels, distanceKm, scoutingDetailLabels, scoutingStatusLabels } from "~/lib/scouting";
 import { reverseGeocode } from "~/server/places";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { logAudit } from "~/server/audit";
+import { logAudit, logFieldChanges } from "~/server/audit";
 import { findNearby, knownAlready } from "~/server/discover";
 import { createFoundProperty, foundPlaceInput } from "~/server/found-property";
 import { deliverImmediate } from "~/server/notify";
@@ -185,9 +185,11 @@ export const scoutingRouter = createTRPCRouter({
         _max: { position: true },
       });
       // New groups go at the bottom, as on Monday.
-      return ctx.db.propertyGroup.create({
+      const group = await ctx.db.propertyGroup.create({
         data: { ...input, position: (last._max.position ?? -1) + 1 },
       });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: group.eventId, summary: `Property group added: ${group.name}` });
+      return group;
     }),
 
   /** Rename or recolour a group. */
@@ -199,12 +201,18 @@ export const scoutingRouter = createTRPCRouter({
         colour: z.nativeEnum(GroupColour).optional(),
       }),
     )
-    .mutation(({ ctx, input }) =>
-      ctx.db.propertyGroup.update({
+    .mutation(async ({ ctx, input }) => {
+      const before = await ctx.db.propertyGroup.findUniqueOrThrow({ where: { id: input.id } });
+      const after = await ctx.db.propertyGroup.update({
         where: { id: input.id },
         data: { name: input.name, colour: input.colour },
-      }),
-    ),
+      });
+      await logFieldChanges(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: after.eventId, summary: `Property group changed: ${after.name}` }, before, after, [
+        { key: "name", label: "Name" },
+        { key: "colour", label: "Colour" },
+      ]);
+      return after;
+    }),
 
   /** Move a group one place up or down the page. */
   moveGroup: protectedProcedure
@@ -226,18 +234,23 @@ export const scoutingRouter = createTRPCRouter({
       await ctx.db.$transaction(
         order.map((id, position) => ctx.db.propertyGroup.update({ where: { id }, data: { position } })),
       );
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: group.eventId, summary: `Property group moved ${input.direction}: ${group.name}` });
     }),
 
   /** Delete a group. Its properties stay on the list, under "No group". */
   deleteGroup: protectedProcedure
     .input(z.object({ id: z.string() }))
-    .mutation(({ ctx, input }) => ctx.db.propertyGroup.delete({ where: { id: input.id } })),
+    .mutation(async ({ ctx, input }) => {
+      const group = await ctx.db.propertyGroup.delete({ where: { id: input.id } });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: group.eventId, summary: `Property group removed: ${group.name} — its properties are now under No group` });
+      return group;
+    }),
 
   /** Put a property into a group on this event, or into none with `null`. */
   setGroup: protectedProcedure
     .input(z.object({ id: z.string(), groupId: z.string().nullable() }))
     .mutation(async ({ ctx, input }) => {
-      const entry = await ctx.db.scoutingEntry.findUniqueOrThrow({ where: { id: input.id } });
+      const entry = await ctx.db.scoutingEntry.findUniqueOrThrow({ where: { id: input.id }, include: { group: { select: { name: true } } } });
       if (input.groupId) {
         const group = await ctx.db.propertyGroup.findUnique({ where: { id: input.groupId } });
         // A group belongs to one event; a property cannot join another event's.
@@ -245,10 +258,14 @@ export const scoutingRouter = createTRPCRouter({
           throw new TRPCError({ code: "BAD_REQUEST", message: "That group is not on this event." });
         }
       }
-      return ctx.db.scoutingEntry.update({
+      const after = await ctx.db.scoutingEntry.update({
         where: { id: input.id },
         data: { groupId: input.groupId },
+        include: { group: { select: { name: true } } },
       });
+      if (entry.groupId !== after.groupId)
+        await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "ScoutingEntry", entityId: entry.id, summary: "Group changed", changes: `Group: ${entry.group?.name ?? "No group"} → ${after.group?.name ?? "No group"}` });
+      return after;
     }),
 
   listForEvent: protectedProcedure

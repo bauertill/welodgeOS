@@ -146,18 +146,24 @@ export const mediaRouter = createTRPCRouter({
         const order = [...input.ids.filter((id) => current.includes(id)), ...current.filter((id) => !input.ids.includes(id))];
         for (const [position, id] of order.entries()) await tx.propertyPhoto.update({ where: { id }, data: { position } });
       });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: "Photos put in a new order" });
       return { ok: true };
     }),
 
   updatePhoto: protectedProcedure
     .input(z.object({ id: z.string(), caption: z.string().trim().max(300), categoryId: z.string().nullable() }))
     .mutation(async ({ ctx, input }) => {
-      const photo = await ctx.db.propertyPhoto.findUniqueOrThrow({ where: { id: input.id }, select: { propertyId: true } });
+      const photo = await ctx.db.propertyPhoto.findUniqueOrThrow({ where: { id: input.id }, select: { propertyId: true, caption: true, categoryId: true, category: { select: { name: true } } } });
       if (input.categoryId) {
         const own = await ctx.db.roomCategory.count({ where: { id: input.categoryId, propertyId: photo.propertyId } });
         if (!own) throw new TRPCError({ code: "BAD_REQUEST", message: "That room category is not this property's." });
       }
-      await ctx.db.propertyPhoto.update({ where: { id: input.id }, data: { caption: input.caption || null, categoryId: input.categoryId } });
+      const after = await ctx.db.propertyPhoto.update({ where: { id: input.id }, data: { caption: input.caption || null, categoryId: input.categoryId }, select: { caption: true, category: { select: { name: true } } } });
+      const changes = [
+        (photo.caption ?? "") !== (after.caption ?? "") ? `Caption: ${photo.caption ?? "—"} → ${after.caption ?? "—"}` : null,
+        photo.categoryId !== input.categoryId ? `Room type: ${photo.category?.name ?? "—"} → ${after.category?.name ?? "—"}` : null,
+      ].filter(Boolean);
+      if (changes.length) await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: photo.propertyId, summary: "Photo details changed", changes: changes.join("\n") });
       return { ok: true };
     }),
 
@@ -175,6 +181,7 @@ export const mediaRouter = createTRPCRouter({
         const target = input.to === "cover" ? 0 : input.to === "earlier" ? Math.max(0, at - 1) : Math.min(order.length, at + 1);
         order.splice(target, 0, input.id);
         for (const [position, id] of order.entries()) await tx.propertyPhoto.update({ where: { id }, data: { position } });
+        await logAudit(tx, { actorId: ctx.session.user.id, entity: "Property", entityId: photo.propertyId, summary: input.to === "cover" ? "Cover photo changed" : `A photo moved ${input.to}` });
       });
       return { ok: true };
     }),

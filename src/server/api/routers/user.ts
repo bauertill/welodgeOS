@@ -194,6 +194,7 @@ export const userRouter = createTRPCRouter({
       where: { userId: ctx.session.user.id, revokedAt: null, ...(input.clientId && { clientId: input.clientId }) },
       data: { revokedAt: new Date() },
     });
+    if (count) await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "User", entityId: ctx.session.user.id, summary: "Disconnected Claude from their account" });
     return { disconnected: count };
   }),
 
@@ -361,6 +362,7 @@ export const userRouter = createTRPCRouter({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
+      const before = await ctx.db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, jobTitle: true, phones: { select: { number: true }, orderBy: { position: "asc" } } } });
       await ctx.db.$transaction([
         ctx.db.userPhone.deleteMany({ where: { userId } }),
         ctx.db.user.update({
@@ -374,6 +376,15 @@ export const userRouter = createTRPCRouter({
           },
         }),
       ]);
-      return ctx.db.user.findUniqueOrThrow({ where: { id: userId }, select: profileSelect });
+      const after = await ctx.db.user.findUniqueOrThrow({ where: { id: userId }, select: profileSelect });
+      const changes = [
+        (before.name ?? "") !== input.name ? `Name: ${before.name ?? "—"} → ${input.name}` : null,
+        (before.jobTitle ?? "") !== (input.jobTitle || "") ? `Role: ${before.jobTitle ?? "—"} → ${input.jobTitle || "—"}` : null,
+        before.phones.map((phone) => phone.number).join(", ") !== input.phones.map((phone) => phone.number).join(", ")
+          ? `Phones: ${before.phones.map((phone) => phone.number).join(", ") || "—"} → ${input.phones.map((phone) => phone.number).join(", ") || "—"}`
+          : null,
+      ].filter(Boolean);
+      if (changes.length) await logAudit(ctx.db, { actorId: userId, entity: "User", entityId: userId, summary: "Own profile changed", changes: changes.join("\n") });
+      return after;
     }),
 });

@@ -43,6 +43,27 @@ export function diffFields<T extends Record<string, unknown>>(
   return lines.length > 0 ? lines.join("\n") : null;
 }
 
+/**
+ * What changed in a long wording — an agreement (doc §2.15, the owner 2026-12-14: "I want this to be
+ * super accurate"): the paragraphs taken out and put in, each cut short, so the history says what
+ * was amended and not only that it was. Null when nothing differs.
+ */
+export function wordingChanges(before: string | null, after: string | null, most = 8): string | null {
+  const paragraphs = (text: string | null) =>
+    (text ?? "")
+      .split(/\n\s*\n|\n/)
+      .map((one) => one.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+  const was = paragraphs(before);
+  const now = paragraphs(after);
+  const wasSet = new Set(was);
+  const nowSet = new Set(now);
+  const cut = (one: string) => (one.length > 220 ? `${one.slice(0, 217)}…` : one);
+  const lines = [...was.filter((one) => !nowSet.has(one)).map((one) => `Taken out: ${cut(one)}`), ...now.filter((one) => !wasSet.has(one)).map((one) => `Put in: ${cut(one)}`)];
+  if (!lines.length) return null;
+  return lines.length > most ? [...lines.slice(0, most), `…and ${lines.length - most} more`].join("\n") : lines.join("\n");
+}
+
 /** Writes one `AuditEntry` row unconditionally — for a create/delete, where
  * there's no before/after to diff, just an event to record. */
 export function logAudit(

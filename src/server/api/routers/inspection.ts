@@ -141,6 +141,16 @@ export const slotSelect = {
   category: { select: { id: true, name: true, property: { select: { id: true, name: true, type: true } } } },
 } as const;
 
+/** A history line on the apartment's property (doc §2.15): every step of an inspection is in the Activity log. */
+async function logOnUnit(db: Db, actorId: string, slot: Parameters<typeof unitName>[0] & { category: { property: { id: string } } }, what: string, changes?: string | null) {
+  await logAudit(db, { actorId, entity: "Property", entityId: slot.category.property.id, summary: `${what} — ${unitName(slot)}`, changes: changes ?? null });
+}
+const inspectionSlot = async (db: Db, inspectionId: string) =>
+  (await db.inspection.findUniqueOrThrow({ where: { id: inspectionId }, select: { kind: true, slot: { select: slotSelect } } }));
+const defectSlot = async (db: Db, defectId: string) =>
+  (await db.defect.findUniqueOrThrow({ where: { id: defectId }, select: { description: true, severity: true, slot: { select: slotSelect } } }));
+const SEVERITY_WORDS: Record<string, string> = { BEFORE_CHECK_IN: "fix before check-in", MUST_FIX: "must fix", DOCUMENT: "to document", NOT_SURE: "not sure" };
+
 /** A task type by name, made the first time it is needed. */
 async function taskType(db: Db, name: string) {
   const existing = await db.taskType.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
@@ -236,6 +246,8 @@ export const inspectionRouter = createTRPCRouter({
       ctx.db.checklistTemplate.updateMany({ data: { isDefault: false } }),
       ctx.db.checklistTemplate.update({ where: { id: input.id }, data: { isDefault: true } }),
     ]);
+    const row = await ctx.db.checklistTemplate.findUniqueOrThrow({ where: { id: input.id }, select: { name: true } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "ChecklistTemplate", entityId: input.id, summary: `Standard checklist is now ${row.name}` });
   }),
 
   removeTemplate: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
@@ -748,6 +760,8 @@ export const inspectionRouter = createTRPCRouter({
     if (row.status !== "PLANNED") return;
     await ctx.db.inspection.update({ where: { id: input.id }, data: { status: "IN_PROGRESS", startedAt: new Date(), inspectorId: row.inspectorId ?? ctx.session.user.id } });
     if (row.taskId) await ctx.db.task.update({ where: { id: row.taskId }, data: { status: "IN_PROGRESS", boardOrder: null } });
+    const { kind, slot } = await inspectionSlot(ctx.db, input.id);
+    await logOnUnit(ctx.db, ctx.session.user.id, slot, kind === "CHECK_OUT" ? "Check-out inspection started" : "Inspection started");
   }),
 
   /** One item's answer — works or not, how many — saved as it is tapped. */
@@ -775,10 +789,14 @@ export const inspectionRouter = createTRPCRouter({
 
   addPhotos: protectedProcedure.input(z.object({ inspectionId: z.string(), photos: z.array(photoInput).min(1).max(100) })).mutation(async ({ ctx, input }) => {
     await ctx.db.inspectionPhoto.createMany({ data: input.photos.map((photo) => ({ inspectionId: input.inspectionId, url: photo.url, name: photo.name ?? null })) });
+    const { slot } = await inspectionSlot(ctx.db, input.inspectionId);
+    await logOnUnit(ctx.db, ctx.session.user.id, slot, `Inspection photos added (${input.photos.length})`);
   }),
 
   removePhoto: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.inspectionPhoto.delete({ where: { id: input.id } });
+    const photo = await ctx.db.inspectionPhoto.delete({ where: { id: input.id } });
+    const { slot } = await inspectionSlot(ctx.db, photo.inspectionId);
+    await logOnUnit(ctx.db, ctx.session.user.id, slot, `Inspection photo removed${photo.name ? `: ${photo.name}` : ""}`);
   }),
 
   /** Finished on site: the inspector's task is done, and the apartment is ready unless a defect stops it. */
@@ -799,6 +817,8 @@ export const inspectionRouter = createTRPCRouter({
   /** Back to walking it — something was missed. */
   reopen: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     await ctx.db.inspection.update({ where: { id: input.id }, data: { status: "IN_PROGRESS", finishedAt: null } });
+    const { slot } = await inspectionSlot(ctx.db, input.id);
+    await logOnUnit(ctx.db, ctx.session.user.id, slot, "Inspection reopened");
   }),
 
   /** The rooming list for one arrival day confirmed with the hotel — by a call, or there — or undone. Its task is done. */
@@ -901,7 +921,8 @@ export const inspectionRouter = createTRPCRouter({
     await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: stay.slot.category.property.id, summary: `${input.on ? "Checked out" : "Check-out undone"}: ${unitName(stay.slot)}` });
   }),
   setKeyReturned: protectedProcedure.input(z.object({ stayId: z.string(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.roomingStay.update({ where: { id: input.stayId }, data: { keyReturned: input.on } });
+    const stay = await ctx.db.roomingStay.update({ where: { id: input.stayId }, data: { keyReturned: input.on }, select: { slot: { select: slotSelect } } });
+    await logOnUnit(ctx.db, ctx.session.user.id, stay.slot, input.on ? "Key returned at check-out" : "Key return undone");
   }),
 
   /**
@@ -958,10 +979,14 @@ export const inspectionRouter = createTRPCRouter({
   decideCheckout: protectedProcedure
     .input(z.object({ inspectionId: z.string(), key: z.string().max(60), call: z.enum(["CHARGE", "WEAR", "BEFORE"]).nullable(), note: z.string().trim().max(1000).optional() }))
     .mutation(async ({ ctx, input }) => {
+      const { slot } = await inspectionSlot(ctx.db, input.inspectionId);
       if (!input.call) {
         await ctx.db.checkoutDecision.deleteMany({ where: { inspectionId: input.inspectionId, key: input.key } });
+        await logOnUnit(ctx.db, ctx.session.user.id, slot, "Check-out decision taken back");
         return;
       }
+      const CALLS = { CHARGE: "charge the client", WEAR: "normal wear", BEFORE: "was there before" } as const;
+      await logOnUnit(ctx.db, ctx.session.user.id, slot, `Check-out difference decided: ${CALLS[input.call]}`, input.note ? `Note: ${input.note}` : null);
       await ctx.db.checkoutDecision.upsert({
         where: { inspectionId_key: { inspectionId: input.inspectionId, key: input.key } },
         create: { inspectionId: input.inspectionId, key: input.key, call: input.call, note: input.note || null, decidedById: ctx.session.user.id },
@@ -995,6 +1020,8 @@ export const inspectionRouter = createTRPCRouter({
       const defect = existing
         ? await ctx.db.defect.update({ where: { id: existing.id }, data })
         : await ctx.db.defect.create({ data: { ...data, eventId: inspection.eventId, slotId: inspection.slotId, inspectionId: input.inspectionId, itemId: input.itemId ?? null, createdById: ctx.session.user.id } });
+      const { slot } = await inspectionSlot(ctx.db, input.inspectionId);
+      await logOnUnit(ctx.db, ctx.session.user.id, slot, `${existing ? "Defect changed" : "Defect found"}: ${input.description} (${SEVERITY_WORDS[input.severity]})`, input.photos.length ? `Photos: ${input.photos.length}` : null);
       return { id: defect.id };
     }),
 
@@ -1003,14 +1030,23 @@ export const inspectionRouter = createTRPCRouter({
     .input(z.object({ id: z.string(), description: z.string().trim().min(1).max(2000).optional(), severity: severity.optional(), photos: z.array(photoInput).max(30).optional() }))
     .mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
+      const before = await defectSlot(ctx.db, id);
       await ctx.db.defect.update({ where: { id }, data });
+      const changes = [
+        data.description !== undefined && data.description !== before.description ? `Description: ${before.description} → ${data.description}` : null,
+        data.severity !== undefined && data.severity !== before.severity ? `How serious: ${SEVERITY_WORDS[before.severity]} → ${SEVERITY_WORDS[data.severity]}` : null,
+        data.photos !== undefined ? `Photos: ${data.photos.length}` : null,
+      ].filter(Boolean);
+      if (changes.length) await logOnUnit(ctx.db, ctx.session.user.id, before.slot, `Defect changed: ${data.description ?? before.description}`, changes.join("\n"));
     }),
 
   /** Taken back — added by mistake. Not once a task is fixing it. */
   removeDefect: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     const defect = await ctx.db.defect.findUniqueOrThrow({ where: { id: input.id }, select: { taskId: true } });
     if (defect.taskId) throw new TRPCError({ code: "BAD_REQUEST", message: "A task is fixing this defect — check it instead." });
+    const gone = await defectSlot(ctx.db, input.id);
     await ctx.db.defect.delete({ where: { id: input.id } });
+    await logOnUnit(ctx.db, ctx.session.user.id, gone.slot, `Defect removed: ${gone.description}`);
   }),
 
   /** From the defect inbox: a cleaning, maintenance or other task that fixes it. Done, the defect is fixed — to be checked. */
@@ -1033,6 +1069,7 @@ export const inspectionRouter = createTRPCRouter({
         priority: defect.severity === "BEFORE_CHECK_IN" ? "HIGH" : null,
       });
       await ctx.db.defect.update({ where: { id: defect.id }, data: { taskId: task.id } });
+      await logOnUnit(ctx.db, ctx.session.user.id, defect.slot, `${input.kind} task made to fix: ${defect.description}`);
       return { taskId: task.id };
     }),
 
@@ -1062,6 +1099,8 @@ export const inspectionRouter = createTRPCRouter({
   markFixed: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
     await ctx.db.defect.update({ where: { id: input.id }, data: { status: "FIXED", fixedAt: new Date() } });
     await followDefect(ctx.db, input.id, ctx.session.user.id);
+    const fixed = await defectSlot(ctx.db, input.id);
+    await logOnUnit(ctx.db, ctx.session.user.id, fixed.slot, `Defect fixed, to be checked: ${fixed.description}`);
   }),
 
   /**
@@ -1076,6 +1115,8 @@ export const inspectionRouter = createTRPCRouter({
     });
     if (input.fixed) await sheetShowsFixed(ctx.db, defect);
     await followDefect(ctx.db, input.id, ctx.session.user.id);
+    const checked = await defectSlot(ctx.db, input.id);
+    await logOnUnit(ctx.db, ctx.session.user.id, checked.slot, input.fixed ? `Defect checked — fixed: ${checked.description}` : `Defect checked — not fixed, to fix again: ${checked.description}`);
     const latest = await ctx.db.inspection.findFirst({ where: { eventId: defect.eventId, slotId: defect.slotId }, orderBy: { createdAt: "desc" }, select: { status: true } });
     const defects = await ctx.db.defect.findMany({ where: { eventId: defect.eventId, slotId: defect.slotId }, select: { severity: true, status: true } });
     return { readiness: readinessOf(latest, defects) };

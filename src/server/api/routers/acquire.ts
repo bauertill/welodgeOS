@@ -13,7 +13,7 @@ import { applyInventoryChange } from "~/server/api/routers/inventory";
 import { frameworkText } from "~/server/api/routers/offer";
 import { rectangles } from "~/server/api/routers/sales";
 import { ACQUIRE } from "~/server/acquire";
-import { logAudit } from "~/server/audit";
+import { logAudit, wordingChanges } from "~/server/audit";
 import { deliverImmediate, notify } from "~/server/notify";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Give the date");
@@ -105,12 +105,14 @@ export const acquireRouter = createTRPCRouter({
   }),
 
   saveHotelAgreement: protectedProcedure.input(z.object({ id: z.string(), text: z.string().max(200_000).nullable() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.contract.update({ where: { id: input.id }, data: { agreementText: input.text?.trim() ? input.text : null } });
+    const before = await ctx.db.contract.findUniqueOrThrow({ where: { id: input.id }, select: { agreementText: true } });
+    const after = await ctx.db.contract.update({ where: { id: input.id }, data: { agreementText: input.text?.trim() ? input.text : null }, select: { agreementText: true } });
     await logAudit(ctx.db, {
       actorId: ctx.session.user.id,
       entity: "Contract",
       entityId: input.id,
       summary: input.text ? "Our agreement's wording changed for this hotel" : "Our agreement back to the template's wording",
+      changes: before.agreementText === null ? (input.text ? "First change from the template's wording" : null) : wordingChanges(before.agreementText, after.agreementText),
     });
   }),
 

@@ -147,7 +147,10 @@ export const invoiceRouter = createTRPCRouter({
     const payment = await ctx.db.contractPayment.findUniqueOrThrow({ where: { id: input.paymentId }, select: { abaninjaInvoiceUuid: true, invoiceNumber: true } });
     if (!payment.abaninjaInvoiceUuid || payment.abaninjaInvoiceUuid === "PENDING") throw new TRPCError({ code: "BAD_REQUEST", message: "No invoice was made for this payment." });
     try {
-      return { url: await pdfFor(ctx.db, input.paymentId, payment.abaninjaInvoiceUuid, payment.invoiceNumber ?? "invoice", ctx.session.user.id) };
+      const url = await pdfFor(ctx.db, input.paymentId, payment.abaninjaInvoiceUuid, payment.invoiceNumber ?? "invoice", ctx.session.user.id);
+      const { contractId } = await ctx.db.contractPayment.findUniqueOrThrow({ where: { id: input.paymentId }, select: { contractId: true } });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Contract", entityId: contractId, summary: `Invoice ${payment.invoiceNumber ?? ""} PDF fetched again from AbaNinja` });
+      return { url };
     } catch (error) {
       throw new TRPCError({ code: "BAD_GATEWAY", message: said(error) });
     }

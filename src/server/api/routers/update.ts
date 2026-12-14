@@ -8,6 +8,7 @@ import { parseDay } from "~/lib/dates";
 import { SITE_VISIT_TEAM_TAG } from "~/lib/site-visits";
 import { updateKinds } from "~/lib/update-kinds";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { logAudit } from "~/server/audit";
 import { deliverImmediate, mentionedIn, notify } from "~/server/notify";
 
 /**
@@ -99,6 +100,20 @@ const fileUrl = z
   .max(2000)
   .refine(isFileLink, FILE_LINK_MESSAGE)
   .optional();
+
+/**
+ * Where an update's history line goes (doc §2.15): on what it is about — the property, the deal,
+ * the client, the chain or the contractor — else the team's own updates.
+ */
+function historyOf(update: { id: string; propertyId: string | null; salesRequestId: string | null; clientId: string | null; providerId: string | null; contractorId: string | null }) {
+  if (update.propertyId) return { entity: "Property", entityId: update.propertyId };
+  if (update.salesRequestId) return { entity: "SalesRequest", entityId: update.salesRequestId };
+  if (update.clientId) return { entity: "Client", entityId: update.clientId };
+  if (update.providerId) return { entity: "Provider", entityId: update.providerId };
+  if (update.contractorId) return { entity: "Contractor", entityId: update.contractorId };
+  return { entity: "Update", entityId: update.id };
+}
+const gist = (body: string) => (body.length > 120 ? `${body.slice(0, 117)}…` : body).replace(/\s+/g, " ");
 
 export const updateRouter = createTRPCRouter({
   list: protectedProcedure.input(scope).query(async ({ ctx, input }) => {
@@ -278,6 +293,7 @@ export const updateRouter = createTRPCRouter({
         await notify(ctx.db, { to: team, actorId: ctx.session.user.id, kind: "UPDATE_MENTION", title: `${writer} wrote ${updateKinds[input.kind].label.toLowerCase()} on ${where} (@${SITE_VISIT_TEAM_TAG})`, body: short, link });
       }
       if (mentioned.length || chosen.length || team.length) await deliverImmediate(ctx.db);
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, ...historyOf(created), summary: `${updateKinds[input.kind].label} written: ${gist(body)}` });
       return created;
     }),
 
@@ -337,6 +353,7 @@ export const updateRouter = createTRPCRouter({
         link,
       });
       if (mentioned.length) await deliverImmediate(ctx.db);
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, ...historyOf(reply), summary: `Replied to an update: ${gist(body)}` });
       return reply;
     }),
 
@@ -377,6 +394,7 @@ export const updateRouter = createTRPCRouter({
           data: { body, editedAt: new Date() },
         }),
       ]);
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, ...historyOf(updated), summary: `Update edited: ${gist(body)}`, changes: `Was: ${gist(existing.body)}` });
       return updated;
     }),
 });

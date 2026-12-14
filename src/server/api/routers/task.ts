@@ -472,7 +472,10 @@ export const taskRouter = createTRPCRouter({
     .input(z.object({ name: z.string().trim().min(1, "Give the type a name").max(100) }))
     .mutation(async ({ ctx, input }) => {
       const existing = await ctx.db.taskType.findFirst({ where: { name: { equals: input.name, mode: "insensitive" } } });
-      return existing ?? ctx.db.taskType.create({ data: { name: input.name } });
+      if (existing) return existing;
+      const type = await ctx.db.taskType.create({ data: { name: input.name } });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "TaskType", entityId: type.id, summary: `Task type added: ${type.name}` });
+      return type;
     }),
 
   create: protectedProcedure.input(taskInput).mutation(async ({ ctx, input }) => {
@@ -762,6 +765,7 @@ export const taskRouter = createTRPCRouter({
           link: `/tasks/${input.taskId}`,
           taskId: input.taskId,
         });
+        await logAudit(tx, { actorId: ctx.session.user.id, entity: "Task", entityId: input.taskId, summary: `Commented: ${plainMentions(input.body).replace(/\s+/g, " ").slice(0, 160)}` });
         return created;
       });
       await deliverImmediate(ctx.db);
@@ -777,6 +781,14 @@ export const taskRouter = createTRPCRouter({
         throw new TRPCError({ code: "FORBIDDEN", message: "Only the person who wrote a comment can edit it." });
       }
       if (existing.body === input.body) return existing;
-      return ctx.db.taskComment.update({ where: { id: input.id }, data: { body: input.body, editedAt: new Date() } });
+      const updated = await ctx.db.taskComment.update({ where: { id: input.id }, data: { body: input.body, editedAt: new Date() } });
+      await logAudit(ctx.db, {
+        actorId: ctx.session.user.id,
+        entity: "Task",
+        entityId: existing.taskId,
+        summary: `Comment edited: ${plainMentions(input.body).replace(/\s+/g, " ").slice(0, 160)}`,
+        changes: `Was: ${plainMentions(existing.body).replace(/\s+/g, " ").slice(0, 300)}`,
+      });
+      return updated;
     }),
 });
