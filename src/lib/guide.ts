@@ -128,6 +128,7 @@ export const guideSections: GuideSection[] = [
       "**The stage bar**: Initial interest → Specify → Proposal sent → Negotiation → Contracted. The next step is the purple button.",
       "**Mark as…** says what an open request is waiting on — *Contract sent*, *Waiting for approval* or *Pending* — or closes it as *Lost/Declined*. Waiting-on never moves the stage.",
       "Beside the stage: the **account manager** (change it right there), the **follow-up** and next step, the **value** and the **contact**.",
+      "Working a deal with a colleague? Under the account manager, **+ Add another** — every account manager on the deal gets its notifications: the client's answers, follow-up reminders, updates written on it, payment deadlines.",
       "The tab is in the page address, so a copied link opens the same tab.",
     ],
     table: {
