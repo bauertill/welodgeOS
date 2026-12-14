@@ -33,6 +33,7 @@ import {
 import { api, type RouterOutputs } from "~/trpc/react";
 import { CURRENCIES } from "~/lib/currency";
 import { FileField } from "~/app/_components/file-field";
+import { InvoicePopup } from "~/app/_components/invoice-popup";
 import { ContractStock } from "~/app/_components/contract-stock";
 import { linkLabel } from "~/lib/file-link";
 
@@ -1079,6 +1080,9 @@ function DeleteContract({ contract }: { contract: FullContract }) {
 
 function PaymentsCard({ contract }: { contract: FullContract }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  // A client's invoice made in AbaNinja from a payment (doc §7.2, 2026-12-14).
+  const [invoicing, setInvoicing] = useState<string | null>(null);
+  const client = contract.party === "CLIENT";
   const saved = useSaved();
   const setStatus = api.finance.setPaymentStatus.useMutation({ onSuccess: saved });
   const shareTotal = contract.payments.reduce((sum, payment) => sum + (payment.percentBasisPoints ?? 0), 0);
@@ -1110,6 +1114,7 @@ function PaymentsCard({ contract }: { contract: FullContract }) {
                 <th className={th}>Share</th>
                 <th className={th}>Amount</th>
                 <th className={th}>Status</th>
+                {client && <th className={th}>Invoice</th>}
                 <th className={th}>{""}</th>
               </tr>
             </thead>
@@ -1117,7 +1122,7 @@ function PaymentsCard({ contract }: { contract: FullContract }) {
               {contract.payments.map((payment) =>
                 editing === payment.id ? (
                   <tr key={payment.id}>
-                    <td colSpan={6} className="border-ink-200/40 bg-brand-50/40 border-b p-3">
+                    <td colSpan={client ? 7 : 6} className="border-ink-200/40 bg-brand-50/40 border-b p-3">
                       <PaymentEditor contract={contract} payment={payment} onDone={() => setEditing(null)} />
                     </td>
                   </tr>
@@ -1146,6 +1151,23 @@ function PaymentsCard({ contract }: { contract: FullContract }) {
                         ))}
                       </Select>
                     </td>
+                    {client && (
+                      <td className={`${td} whitespace-nowrap`}>
+                        {payment.invoiceNumber ? (
+                          payment.invoiceUrl ? (
+                            <a href={payment.invoiceUrl} target="_blank" rel="noreferrer" className="text-brand-700 text-xs font-medium hover:underline">
+                              {payment.invoiceNumber} · PDF
+                            </a>
+                          ) : (
+                            <span className="text-ink-700 text-xs">{payment.invoiceNumber}</span>
+                          )
+                        ) : (
+                          <button type="button" onClick={() => setInvoicing(payment.id)} className="border-brand-300 text-brand-700 hover:bg-brand-50 rounded-md border px-2 py-0.5 text-xs font-medium">
+                            Create invoice
+                          </button>
+                        )}
+                      </td>
+                    )}
                     <td className={td}>
                       {editing === null && (
                         <button type="button" onClick={() => setEditing(payment.id)} className="text-brand-700 text-xs hover:underline">
@@ -1160,6 +1182,7 @@ function PaymentsCard({ contract }: { contract: FullContract }) {
           </table>
         </div>
       )}
+      {invoicing && <InvoicePopup paymentId={invoicing} onClose={() => setInvoicing(null)} />}
       {contract.payments.length > 0 && (
         <p className={`mt-2 text-xs font-light ${shareTotal !== 10_000 && contract.payments.every((p) => p.percentBasisPoints !== null) ? "text-[#9a6512]" : "text-ink-500"}`}>
           Shares add up to {percent(shareTotal)} of {money(contract.totalCents, contract.currency)}

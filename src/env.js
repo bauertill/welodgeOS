@@ -24,6 +24,9 @@ export const env = createEnv({
     // site, and on staging too: away from the live site only the team in
     // src/server/email.ts is ever emailed (doc §2.9). Without it emails go to the log.
     RESEND_API_KEY: z.string().optional(),
+    // Client invoices made in AbaNinja (doc §7.2): an API token and the company's account.
+    ABANINJA_API_TOKEN: z.string().optional(),
+    ABANINJA_ACCOUNT_UUID: z.string().optional(),
     // Set by Vercel itself: "production" on the live site, "preview" on staging.
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
     // "We Lodge OS <notifications@os.welodge.net>" — on the domain verified in Resend
@@ -81,6 +84,8 @@ export const env = createEnv({
     EMAIL_FROM: process.env.EMAIL_FROM,
     DATABASE_URL: process.env.DATABASE_URL,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    ABANINJA_API_TOKEN: process.env.ABANINJA_API_TOKEN,
+    ABANINJA_ACCOUNT_UUID: process.env.ABANINJA_ACCOUNT_UUID,
     VERCEL_ENV: process.env.VERCEL_ENV,
     NOTIFICATIONS_FROM: process.env.NOTIFICATIONS_FROM,
     APP_URL: process.env.APP_URL,

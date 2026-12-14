@@ -60,6 +60,8 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
                   endDate: dayKey(event.endDate),
                   status: event.status,
                   currency: event.currency,
+                  invoiceCode: event.invoiceCode ?? "",
+                  abaninjaProductCode: event.abaninjaProductCode ?? "",
                 }}
               />
             </span>
@@ -70,6 +72,7 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
             {row("City", event.city ?? "—")}
             {row("Country", event.country ?? "—")}
             {row("Status", statusLabels[event.status])}
+            {row("Invoices", event.invoiceCode || event.abaninjaProductCode ? `${event.invoiceCode ?? "—"} · AbaNinja product ${event.abaninjaProductCode ?? "—"}` : "No invoice code yet — Edit to set it")}
           </dl>
         </Card>
 

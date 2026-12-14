@@ -41,6 +41,8 @@ export default async function EditEventPage({
           endDate: dayKey(event.endDate),
           status: event.status,
           currency: event.currency,
+          invoiceCode: event.invoiceCode ?? "",
+          abaninjaProductCode: event.abaninjaProductCode ?? "",
         }}
       />
 
