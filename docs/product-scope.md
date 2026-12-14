@@ -1017,6 +1017,36 @@ not recorded and not counted; neither are chat messages or emails.
 - **Private tasks** (§2.8) stay private: someone else's private task is neither listed nor
   counted.
 
+**Everything done in OS is in it** (the owner, 2026-12-14: "I want this to be super accurate and
+track everything we are doing in OS"). A check of every action in OS found some that wrote no
+history line; each now does:
+
+- **Inspections and defects** (§6.10), on the property: an inspection started or reopened,
+  photos added or removed, a defect found, changed (how serious, before → after), removed, given
+  a task, fixed or checked; at check-in and check-out, the key handed over or returned and the
+  office's call on each check-out difference. The standard checklist chosen.
+- **Guests' room links** made, or made fresh so the old ones stop working.
+- **Photos** of a property: their order, the cover, a caption or room type changed.
+- **The map**: a point added or changed (with what changed); **property groups** on the board
+  added, renamed, recoloured, moved or removed, and a property put in another group.
+- **Rate cards**: the client's link stopped; and the client liking or un-liking a property on it
+  (under *Clients and OS*).
+- **Tasks**: every comment and comment edit (its words, cut short), and a new task type.
+- **Updates** (§2.6): a note, meeting feedback or report written, replied to or edited — on
+  what it is about, or under *Team* for the team's own.
+- **Agreements**: our framework agreement or the US hotels' agreement changed for everyone;
+  and **what changed**, not only that it did — when a client's or a hotel's agreement is
+  changed again, the details list the paragraphs *taken out* and *put in*.
+- **The team**: someone changing their own profile (name, role, phones), or disconnecting Claude.
+- **Invoices**: an invoice's PDF fetched again from AbaNinja (§7.2).
+
+**Still not in it, on purpose:** opening or reading anything; each tap on an inspection's
+checklist (the inspection's start, its defects and its end are); chat messages, read marks and
+someone's own status; and looking things up (an address, a Google place) while filling a form.
+**Work done outside OS** — an agreement amended in Word or DocuSign and emailed — is not seen
+by OS at all: to have it in the history, change the wording in OS (or *Upload their redlines*)
+and *Mark as sent*.
+
 ### 2.16 President's Briefing (2026-12-09)
 
 **The whole company on one page, for the President** (the owner, 2026-12-09: "one section for
@@ -7088,7 +7118,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 Agreement cover page | **Built** (2026-12-01) | Logo, title and parties centred in the middle of page 1, contents on page 2, Definitions from page 3 — in the PDF and the Word file |
 | §3.10 Factsheet for guests | **Built** (2026-12-04; several per property 2026-12-07) | From the Media tab or Marketing: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo, each room type's page and the places listed editable; empty boxes follow the property. Several per property, each general or for a client, one can start as a copy of another. Not built: a factsheet in another language |
 | §2.14 Marketing | **Built** (2026-12-07) | A menu panel with two pages: every factsheet (search, make, edit, copy link, switch off, delete) and every property video (search, play, open). Not built: videos made or edited here |
-| §2.15 Activity | **Built** (2026-12-08) | Team › Activity, admins only: per person over today / 7 / 30 / 90 days — changes, areas, room-nights moved, through Claude, a bar per day, last active — and every change, by day, named and linked, with details; filter by person, area, word. Counts what the history and the room-night ledger record; page views, chat and emails are not tracked |
+| §2.15 Activity | **Built** (2026-12-08; every action in OS writes history since 2026-12-14 — inspections, defects, guest links, photos, map, groups, comments, updates, agreement templates, profile; agreement edits say what was taken out and put in) | Team › Activity, admins only: per person over today / 7 / 30 / 90 days — changes, areas, room-nights moved, through Claude, a bar per day, last active — and every change, by day, named and linked, with details; filter by person, area, word. Counts what the history and the room-night ledger record; page views, chat and emails are not tracked |
 | §2.16 President's Briefing | **Built** (2026-12-09) | One page for Volki, Raphael and Brandon only: Overview (money in US$ at the day's rate, agreements, pipeline opening to its requests, position, money by event), Agreements (client and supplier, with status and signed copy), Clients & bookings with the margin per contract, Sales vs acquisitions per event, Needs attention. Read only, worked out on opening. No screen to give someone else access yet |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Built 2026-12-11 (Ami's feedback): Pre-Inspections opens on this week's and next week's check-ins, the first on top, with how soon and the rooms with defects marked; the hotel confirmation on each room's row; each room's inspection day shown before planning; Remove on a suggestion that waits; words to describe a defect; how to check the safety items; Power outlets out of the standard list; the defect inbox soonest check-in first; the Reports view folded into Pre-Inspections; arrival days to jump to on Check-in. Not yet: the check-out inspection, a printable sheet |

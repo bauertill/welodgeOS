@@ -28,7 +28,9 @@ const AREA_OF: Record<string, Area> = {
   Client: "Sales",
   RateCard: "Sales",
   Contract: "Sales",
+  AgreementTemplate: "Sales",
   Task: "Tasks",
+  TaskType: "Tasks",
   Event: "Events",
   StaggerScenario: "Events",
   Contractor: "Events",
@@ -37,6 +39,7 @@ const AREA_OF: Record<string, Area> = {
   User: "Team",
   ApprovedSignIn: "Team",
   TeamTag: "Team",
+  Update: "Team",
 };
 const areaOf = (entity: string): Area => AREA_OF[entity] ?? "Other";
 const entitiesOf = (area: Area) => Object.entries(AREA_OF).filter(([, a]) => a === area).map(([entity]) => entity);
@@ -95,6 +98,8 @@ async function thingsOf(db: Db, rows: { entity: string; entityId: string }[]) {
   for (const a of artifacts) put("Artifact", a.id, a.title, `/artifacts/${a.id}`);
   for (const s of scenarios) put("StaggerScenario", s.id, s.name, `/stagger/${s.id}`);
   for (const u of users) put("User", u.id, u.name ?? u.email ?? "a team member", null);
+  for (const id of ids("Update")) put("Update", id, "Team updates", "/updates");
+  for (const id of ids("AgreementTemplate")) put("AgreementTemplate", id, id === "framework" ? "Framework agreement (clients)" : "Agreement for US hotels", id === "framework" ? "/agreement-template" : "/agreement-template?kind=hotel-us");
   return things;
 }
 

@@ -410,8 +410,20 @@ export const guestRoomRouter = createTRPCRouter({
 
   /** Make the links of these stays (those without one); with `fresh`, a new link — the old one stops working. */
   makeLinks: protectedProcedure.input(z.object({ stayIds: z.array(z.string()).min(1).max(500), fresh: z.boolean().default(false) })).mutation(async ({ ctx, input }) => {
-    const stays = await ctx.db.roomingStay.findMany({ where: { id: { in: input.stayIds } }, select: { id: true, guestToken: true } });
-    for (const stay of stays) if (input.fresh || !stay.guestToken) await ctx.db.roomingStay.update({ where: { id: stay.id }, data: { guestToken: newToken() } });
+    const stays = await ctx.db.roomingStay.findMany({ where: { id: { in: input.stayIds } }, select: { id: true, guestToken: true, slot: { select: slotSelect } } });
+    const made = stays.filter((stay) => input.fresh || !stay.guestToken);
+    for (const stay of made) await ctx.db.roomingStay.update({ where: { id: stay.id }, data: { guestToken: newToken() } });
+    // One line per property (doc §2.15): new room links, or fresh ones that stop the old.
+    const byProperty = new Map<string, string[]>();
+    for (const stay of made) byProperty.set(stay.slot.category.property.id, [...(byProperty.get(stay.slot.category.property.id) ?? []), unitName(stay.slot)]);
+    for (const [propertyId, rooms] of byProperty)
+      await logAudit(ctx.db, {
+        actorId: ctx.session.user.id,
+        entity: "Property",
+        entityId: propertyId,
+        summary: `${input.fresh ? "Fresh guest room links made — the old ones stop working" : "Guest room links made"}: ${rooms.length} room${rooms.length === 1 ? "" : "s"}`,
+        changes: rooms.join("\n"),
+      });
   }),
 
   /**
@@ -420,7 +432,7 @@ export const guestRoomRouter = createTRPCRouter({
    */
   sendLinks: protectedProcedure.input(z.object({ stayIds: z.array(z.string()).min(1).max(500) })).mutation(async ({ ctx, input }) => {
     const result = await sendStayLinks(ctx.db, input.stayIds);
-    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: result.propertyId ?? "", summary: `Room links emailed to guests: ${result.sent} email${result.sent === 1 ? "" : "s"}` });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: result.propertyId ?? "", summary: `Room links emailed to guests: ${result.sent} email${result.sent === 1 ? "" : "s"}` });
     return { sent: result.sent, nobody: result.nobody };
   }),
 
@@ -479,7 +491,8 @@ export const guestRoomRouter = createTRPCRouter({
 
   /** A physical key handed over, or not. */
   setKey: protectedProcedure.input(z.object({ stayId: z.string(), on: z.boolean() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.roomingStay.update({ where: { id: input.stayId }, data: { keyHandedOver: input.on } });
+    const stay = await ctx.db.roomingStay.update({ where: { id: input.stayId }, data: { keyHandedOver: input.on }, select: { slot: { select: slotSelect } } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: stay.slot.category.property.id, summary: `${input.on ? "Key handed over" : "Key hand-over undone"}: ${unitName(stay.slot)}` });
   }),
 
   /** Checked in: the guests are in — and their check-in report's 24 hours start, if they had not yet. */

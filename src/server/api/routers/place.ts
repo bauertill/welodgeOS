@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { logAudit } from "~/server/audit";
+import { logAudit, logFieldChanges } from "~/server/audit";
 import { commonWords, findMatch } from "~/lib/map-match";
 import { createFoundProperty } from "~/server/found-property";
 import { ensureHotelContactTask } from "~/server/hotel-contact";
@@ -76,7 +76,7 @@ export const placeRouter = createTRPCRouter({
       await refuseDuplicate(ctx.db, input.eventId, input.name);
 
       const { layerId, ...fields } = input;
-      return ctx.db.placeOfInterest.create({
+      const place = await ctx.db.placeOfInterest.create({
         data: {
           ...fields,
           layerId: await layerFor(ctx.db, input.eventId, input.category, layerId),
@@ -85,7 +85,10 @@ export const placeRouter = createTRPCRouter({
           address: blank(input.address),
           notes: blank(input.notes),
         },
+        include: { layer: { select: { name: true } } },
       });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: place.eventId, summary: `Map point added: ${place.name}`, changes: place.layer ? `On ${place.layer.name}` : null });
+      return place;
     }),
 
   update: protectedProcedure
@@ -93,8 +96,8 @@ export const placeRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const { id, eventId, layerId, ...place } = input;
       await refuseDuplicate(ctx.db, eventId, place.name, id);
-
-      return ctx.db.placeOfInterest.update({
+      const before = await ctx.db.placeOfInterest.findUniqueOrThrow({ where: { id } });
+      const after = await ctx.db.placeOfInterest.update({
         where: { id },
         data: {
           ...place,
@@ -105,6 +108,17 @@ export const placeRouter = createTRPCRouter({
           notes: blank(place.notes),
         },
       });
+      await logFieldChanges(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: after.eventId, summary: `Map point changed: ${after.name}` }, before, after, [
+        { key: "name", label: "Name" },
+        { key: "category", label: "Kind" },
+        { key: "lines", label: "Lines" },
+        { key: "address", label: "Address" },
+        { key: "latitude", label: "Latitude" },
+        { key: "longitude", label: "Longitude" },
+        { key: "notes", label: "Notes" },
+        { key: "layerId", label: "Layer" },
+      ]);
+      return after;
     }),
 
   /**

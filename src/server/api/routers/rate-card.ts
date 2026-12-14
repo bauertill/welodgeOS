@@ -938,7 +938,8 @@ export const rateCardRouter = createTRPCRouter({
   }),
 
   unshare: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
-    await ctx.db.rateCard.update({ where: { id: input.id }, data: { shareToken: null } });
+    const card = await ctx.db.rateCard.update({ where: { id: input.id }, data: { shareToken: null }, select: { id: true, salesRequestId: true, eventId: true, name: true } });
+    await logAudit(ctx.db, { actorId: ctx.session.user.id, ...cardHistory(card), summary: `Rate card link stopped — the client can no longer open it: ${card.name}` });
     return { ok: true };
   }),
 
@@ -1002,9 +1003,18 @@ export const rateCardRouter = createTRPCRouter({
   like: publicProcedure
     .input(z.object({ token: z.string().min(20).max(100), lineId: z.string().max(40), liked: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
-      const line = await ctx.db.rateCardLine.findFirst({ where: { id: input.lineId, rateCardProperty: { rateCard: { shareToken: input.token } } }, select: { id: true } });
+      const line = await ctx.db.rateCardLine.findFirst({
+        where: { id: input.lineId, rateCardProperty: { rateCard: { shareToken: input.token } } },
+        select: { id: true, rateCardProperty: { select: { property: { select: { name: true } }, rateCard: { select: { id: true, salesRequestId: true, eventId: true, name: true } } } } },
+      });
       if (!line) throw new TRPCError({ code: "NOT_FOUND", message: "This rate card is not shared any more." });
       await ctx.db.rateCardLine.update({ where: { id: line.id }, data: { likedAt: input.liked ? new Date() : null } });
+      // The client's own doing, on their link (doc §2.15: no team member — "clients and OS itself").
+      await logAudit(ctx.db, {
+        actorId: null,
+        ...cardHistory(line.rateCardProperty.rateCard),
+        summary: `The client ${input.liked ? "liked" : "un-liked"} ${line.rateCardProperty.property.name} on the rate card`,
+      });
       return { liked: input.liked };
     }),
 

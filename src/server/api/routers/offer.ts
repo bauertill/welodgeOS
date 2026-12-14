@@ -20,7 +20,7 @@ import { addRoomsTx, changeRoomsTx, moveStage, rectangles } from "~/server/api/r
 import { canTrust } from "~/lib/offers";
 import { ensureAcquireTask } from "~/server/acquire";
 import { moveContractTask } from "~/server/contract-task";
-import { logAudit } from "~/server/audit";
+import { logAudit, wordingChanges } from "~/server/audit";
 import { deliverImmediate, notify, requestManagers } from "~/server/notify";
 
 /**
@@ -961,12 +961,14 @@ export const offerRouter = createTRPCRouter({
 
   /** Change this client's agreement — or, with null, go back to the framework's filling. */
   saveAgreement: protectedProcedure.input(z.object({ id: z.string(), text: z.string().max(200_000).nullable() })).mutation(async ({ ctx, input }) => {
+    const before = await ctx.db.offer.findUniqueOrThrow({ where: { id: input.id }, select: { agreementText: true } });
     const offer = await ctx.db.offer.update({ where: { id: input.id }, data: { agreementText: input.text?.trim() ? input.text : null } });
     await logAudit(ctx.db, {
       actorId: ctx.session.user.id,
       entity: "SalesRequest",
       entityId: offer.salesRequestId,
       summary: input.text ? "Agreement wording changed for this client" : "Agreement back to the framework's wording",
+      changes: before.agreementText === null ? (input.text ? "First change from the framework's wording" : null) : wordingChanges(before.agreementText, offer.agreementText),
     });
   }),
 
@@ -1070,6 +1072,7 @@ export const offerRouter = createTRPCRouter({
 
   /** Change an agreement's wording — or, with null, go back to the original. */
   saveTemplate: protectedProcedure.input(z.object({ kind: agreementKind, text: z.string().max(200_000).nullable() })).mutation(async ({ ctx, input }) => {
+    const previous = (await ctx.db.agreementTemplate.findUnique({ where: { id: input.kind }, select: { text: true } }))?.text ?? AGREEMENT_TEMPLATES[input.kind];
     if (input.text === null || input.text.trim() === AGREEMENT_TEMPLATES[input.kind].trim()) {
       await ctx.db.agreementTemplate.deleteMany({ where: { id: input.kind } });
     } else {
@@ -1079,6 +1082,15 @@ export const offerRouter = createTRPCRouter({
         update: { text: input.text, updatedById: ctx.session.user.id },
       });
     }
+    // The agreement every client or hotel gets (doc §2.15) — whoever changes it, when.
+    const which = input.kind === "framework" ? "Our framework agreement for clients" : "Our agreement for US hotels";
+    await logAudit(ctx.db, {
+      actorId: ctx.session.user.id,
+      entity: "AgreementTemplate",
+      entityId: input.kind,
+      summary: input.text === null || input.text.trim() === AGREEMENT_TEMPLATES[input.kind].trim() ? `${which}: back to the original wording` : `${which}: wording changed`,
+      changes: wordingChanges(previous, input.text ?? AGREEMENT_TEMPLATES[input.kind]),
+    });
   }),
 
   /** The client signed and sent the agreement back (doc §4.11). */
