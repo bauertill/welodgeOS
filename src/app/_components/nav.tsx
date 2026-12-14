@@ -146,12 +146,6 @@ export function Nav() {
             </span>
           )}
         </button>
-        {/* For Volki, Raphael and Brandon only (doc §2.16). */}
-        {canBrief.data && (
-          <Link href="/briefing" aria-current={pathname.startsWith("/briefing") ? "page" : undefined} className={itemStyles(pathname.startsWith("/briefing"))}>
-            President's Briefing
-          </Link>
-        )}
         <button
           type="button"
           onClick={() => setFinanceOpen(true)}
@@ -162,6 +156,12 @@ export function Nav() {
         >
           Finances
         </button>
+        {/* For Volki, Raphael and Brandon only (doc §2.16) — last in the menu (the owner, 2026-12-14). */}
+        {canBrief.data && (
+          <Link href="/briefing" aria-current={pathname.startsWith("/briefing") ? "page" : undefined} className={itemStyles(pathname.startsWith("/briefing"))}>
+            President's Briefing
+          </Link>
+        )}
       </nav>
 
       {eventsOpen && <EventsPanel onClose={() => setEventsOpen(false)} />}

@@ -116,7 +116,7 @@ function Overview({ data, go }: { data: PresidentsBriefing; go: (tab: Tab) => vo
           <MoneyCard label="Contracted revenue" amounts={t.revenue} hint="What clients have signed for" />
           <MoneyCard label="Committed cost" amounts={t.cost} hint="What we have bought from hotels" />
           <MoneyCard label="Margin on sold rooms" amounts={t.margin} hint="Sold price less bought price" />
-          <MoneyCard label="Cost at risk" amounts={t.costAtRisk} hint="Bought and not yet sold" />
+          <MoneyCard label="Bought, not yet sold" amounts={t.unsoldCost} hint="What rooms nobody has taken cost us — neither sold nor blocked" />
           <MoneyCard label="Received from clients" amounts={t.received} hint={t.receivableOverdue.length ? "Some client payments are overdue" : undefined} />
           <MoneyCard label="Still due from clients" amounts={t.receivable} />
           <MoneyCard label="Paid to suppliers" amounts={t.paid} />
@@ -507,7 +507,7 @@ function MoneyByEvent({ data }: { data: PresidentsBriefing }) {
     <section>
       <SectionHeading
         title="Money by event"
-        hint={`In US dollars at the exchange rate of ${data.rateDate ? formatDate(new Date(data.rateDate)) : "the day"}. Revenue from rooms sold, the cost of rooms bought, and what that leaves. Cost at risk is bought and not yet sold.`}
+        hint={`In US dollars at the exchange rate of ${data.rateDate ? formatDate(new Date(data.rateDate)) : "the day"}. Revenue from rooms sold, the cost of rooms bought, and what that leaves. Bought, not yet sold: what rooms nobody has taken — neither sold nor blocked — cost us. Still to buy: what rooms we sold but have not bought yet will cost, at the rate agreed or the room type's indicative price.`}
       />
       <Table>
         <thead>
@@ -517,7 +517,8 @@ function MoneyByEvent({ data }: { data: PresidentsBriefing }) {
             <Th>Committed cost</Th>
             <Th>Margin on sold rooms</Th>
             <Th>Margin still in the pipeline</Th>
-            <Th>Cost at risk</Th>
+            <Th>Bought, not yet sold</Th>
+            <Th>Still to buy for rooms sold</Th>
           </tr>
         </thead>
         <tbody>
@@ -532,6 +533,7 @@ function MoneyByEvent({ data }: { data: PresidentsBriefing }) {
               <Td>{usd ? <MoneyTotal amounts={usd.cost} /> : "—"}</Td>
               <Td>{usd ? <MoneyTotal amounts={usd.margin} /> : "—"}</Td>
               <Td>{usd ? <MoneyTotal amounts={usd.pipelineMargin} /> : "—"}</Td>
+              <Td>{usd ? <MoneyTotal amounts={usd.unsoldCost} /> : "—"}</Td>
               <Td>{usd ? <MoneyTotal amounts={usd.costAtRisk} /> : "—"}</Td>
             </tr>
           ))}

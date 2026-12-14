@@ -1055,19 +1055,19 @@ they are in, all the client information and bookings for each client, our standi
 sales vs acquisitions").
 
 - **Who sees it:** only **Volki, Raphael and Brandon** — a mark on each of them, set when it was
-  built. It is in their menu as *President's Briefing*; for anyone else it is not in the menu,
+  built. It is last in their menu (the owner, 2026-12-14) as *President's Briefing*; for anyone else it is not in the menu,
   and its address shows nothing. There is no screen yet to give it to someone else: that is a
   change to the system.
 - **It changes nothing.** Every figure is worked out on opening, from the same room-nights,
   contracts, offers and payments the rest of the system shows (§5, §7) — *Refresh* reads them
   again, *Print* prints the open tab.
 - **Overview** — the money across every event: contracted revenue, committed cost, the margin
-  on sold rooms, the cost at risk (bought, not sold); received from clients and still due; paid
+  on sold rooms, what rooms **bought and not yet sold** (nor blocked) cost us — the idle cost of §7 (the owner, 2026-12-14, of rooms bought at Courtyard by Marriott and nobody on them: "what about Courtyard by Marriott?"); received from clients and still due; paid
   to suppliers and still to pay — **all in US dollars at the day's exchange rate** (the owner,
   2026-12-09: "should be all in USD, let's use the exchange rate of the day"; the rate's date is
   said above them; a currency with no rate that day is shown as it is, never guessed).
   Agreements signed and awaiting signature, clients contracted, how much needs attention. The
-  sales pipeline — requests per stage and their value; a click on a stage lists its requests:
+  sales pipeline — requests per stage and their value (the value set on the request; else, a deal registered straight from its signed contract, its contracts' totals — the owner, 2026-12-14: "why does SRG and ZDF show – at the value?"); a click on a stage lists its requests:
   client, event, value, owner, last change. The position per event, and the **money by event**
   in US dollars. An event with no rooms on the stock sheet shows dashes.
   Accepted services we sell (§4.15) count in the revenue, cost and margin, per event and per
@@ -1093,7 +1093,7 @@ sales vs acquisitions").
 - **Sales vs acquisitions** — per event: room-nights **bought**, **on option**, **sold**,
   **blocked**, **short** (a client's but not bought — rooms we owe), **long** (bought, not sold —
   rooms we carry) and how much of what we bought is sold; then the money per event in US
-  dollars: revenue, cost, margin on sold rooms, margin still in the pipeline, cost at risk (§5, §7).
+  dollars: revenue, cost, margin on sold rooms, margin still in the pipeline, bought and not yet sold, and still to buy for rooms sold — the cost at risk of §7 (§5, §7).
 - **Needs attention** — overdue payments, either side; cancellation deadlines passed or in the
   next 60 days and not marked handled; hotel options and client blocks lapsed or lapsing within
   30 days; events with rooms sold but not bought; offers expired without a signature; trusted

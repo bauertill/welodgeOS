@@ -155,7 +155,7 @@ export async function presidentsBriefing(db: PrismaClient) {
         summary: null,
         money: null,
         services: extra ?? null,
-        usd: extra ? { revenue: toUsd(extra.revenue), cost: toUsd(extra.cost), margin: toUsd(extra.margin), pipelineMargin: [], costAtRisk: [] } : null,
+        usd: extra ? { revenue: toUsd(extra.revenue), cost: toUsd(extra.cost), margin: toUsd(extra.margin), pipelineMargin: [], costAtRisk: [], unsoldCost: [] } : null,
       });
       continue;
     }
@@ -172,6 +172,8 @@ export async function presidentsBriefing(db: PrismaClient) {
         margin: toUsd(sumMoney([figures.realisedMargin, extra?.margin ?? []])),
         pipelineMargin: toUsd(figures.pipelineMargin),
         costAtRisk: toUsd(figures.costAtRisk),
+        // Bought and nobody holding it — sold or blocked (the owner, 2026-12-14: "what about Courtyard by Marriott?").
+        unsoldCost: toUsd(figures.idleCost),
       },
     });
     const byContract = new Map<string, typeof nights>();
@@ -340,6 +342,18 @@ export async function presidentsBriefing(db: PrismaClient) {
     received: Money[];
     outstanding: Money[];
   };
+  /**
+   * What a deal is worth (the owner, 2026-12-14: "why does SRG and ZDF show – at the value?"): the
+   * value set on the request; else — a deal registered straight from a signed contract, with no
+   * offer to set it — its contracts' totals.
+   */
+  const dealValue = (request: (typeof requests)[number]): Money | null => {
+    if (request.valueCents !== null && request.valueCurrency) return { currency: request.valueCurrency, cents: request.valueCents };
+    const priced = request.contracts.filter((one) => one.currency);
+    const currency = priced[0]?.currency;
+    if (!currency || priced.some((one) => one.currency !== currency)) return null;
+    return { currency, cents: priced.reduce((sum, one) => sum + (withTaxes(one) ?? 0), 0) };
+  };
   const clients = new Map<string, ClientRow>();
   for (const request of requests) {
     const client = request.client;
@@ -362,7 +376,7 @@ export async function presidentsBriefing(db: PrismaClient) {
       stage: salesStageLabels[request.stage],
       stageKey: request.stage,
       owner: request.owner?.name ?? request.owner?.email ?? null,
-      value: request.valueCents !== null && request.valueCurrency ? { currency: request.valueCurrency, cents: request.valueCents } : null,
+      value: dealValue(request),
       contracted: contract?.currency ? { currency: contract.currency, cents: withTaxes(contract) ?? 0 } : null,
       signedCopy: Boolean(contract?.documentUrl),
       // Under its own contract where it has one — two contracts at one event are told apart.
@@ -396,7 +410,10 @@ export async function presidentsBriefing(db: PrismaClient) {
   const pipeline = salesStageOrder.map((stage) => {
     const these = requests.filter((request) => request.stage === stage);
     const value = new Map<string, number>();
-    for (const request of these) add(value, request.valueCurrency, request.valueCents);
+    for (const request of these) {
+      const worth = dealValue(request);
+      if (worth) add(value, worth.currency, worth.cents);
+    }
     return {
       stage,
       label: salesStageLabels[stage],
@@ -408,7 +425,7 @@ export async function presidentsBriefing(db: PrismaClient) {
         client: request.client.name,
         event: request.event?.name ?? null,
         owner: request.owner?.name ?? request.owner?.email ?? null,
-        value: request.valueCents !== null && request.valueCurrency ? { currency: request.valueCurrency, cents: request.valueCents } : null,
+        value: dealValue(request),
         updatedAt: request.updatedAt,
       })),
     };
@@ -447,6 +464,7 @@ export async function presidentsBriefing(db: PrismaClient) {
       cost: toUsd(sumMoney([...withPosition.map((one) => one.money!.committedCost), ...[...serviceByEvent.values()].map((one) => one.cost)])),
       margin: toUsd(sumMoney([...withPosition.map((one) => one.money!.realisedMargin), ...[...serviceByEvent.values()].map((one) => one.margin)])),
       costAtRisk: toUsd(sumMoney(withPosition.map((one) => one.money!.costAtRisk))),
+      unsoldCost: toUsd(sumMoney(withPosition.map((one) => one.money!.idleCost))),
       received: toUsd(asMoney(money.CLIENT.paid)),
       receivable: toUsd(asMoney(money.CLIENT.open)),
       receivableOverdue: toUsd(asMoney(money.CLIENT.overdue)),
