@@ -39,9 +39,23 @@ export function roomsByProperty(rooms: InvoiceRoom[]) {
   return [...properties].map(([property, types]) => ({ property, types: [...types].map(([roomType, count]) => ({ roomType, count })) }));
 }
 
+/**
+ * Where the invoice says the accommodation is. An event in one city (LA28) names it; an event in
+ * several (the Women's World Cup, city "Many") names the contract's hotels' cities instead and
+ * heads the invoice as those were written, "WWC - Rio Accommodation (1st Inst)" (R0254).
+ */
+export function invoiceCity(eventCity: string | null, rooms: { city: string | null }[]) {
+  const several = !eventCity?.trim() || /^(many|various|multiple|several)\b/i.test(eventCity.trim());
+  if (!several) return { city: eventCity, multiCity: false };
+  const cities = [...new Set(rooms.map((room) => room.city?.trim()).filter((city): city is string => Boolean(city)))];
+  return { city: cities.length ? cities.join(" / ") : null, multiCity: true };
+}
+
 export function invoiceText(input: {
   eventCode: string;
   city: string | null;
+  /** An event in several cities: the invoice is headed with the hotels' city (invoiceCity). */
+  multiCity?: boolean;
   rooms: InvoiceRoom[];
   totalCents: number | null;
   currency: string;
@@ -51,7 +65,9 @@ export function invoiceText(input: {
   amountCents: number;
 }) {
   const blocks = [
-    [input.eventCode, `Accommodation in ${input.city ?? "[city]"}`],
+    input.multiCity
+      ? [`${input.eventCode} - ${input.city ?? "[city]"} Accommodation (${ordinal(input.instalment)} Inst)`]
+      : [input.eventCode, `Accommodation in ${input.city ?? "[city]"}`],
     ...roomsByProperty(input.rooms).map(({ property, types }) => [`${property}:`, ...types.map((one) => `${one.count} x ${one.roomType}`)]),
     ["Accommodation cost as per attached list", ...(input.totalCents !== null ? [`Total Cost: ${invoiceMoney(input.totalCents, input.currency)}`] : [])],
     ["Settlement Date:", invoiceDay(input.dueOn)],

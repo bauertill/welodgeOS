@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { invoiceDueOn, invoiceFileName, invoiceText, purchaseOrder } from "~/lib/invoice";
+import { invoiceCity, invoiceDueOn, invoiceFileName, invoiceText, purchaseOrder } from "~/lib/invoice";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -38,5 +38,15 @@ describe("client invoice wording (doc §7.2)", () => {
     expect(purchaseOrder(null, "PO4300207642")).toBe("PO4300207642");
     expect(purchaseOrder("Upload to their portal")).toBe("");
     expect(invoiceFileName("R0234", "BBC", 8592800, "USD", d("2026-10-13"))).toBe("R0234_BBC_$85,928.00_261013.pdf");
+  });
+});
+
+describe("an event in several cities (doc §7.2)", () => {
+  it("heads the invoice with the hotel's city, as R0254 was", () => {
+    const where = invoiceCity("Many", [{ city: "Rio" }, { city: "Rio" }]);
+    expect(where).toEqual({ city: "Rio", multiCity: true });
+    expect(invoiceCity("Los Angeles", [{ city: "Santa Monica" }])).toEqual({ city: "Los Angeles", multiCity: false });
+    const text = invoiceText({ eventCode: "WWC", ...where, rooms: [{ property: "Othon Palace Copacabana Rio", roomType: "Run of House Rooms", rooms: 16 }], totalCents: 29070200, currency: "USD", dueOn: d("2026-12-09"), instalment: 1, percentBasisPoints: 2500, amountCents: 7267550 });
+    expect(text.split("\n\n")[0]).toBe("WWC - Rio Accommodation (1st Inst)");
   });
 });

@@ -7,7 +7,7 @@ import type { PrismaClient } from "generated/prisma";
 import { dayKey } from "~/lib/dates";
 import { paymentAmount, withTaxes } from "~/lib/finance";
 import { storedLink } from "~/lib/file-link";
-import { invoiceDueOn, invoiceMoney, invoiceText, ordinal, purchaseOrder, type InvoiceRoom } from "~/lib/invoice";
+import { invoiceCity, invoiceDueOn, invoiceMoney, invoiceText, ordinal, purchaseOrder, type InvoiceRoom } from "~/lib/invoice";
 import { filesConfigured, STORED_FILE_PREFIX } from "~/server/files";
 
 /**
@@ -19,37 +19,38 @@ import { filesConfigured, STORED_FILE_PREFIX } from "~/server/files";
 
 const DAY_MS = 86_400_000;
 
-export type ScheduleLine = { property: string; roomType: string; rooms: number; checkIn: Date; checkOut: Date; rateCents: number | null };
+export type ScheduleLine = { property: string; city: string | null; roomType: string; rooms: number; checkIn: Date; checkOut: Date; rateCents: number | null };
 
 /** A contract's rooms: its offer's lines, or — a contract entered by hand — the nights sold under it, run by run. */
-async function contractRooms(db: PrismaClient, contractId: string, offerLines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number; category: { name: string; property: { name: string } } }[] | null) {
+async function contractRooms(db: PrismaClient, contractId: string, offerLines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number; category: { name: string; property: { name: string; city: string | null } } }[] | null) {
   if (offerLines?.length)
-    return offerLines.map((line) => ({ property: line.category.property.name, roomType: line.category.name, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: line.rateCents }));
+    return offerLines.map((line) => ({ property: line.category.property.name, city: line.category.property.city, roomType: line.category.name, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: line.rateCents }));
   const nights = await db.roomNight.findMany({
     where: { salesContractId: contractId },
-    select: { date: true, sellPriceCents: true, slotId: true, slot: { select: { category: { select: { name: true, property: { select: { name: true } } } } } } },
+    select: { date: true, sellPriceCents: true, slotId: true, slot: { select: { category: { select: { name: true, property: { select: { name: true, city: true } } } } } } },
     orderBy: [{ slotId: "asc" }, { date: "asc" }],
   });
   // Each room's nights in unbroken runs at one rate; runs alike counted together.
   const runs = new Map<string, ScheduleLine>();
-  let current: { slotId: string; start: Date; last: Date; rate: number | null; property: string; roomType: string } | null = null;
+  let current: { slotId: string; start: Date; last: Date; rate: number | null; property: string; city: string | null; roomType: string } | null = null;
   const close = () => {
     if (!current) return;
     const checkOut = new Date(current.last.getTime() + DAY_MS);
     const key = [current.property, current.roomType, dayKey(current.start), dayKey(checkOut), current.rate].join("|");
-    const run = runs.get(key) ?? { property: current.property, roomType: current.roomType, rooms: 0, checkIn: current.start, checkOut, rateCents: current.rate };
+    const run = runs.get(key) ?? { property: current.property, city: current.city, roomType: current.roomType, rooms: 0, checkIn: current.start, checkOut, rateCents: current.rate };
     run.rooms += 1;
     runs.set(key, run);
   };
   for (const night of nights) {
     const property = night.slot.category.property.name;
+    const city = night.slot.category.property.city;
     const roomType = night.slot.category.name;
     if (current && current.slotId === night.slotId && current.rate === night.sellPriceCents && night.date.getTime() - current.last.getTime() === DAY_MS) {
       current.last = night.date;
       continue;
     }
     close();
-    current = { slotId: night.slotId, start: night.date, last: night.date, rate: night.sellPriceCents, property, roomType };
+    current = { slotId: night.slotId, start: night.date, last: night.date, rate: night.sellPriceCents, property, city, roomType };
   }
   close();
   return [...runs.values()];
@@ -87,7 +88,7 @@ export async function invoiceDraft(db: PrismaClient, paymentId: string, invoiceD
           offer: {
             select: {
               inclusions: true,
-              lines: { select: { rooms: true, checkIn: true, checkOut: true, rateCents: true, category: { select: { name: true, property: { select: { name: true } } } } }, orderBy: { position: "asc" } },
+              lines: { select: { rooms: true, checkIn: true, checkOut: true, rateCents: true, category: { select: { name: true, property: { select: { name: true, city: true } } } } }, orderBy: { position: "asc" } },
               payments: { select: { onSignature: true }, orderBy: { position: "asc" } },
             },
           },
@@ -130,7 +131,7 @@ export async function invoiceDraft(db: PrismaClient, paymentId: string, invoiceD
     reference: purchaseOrder(contract.paymentInstructions, contract.salesRequest?.invoiceInstructions, contract.client?.invoiceInstructions),
     text: invoiceText({
       eventCode: contract.event.invoiceCode ?? "[invoice code]",
-      city: contract.event.city,
+      ...invoiceCity(contract.event.city, lines),
       rooms,
       totalCents,
       currency,

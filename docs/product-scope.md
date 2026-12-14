@@ -6665,7 +6665,7 @@ suggestion, never to change the stock sheet on their own.
 
 ### 7.2 Client invoices made in AbaNinja
 
-> **Built on staging, being tested on a test company (2026-12-14).** The US entity's
+> **Built (2026-12-14); first invoices tested on We Lodge AG's account.** The US entity's
 > QuickBooks, which pays the suppliers, comes later.
 
 **Who invoices whom** (the owner, 2026-12-14). We Lodge AG in Switzerland invoices every client,
@@ -6677,7 +6677,7 @@ QuickBooks. OS makes the client invoices in AbaNinja itself — the team no long
 set under *Edit* on the event's details. The product code is how the accountant links the invoice
 on their side (the owner: "it's very important that we use the correct thing"), so **no invoice is
 made for an event without both**, and AbaNinja must have that product, at 0% VAT, or the invoice is
-refused. LA28 was set to SOL28 / D0008 when this was built.
+refused. LA28 was set to SOL28 / D0008 when this was built, the FIFA Women's World Cup to WWC / D0009 (the owner, 2026-12-14).
 
 **The client's AbaNinja customer.** A client is linked **once** to their customer in AbaNinja (the
 BBC is A0207), chosen from AbaNinja's own list the first time one of their payments is invoiced —
@@ -6691,7 +6691,9 @@ column. It opens a popup with the invoice worded as the team writes it (invoices
   rooms (*26 x Queen Room*); *Accommodation cost as per attached list* and the contract's total;
   the *Settlement Date*; which instalment and its share (*1st Installment: 20% Payment =
   $85,928.00*); *VAT rate of 0% included in total amount*. The rooms are the contract's offer
-  lines, or — a contract entered by hand — the nights sold under it. Everything can be changed
+  lines, or — a contract entered by hand — the nights sold under it. **An event in several
+  cities** (the Women's World Cup, whose city is *Many*) names the hotels' city instead and heads
+  the invoice as R0254 was: *WWC - Rio de Janeiro Accommodation (1st Inst)* (the owner, 2026-12-14). Everything can be changed
   in the popup before the invoice is made.
 - **Reference** — the client's PO, where their invoice instructions quote one (§7.1).
 - **Invoice date** — today, changeable. **Due date** (the owner, 2026-12-14): a payment due **on
@@ -7055,7 +7057,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.8 Rate periods | **Built** | A pre rate, the event rate and a post rate in one change — on the stock sheet and in a sales request's Add rooms; all or nothing, one ledger entry per period |
 | §4.11 Editing an offer | **Built** (2026-11-18) | *Edit the offer* on an open offer: rooms, dates, rates, hold date and terms; changed rooms released and re-blocked in one all-or-nothing step; a hand-edited agreement flagged to check |
 | §3.10 / §4.11 Cancellation by rooms, terms in words | **Built** (2026-11-18) | A cut-off can be a number of rooms (with an optional room type) that may be cancelled until a date, free or for a fee; or a term in words with or without a date; on quotations and offers, written into the agreement, carried to the contract (words without a date as notes) |
-| §7.2 Client invoices in AbaNinja | **Built on staging** (2026-12-14) | Event invoice code and AbaNinja product code (LA28 = SOL28 / D0008); client linked once to its AbaNinja customer; *Create invoice* on each client payment — worded as the team's invoices, 0% VAT, PO as reference, due 7 days after on signature else on the payment's due date — made in AbaNinja, numbered there; its PDF with our schedule joined behind, named as on the shared drive, kept on the payment, which moves to Invoice issued. Tested on a separate AbaNinja test company first. Not yet: paid status back from AbaNinja, credit notes, additionals, QuickBooks |
+| §7.2 Client invoices in AbaNinja | **Built** (2026-12-14) | Event invoice code and AbaNinja product code (LA28 = SOL28 / D0008, Women's World Cup = WWC / D0009; an event in several cities is invoiced by the hotels' city); client linked once to its AbaNinja customer; *Create invoice* on each client payment — worded as the team's invoices, 0% VAT, PO as reference, due 7 days after on signature else on the payment's due date — made in AbaNinja, numbered there; its PDF with our schedule joined behind, named as on the shared drive, kept on the payment, which moves to Invoice issued. Tested on a separate AbaNinja test company first. Not yet: paid status back from AbaNinja, credit notes, additionals, QuickBooks |
 | §7.1 Deadline reminders | **Built** (2026-11-20) | The contract's account manager is emailed 1 month, 1 week and on the day of each payment due date and cancellation deadline until paid or handled — the days changeable per contract under Edit (ticks + other days), the manager changeable; every Friday at 8:00 their time (7:00 until 2026-12-07), one email of their overdue payments. Since 2026-11-24 (staging) each carries the contract's invoice and payment instructions — where the invoice goes — which also show under each payment on the Payments sheet |
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
