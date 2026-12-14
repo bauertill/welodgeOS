@@ -14,7 +14,7 @@ import { frameworkText } from "~/server/api/routers/offer";
 import { rectangles } from "~/server/api/routers/sales";
 import { ACQUIRE } from "~/server/acquire";
 import { logAudit, wordingChanges } from "~/server/audit";
-import { deliverImmediate, notify } from "~/server/notify";
+import { deliverImmediate, notify, requestManagers } from "~/server/notify";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Give the date");
 
@@ -271,9 +271,8 @@ export const acquireRouter = createTRPCRouter({
             entityId: task.salesRequestId,
             summary: `Hotel contract signed: ${contract.name} — ${bought} room-nights bought`,
           });
-          const request = await tx.salesRequest.findUniqueOrThrow({ where: { id: task.salesRequestId }, select: { ownerId: true } });
           await notify(tx, {
-            to: [request.ownerId, task.requestedById],
+            to: [...(await requestManagers(tx, task.salesRequestId)), task.requestedById],
             actorId,
             kind: "TASK_STATUS",
             title: `${task.title}: the hotel signed — the rooms are bought`,

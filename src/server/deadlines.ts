@@ -18,11 +18,18 @@ import { DEFAULT_TIME_ZONE, localNow, notify, SUMMARY_HOUR } from "~/server/noti
 
 const when = (left: number) => (left === 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`);
 
+/** Who hears of a contract's deadline: whoever manages the contract, and every account manager on its deal. */
+const remindWhom = (contract: { ownerId: string | null; salesRequest: { ownerId: string | null; coOwners: { id: string }[] } | null }) => [
+  ...new Set([contract.ownerId, contract.salesRequest?.ownerId ?? null, ...(contract.salesRequest?.coOwners.map((one) => one.id) ?? [])].filter((id): id is string => Boolean(id))),
+];
+
 const contractSelect = {
   id: true,
   name: true,
   party: true,
   ownerId: true,
+  // A client contract's deal: its account managers are reminded too (the owner, 2026-12-14).
+  salesRequest: { select: { ownerId: true, coOwners: { select: { id: true } } } },
   reminderDays: true,
   totalCents: true,
   taxCents: true,
@@ -56,7 +63,7 @@ export async function sendDeadlineReminders(db: PrismaClient) {
   let sent = 0;
 
   const payments = await db.contractPayment.findMany({
-    where: { dueOn: { gte: day, lte: horizon }, status: { notIn: ["PAID", "REFUND"] }, contract: { ownerId: { not: null } } },
+    where: { dueOn: { gte: day, lte: horizon }, status: { notIn: ["PAID", "REFUND"] }, contract: { OR: [{ ownerId: { not: null } }, { salesRequestId: { not: null } }] } },
     select: { id: true, description: true, dueOn: true, percentBasisPoints: true, amountCents: true, plusTaxes: true, status: true, contract: { select: contractSelect } },
   });
   for (const payment of payments) {
@@ -69,7 +76,7 @@ export async function sendDeadlineReminders(db: PrismaClient) {
     const amount = paymentAmount(payment, contract);
     const who = withWhom(contract);
     await notify(db, {
-      to: [contract.ownerId],
+      to: remindWhom(contract),
       actorId: null,
       kind: "PAYMENT_DUE",
       title: `Payment due ${when(left)}: ${payment.description}${dash(who)}`,
@@ -85,7 +92,7 @@ export async function sendDeadlineReminders(db: PrismaClient) {
   }
 
   const cutoffs = await db.contractCancellation.findMany({
-    where: { cutoffOn: { gte: day, lte: horizon }, handledOn: null, contract: { ownerId: { not: null } } },
+    where: { cutoffOn: { gte: day, lte: horizon }, handledOn: null, contract: { OR: [{ ownerId: { not: null } }, { salesRequestId: { not: null } }] } },
     select: { id: true, kind: true, cutoffOn: true, percentBasisPoints: true, appliesTo: true, roomType: true, feeBasisPoints: true, remarks: true, contract: { select: contractSelect } },
   });
   for (const cutoff of cutoffs) {
@@ -98,7 +105,7 @@ export async function sendDeadlineReminders(db: PrismaClient) {
     const what = [percent(cutoff.percentBasisPoints), cutoff.appliesTo, cutoff.roomType].filter(Boolean).join(" · ");
     const fee = cutoff.feeBasisPoints !== null ? `with a ${percent(cutoff.feeBasisPoints)} fee` : null;
     await notify(db, {
-      to: [contract.ownerId],
+      to: remindWhom(contract),
       actorId: null,
       kind: "CANCELLATION_DUE",
       title: `Cancellation deadline ${when(left)}: ${cancellationKindLabels[cutoff.kind]}${dash(withWhom(contract))}`,

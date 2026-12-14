@@ -9,7 +9,7 @@ import { SITE_VISIT_TEAM_TAG } from "~/lib/site-visits";
 import { updateKinds } from "~/lib/update-kinds";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { logAudit } from "~/server/audit";
-import { deliverImmediate, mentionedIn, notify } from "~/server/notify";
+import { deliverImmediate, mentionedIn, notify, requestManagers } from "~/server/notify";
 
 /**
  * Updates: a chronological, append-only history of meeting notes, call
@@ -292,6 +292,12 @@ export const updateRouter = createTRPCRouter({
         team = (tag?.members ?? []).map((member) => member.id).filter((id) => !mentioned.includes(id) && !chosen.includes(id));
         await notify(ctx.db, { to: team, actorId: ctx.session.user.id, kind: "UPDATE_MENTION", title: `${writer} wrote ${updateKinds[input.kind].label.toLowerCase()} on ${where} (@${SITE_VISIT_TEAM_TAG})`, body: short, link });
       }
+      // On a deal: every account manager on it hears of it, in the bell (the owner, 2026-12-14: "all get
+      // notifications on the sales request").
+      if (created.salesRequestId) {
+        const managers = (await requestManagers(ctx.db, created.salesRequestId)).filter((id) => id && !mentioned.includes(id) && !chosen.includes(id) && !team.includes(id));
+        await notify(ctx.db, { to: managers, actorId: ctx.session.user.id, kind: "UPDATE_REPLY", title: `${writer} wrote ${updateKinds[input.kind].label.toLowerCase()} on ${where}`, body: short, link });
+      }
       if (mentioned.length || chosen.length || team.length) await deliverImmediate(ctx.db);
       await logAudit(ctx.db, { actorId: ctx.session.user.id, ...historyOf(created), summary: `${updateKinds[input.kind].label} written: ${gist(body)}` });
       return created;
@@ -345,7 +351,8 @@ export const updateRouter = createTRPCRouter({
       // Mentioned: told and emailed. The writer and earlier repliers: told in the bell.
       await notify(ctx.db, { to: mentioned, actorId: ctx.session.user.id, kind: "UPDATE_MENTION", title: `${ctx.session.user.name ?? "A colleague"} mentioned you on ${where}`, body: short, link });
       await notify(ctx.db, {
-        to: [parent.authorId, ...parent.replies.map((r) => r.authorId)].filter((id) => id && !mentioned.includes(id)),
+        // The writer, earlier repliers and — on a deal — every account manager on it.
+        to: [...new Set([parent.authorId, ...parent.replies.map((r) => r.authorId), ...(parent.salesRequestId ? await requestManagers(ctx.db, parent.salesRequestId) : [])])].filter((id) => id && !mentioned.includes(id)),
         actorId: ctx.session.user.id,
         kind: "UPDATE_REPLY",
         title: `${ctx.session.user.name ?? "A colleague"} replied on ${where}`,

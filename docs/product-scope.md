@@ -3722,6 +3722,23 @@ dropdown in the header. It is
 written to the request's history like any change of account manager. No one is told by the
 system; the new account manager sees it in their list.
 
+**Several account managers on one deal** (2026-11-27; the owner, 2026-12-14: "allow for multiple
+account managers on a deal so all get notifications on the sales request"). Under the account
+manager in the request's header, **+ Add another** adds a colleague; × takes one off. The main
+one stays the one the deal's tasks (the contract, getting media, the hotels' extensions) are
+given to; **every account manager on the deal is told, alike**, of:
+
+- whatever the client does from their links — answering the rate card, sending their needs or
+  contracting details, signing, their rooming list;
+- the follow-up date coming (each reminded once);
+- a change of the main account manager;
+- an update, meeting feedback or report written on the deal, and replies to it (in the bell);
+- the hotel signing for the deal's rooms, extra nights booked for the client;
+- the deal's contract: a payment or cancellation deadline coming (with whoever manages the
+  contract), and the client's deadlines on the stock sheet.
+
+Each finds the deal under their own name in *Account manager* on the list.
+
 **Deleting a request** — from its row in the list, or at the foot of its page — is for one
 that went nowhere: an enquiry made by mistake, or twice. It asks first. One with rooms in
 the event's inventory (requested, blocked, sold or cancelled for it) or a contract is
@@ -7108,7 +7125,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.12 Rows open on a click | **Built** (2026-11-27) | A click anywhere on a board's row opens what its name opens |
 | §4.11 Acquire tasks close on their own | **Built** (2026-11-27) | Closed once every room-night sold to the client at the hotel is bought — after each stock-sheet change and hourly |
 | §4.8 / §7.1 Room moves; contracts matched to the stock sheet | **Built** (2026-11-27) | Move a booking to another free room at the same property, with everything on its nights and its guests; a hotel's contract page shows its nights bought and not bought, picks the rooms the contract names, offers moves when rooms don't match, and buys them under the contract in one step |
-| §4.11 Several account managers; client's contacts kept | **Built** (2026-11-27) | + Add another account manager on a request — told of client actions, found by the filter; contact persons and signatories a client sends become the client's contacts, without duplicates; every client action from a link emailed |
+| §4.11 Several account managers; client's contacts kept | **Built** (2026-11-27; all told alike since 2026-12-14) | + Add another account manager on a request — every one told alike (client actions, follow-up reminders, updates on the deal, hotel signed, extra nights, the contract's deadlines), found by the filter; contact persons and signatories a client sends become the client's contacts, without duplicates; every client action from a link emailed |
 | §4.11 Hotels' terms on the rate card | **Built** (2026-11-27) | See the hotels' terms — a read-only popup over the rate card with each property's supplier contract and quotation payment and cancellation terms |
 | §4.11 Offer shared with the client | **Built** (2026-11-27) | Share the offer → a no-sign-in page (link, or saved as PDF) with the rooms, rates, payments, cancellation and how long it holds, before the agreement; copy, open, switch off; contracting buttons after it. Offer periods each with their own number of rooms |
 | §3.10 Quotation lines per day | **Built** (2026-11-27) | Per night or per day on each quotation line; days count first to last day; room-days on the quote; bought day by day on the stock sheet. Not yet: offers to clients per day |

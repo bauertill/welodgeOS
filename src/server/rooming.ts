@@ -562,7 +562,7 @@ export async function syncExtensionTask(tx: Prisma.TransactionClient, salesReque
     await logAudit(tx, { actorId, entity: "Task", entityId: open.id, summary: settled ? "Done — the extra nights are booked" : "Done — no extra nights asked for any more" });
     if (settled) {
       await notify(tx, {
-        to: [request.ownerId],
+        to: await requestManagers(tx, salesRequestId),
         actorId,
         kind: "TASK_STATUS",
         title: `Extra nights booked: ${property.name} for ${request.client.name}`,

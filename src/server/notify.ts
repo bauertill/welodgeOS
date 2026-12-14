@@ -239,19 +239,22 @@ export async function runDaily(db: PrismaClient) {
       reminders += 1;
     }
   }
-  // Sales requests whose follow-up date has come (doc §4.11): their owner is
-  // reminded once for each date set.
+  // Sales requests whose follow-up date has come (doc §4.11): every account manager
+  // on it — the main one and the others (the owner, 2026-12-14) — is reminded once for
+  // each date set.
   const due = await db.salesRequest.findMany({
-    where: { followUpOn: { lte: day }, ownerId: { not: null }, stage: { in: openStages } },
-    select: { id: true, ownerId: true, followUpOn: true, nextStep: true, client: { select: { name: true } } },
+    where: { followUpOn: { lte: day }, OR: [{ ownerId: { not: null } }, { coOwners: { some: {} } }], stage: { in: openStages } },
+    select: { id: true, ownerId: true, coOwners: { select: { id: true } }, followUpOn: true, nextStep: true, client: { select: { name: true } } },
   });
   for (const request of due) {
     const when = formatDate(request.followUpOn!);
     const link = `/sales/${request.id}`;
-    const already = await db.notification.count({ where: { userId: request.ownerId!, kind: "SALES_FOLLOW_UP", link, body: { startsWith: `Follow up on ${when}` } } });
-    if (already) continue;
+    const managers = [request.ownerId, ...request.coOwners.map((one) => one.id)].filter((id): id is string => Boolean(id));
+    const told = await db.notification.findMany({ where: { userId: { in: managers }, kind: "SALES_FOLLOW_UP", link, body: { startsWith: `Follow up on ${when}` } }, select: { userId: true } });
+    const to = managers.filter((id) => !told.some((one) => one.userId === id));
+    if (!to.length) continue;
     await notify(db, {
-      to: [request.ownerId],
+      to,
       actorId: null,
       kind: "SALES_FOLLOW_UP",
       title: `Follow up with ${request.client.name}`,
