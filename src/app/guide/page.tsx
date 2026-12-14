@@ -44,6 +44,13 @@ const guides = [
     text: "Upload your videos, copy the prompt, and Claude posts the report on the property, with its verdict on the board.",
     size: "A three-minute read",
   },
+  {
+    href: "/guide/meeting-feedback",
+    title: "Meeting feedback with Claude",
+    team: "Acquisition and sales",
+    text: "After every meeting: your notes to Claude, checked, and posted as meeting feedback on the right page — with a prompt for each side and what good feedback holds.",
+    size: "A five-minute read",
+  },
 ];
 
 /** The guides (doc §2.11): choose one. For anyone signed in. */

@@ -317,6 +317,22 @@ owner sends them.* Headings left empty are left out. A posted template is kept a
 update's text, each answer under its heading, so it is edited like any update; in the feed
 it carries its kind as a coloured label and "Meeting on 3 Oct", with the headings in bold.
 
+**Meeting feedback is written with Claude** (the owner, 2026-12-14: "a guideline on writing
+meetings feedback … acquisition side and sales side … they must use Claude and the OS connector"). The
+guide *Meeting feedback with Claude* at /guide/meeting-feedback, on the Guides page, walks the team
+through it: notes into a new Claude chat with the prompt for their side, Claude finds the property,
+provider, contractor, client or sales request in OS, shows the feedback under the four headings, and
+posts it as Meeting feedback only on a yes — then offers tasks for our next steps. Below the steps,
+the full guideline, heading by heading with a whole example for each side and a checklist before
+posting — what a good feedback holds: on the **acquisition side** (what can we buy, on what terms, what next —
+inventory, rates, terms, contract, new facts about the property, competition) and on the **sales
+side** (what the client needs, how likely they are to buy, what we send next — need, location,
+budget, standards, extras, timing and competition), with the rules both share: the same day, numbers
+as said, agreed kept apart from discussed, every next step with an owner and a date, the writer's
+impression, and never our buying rates, margins or other clients on a client's page. Claude is told
+the same: its instructions and its posting tool name the four headings, so its feedback reads like
+one written in the form.
+
 **Not built yet: emails in the feed.** The plan is for the emails exchanged with a
 property's or a client's contacts to appear in the same feed, as on monday.com. It needs the
 Gmail link (Gmail API with read access, set up by Till — `docs/todos.md`), which is not in
@@ -6898,6 +6914,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.11 Welcome to We Lodge OS | **Built** (2026-11-19) | /guide/welcome, first on the Guides page: what OS is, monday.com view only, the daily habit, how people are told, where things live, five house rules |
 | §2.11 Accommodation team guide | **Built** (2026-12-01) | /guide/accommodation, on the Guides page, for the Los Angeles accommodation team's onboarding: where each part of the work goes (scouting, visits, photos, providers and updates, quotations), the properties board's groups, scouting step by step, site visit reports and their verdicts, the Media tab, quotations, connecting Claude with what to ask it and a prompt to copy, and handing over to the back office, who contract |
 | §2.11 Operations guide | **Built** (2026-11-30) | /guide/operations, on the Guides page: seventeen sections from the Operations tab to room status on the stock sheet, the life of a stay, fifteen I'm stuck answers, search; contents down the side, Jump to on a phone, quick links; How this works on every Operations view opens its section. Not yet: screenshots |
+| §2.11 Meeting feedback with Claude | **Built** (2026-12-14) | /guide/meeting-feedback, on the Guides page: where feedback is posted, connecting OS to Claude, six steps (Claude looks up, shows the feedback, posts only on a yes, offers tasks), a prompt to copy for the acquisition side and one for the sales side, the basics for every meeting, the acquisition side and the sales side heading by heading each with a whole example, and a checklist before posting (the owner's shared guideline, 2026-12-14); Claude's instructions and post_update name the four Meeting feedback headings |
 | §2.11 Site visit reports with Claude | **Built** (2026-11-26) | /guide/site-visits, on the Guides page: where a report shows (property, provider, verdict badge on the board), connecting OS to Claude, a new chat per report and uploading the videos (how to film is left to the visitor, the owner 2026-11-26), six steps (Claude looks up, shows the report, posts only on a yes), a prompt to copy with a Copy button, the four verdicts, what a report holds, changing a report |
 | §2.3 Event team | **Built** | Project lead and accommodation managers per event, in its settings; shown on its page. They receive each new sales request's Sourcing task and its notice |
 | §3.1 Property | **Built** | Name, type, address, city, country, coordinates, stars, website, phone, notes, stated total |

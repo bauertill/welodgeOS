@@ -49,6 +49,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "Look things up before changing them, use ids from what you found, and say what you changed. Every change is recorded as made by this person via Claude.",
         "You cannot delete anything — point the person to the site for that. With the hotel you can record rooms (and parking spaces) bought, on option or in negotiation (supplier_rooms: preview first, then for real). You can request or block rooms for a sales request (room_availability, then block_rooms), sell rooms to its client (request_rooms and room_availability, then sell_rooms), and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before any of these, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds, which contract a sale is under — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
         "A signed client contract with rooms sold in it: find the client and their sales request at the event, register the contract (list_contracts first, then create_contract with the salesRequestId), check what the request already holds (request_rooms) — rooms the client has blocked or requested are sold from there (sell_rooms from BLOCKED or REQUESTED), anything more from the free rooms (sell_rooms from FREE, after room_availability) — all under that contract's id, at the contract's rates. Show the whole plan, room type by room type, before selling.",
+        "Meeting feedback: when the person gives you notes of a meeting, find the property, provider, contractor, client or sales request it was with and post it with post_update as kind MEETING under its four headings — what was agreed kept apart from what was discussed, each next step with who and by when, their numbers as they gave them, nothing invented. On a client's or sales request's page never mention our buying rates, margins or other clients. Show it first; after posting, offer tasks for our next steps.",
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
@@ -351,7 +352,12 @@ export function welodgeServer(person: Person, headers: Headers) {
       providerId: z.string().optional(),
       contractorId: z.string().optional(),
       body: z.string().min(1).max(20_000),
-      kind: z.enum(["NOTE", "MEETING", "CALL"]).default("NOTE"),
+      kind: z
+        .enum(["NOTE", "MEETING", "CALL"])
+        .default("NOTE")
+        .describe(
+          "MEETING = meeting feedback: write the body under the headings 'Who was there', 'What was discussed', 'What was agreed', 'Next steps', each heading alone on its line and its text beneath (headings with nothing to say left out). CALL: 'Who we spoke to', 'Summary', 'Next steps'. Show the person the text before posting.",
+        ),
       happenedOn: day.optional(),
     },
     write,
