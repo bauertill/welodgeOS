@@ -14,7 +14,8 @@ export function OpenEventLink({ eventId, className, onClick, children }: { event
   const me = api.user.me.useQuery(undefined, { staleTime: 60_000 });
   return (
     <Link
-      href={eventHref(eventId, me.data?.eventStartTab)}
+      // The Position tab is for management only: anyone else starts on Properties.
+      href={eventHref(eventId, me.data?.eventStartTab === "position" && !me.data.seesPosition ? null : me.data?.eventStartTab)}
       onClick={() => {
         markEventOpened(eventId);
         onClick?.();

@@ -5019,6 +5019,23 @@ waits for a yes.
 
 ## 5. Reporting and derived views
 
+**The Position tab is for management only** (the owner, 2026-12-14: "this should be hidden from
+the team, only Ami, Volki, Brandon and Raphael should see it"). Those four are marked as seeing
+it; for anyone else the tab is not shown, its address shows nothing, a start tab set to it opens
+on Properties instead, and its exposure, money and per-client figures are refused. The headline
+counts and *what we can still offer* (§5.3) stay open to the team where they show elsewhere —
+the Properties tab, the stock sheet, Claude's *event position*. There is no screen yet to give
+it to someone else: that is a change to the system.
+
+**By client** (the owner, 2026-12-14: "add per-client margin and nights … now per project only").
+On the Position tab, beneath *Money*, a row per client with nights at the event (and for the
+property chosen at the top): room-nights **sold** — how many of them bought, how many short —
+and **blocked**; the **revenue** of the nights sold; the **realised margin** on nights both bought
+and sold, with its share of what those nights bring in; and the **pipeline margin** on nights
+sold but not bought yet, never added to the realised (§7). Margins across currencies follow §7:
+the contract's locked rate, else today's. Sold nights with no buying or selling price are
+counted, not guessed. The client's name opens their page. The busiest client first.
+
 ### 5.1 Position per property/category/night
 
 For any `(property, category, date)`: counts by acquisition state, counts by hard-hold
@@ -7112,6 +7129,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.7 Undo | **Built** | Restores a ledger entry's nights to their exact prior fields; refused while anything later still in force has touched the same nights. Undoing the latest change and then the one before works; an entry can be undone once, and then shows as Undone |
 | §4.8 Bulk operations | **Built** | Every required action except shift-dates (Phase 3) and split/merge as one act (open question 3) |
 | §4.9 General audit trail | **Built** | Scouting status, contract status, and property/client/event edits — no undo, and no field-level diff of nested categories/contacts |
+| §5 Position tab management-only; by client | **Built** (2026-12-14) | Only Ami, Volki, Brandon and Raphael see the tab (seesPosition); per-client sold/bought/short/blocked nights, revenue, realised % and pipeline margin |
 | §5.1 Position per night | **Built** | Counts by state, request pressure, and net short/long |
 | §5.2 Exposure report | **Built** | Short, long and deadline exposure, valued per currency |
 | §5.3 Availability | **Built** | The conservative figure is the headline on both the Position and Properties tabs; the optimistic one only shows as a note when it differs |

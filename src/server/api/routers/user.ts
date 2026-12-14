@@ -36,6 +36,7 @@ function withStatus<
 const profileSelect = {
   id: true,
   admin: true,
+  seesPosition: true,
   name: true,
   email: true,
   image: true,
