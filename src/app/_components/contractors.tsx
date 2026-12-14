@@ -3,7 +3,7 @@
 import type { ContractorKind } from "generated/prisma";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { Combobox } from "~/app/_components/combobox";
 import { Button, Field, Fieldset, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
@@ -173,7 +173,7 @@ type Contractor = NonNullable<RouterOutputs["contractor"]["byId"]>;
 type ContactDraft = { name: string; role: string; email: string; phone: string };
 
 /** A contractor's own details: what it does, how to reach it, its contacts and contracting details. */
-export function ContractorForm({ contractor }: { contractor: Contractor }) {
+export function ContractorForm({ contractor, onSaved }: { contractor: Contractor; onSaved?: () => void }) {
   const router = useRouter();
   const [draft, setDraft] = useState({
     name: contractor.name,
@@ -199,6 +199,7 @@ export function ContractorForm({ contractor }: { contractor: Contractor }) {
     onSuccess: () => {
       setSaved(true);
       router.refresh();
+      onSaved?.();
     },
   });
   const remove = api.contractor.remove.useMutation({ onSuccess: ({ eventId }) => router.push(`/events/${eventId}/contractors`) });
@@ -421,5 +422,100 @@ export function PropertyContractors({ propertyId }: { propertyId: string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function SideCard({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="border-ink-200/60 rounded-xl border bg-white p-5">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-ink-900 text-[15px] font-medium">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The right-hand column of a contractor's page, as on a provider's (the owner, 2026-12-14: "change
+ * contractor page like property or client page"): its contacts, the properties it serves and its
+ * details, read at a glance — Edit opens the form in a popup.
+ */
+export function ContractorAside({ contractor }: { contractor: Contractor }) {
+  const [editing, setEditing] = useState(false);
+  const edit = (
+    <button type="button" onClick={() => setEditing(true)} className="text-brand-700 text-[13px] font-light hover:underline">
+      Edit
+    </button>
+  );
+  const filled = contractingFields.filter((field) => contractor[field.key]);
+  const row = (label: string, value: React.ReactNode) => (
+    <div className="flex gap-3">
+      <dt className="text-ink-500 w-28 shrink-0">{label}</dt>
+      <dd className="min-w-0 break-words">{value}</dd>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <SideCard title="Contacts" action={edit}>
+        {contractor.contacts.length === 0 && !contractor.email && !contractor.phone ? (
+          <p className="text-ink-500 text-sm font-light">None yet — Edit to add who we speak to at {contractor.name}.</p>
+        ) : (
+          <ul className="space-y-3">
+            {(contractor.email || contractor.phone) && (
+              <li className="text-sm font-light">
+                <span className="text-ink-900 font-medium">General</span>
+                {contractor.email && (
+                  <a href={`mailto:${contractor.email}`} className="text-brand-700 block text-xs">
+                    {contractor.email}
+                  </a>
+                )}
+                {contractor.phone && <span className="text-ink-500 block text-xs">{contractor.phone}</span>}
+              </li>
+            )}
+            {contractor.contacts.map((contact) => (
+              <li key={contact.id} className="text-sm font-light">
+                <span className="text-ink-900 font-medium">{contact.name}</span>
+                {contact.role && <span className="text-ink-500 block text-xs">{contact.role}</span>}
+                {contact.email && (
+                  <a href={`mailto:${contact.email}`} className="text-brand-700 block text-xs">
+                    {contact.email}
+                  </a>
+                )}
+                {contact.phone && <span className="text-ink-500 block text-xs">{contact.phone}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </SideCard>
+
+      <SideCard title="Properties it serves">
+        <ContractorProperties contractor={contractor} />
+      </SideCard>
+
+      <SideCard title="Details" action={edit}>
+        <dl className="space-y-2 text-sm font-light">
+          {row("What it does", contractorWhat(contractor))}
+          {contractor.website &&
+            row(
+              "Website",
+              <a href={/^https?:\/\//i.test(contractor.website) ? contractor.website : `https://${contractor.website}`} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                {contractor.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+              </a>,
+            )}
+          {contractor.notes && row("Notes", <span className="whitespace-pre-line">{contractor.notes}</span>)}
+          {filled.map((field) => (
+            <Fragment key={field.key}>{row(field.label, contractor[field.key])}</Fragment>
+          ))}
+        </dl>
+      </SideCard>
+
+      {editing && (
+        <Popup title={`Edit ${contractor.name}`} size="large" onClose={() => setEditing(false)}>
+          <ContractorForm contractor={contractor} onSaved={() => setEditing(false)} />
+        </Popup>
+      )}
+    </div>
   );
 }

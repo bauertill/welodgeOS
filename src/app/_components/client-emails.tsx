@@ -22,6 +22,7 @@ export function ClientEmails({
   clientId,
   propertyId,
   providerId,
+  contractorId,
   contacts,
 }: {
   salesRequestId?: string;
@@ -30,6 +31,8 @@ export function ClientEmails({
   propertyId?: string;
   /** A provider's emails — its contacts' and its properties'. */
   providerId?: string;
+  /** A contractor's emails — its contacts', general and contracts email (§3.11, 2026-12-14). */
+  contractorId?: string;
   contacts?: { id: string; name: string; email: string | null }[];
 }) {
   const utils = api.useUtils();
@@ -38,9 +41,10 @@ export function ClientEmails({
   const byClient = api.email.forClient.useQuery({ clientId: clientId ?? "", contactId: contactId || undefined }, { enabled: Boolean(clientId) });
   const byProperty = api.email.forProperty.useQuery({ propertyId: propertyId ?? "", contactId: contactId || undefined }, { enabled: Boolean(propertyId) });
   const byProvider = api.email.forProvider.useQuery({ providerId: providerId ?? "" }, { enabled: Boolean(providerId) });
-  const emails = salesRequestId ? byRequest : propertyId ? byProperty : providerId ? byProvider : byClient;
-  const whose = propertyId ? "the property's contacts" : providerId ? "the provider's and its properties' contacts" : "the client's contacts";
-  const choosing = Boolean(clientId ?? propertyId);
+  const byContractor = api.email.forContractor.useQuery({ contractorId: contractorId ?? "", contactId: contactId || undefined }, { enabled: Boolean(contractorId) });
+  const emails = salesRequestId ? byRequest : propertyId ? byProperty : providerId ? byProvider : contractorId ? byContractor : byClient;
+  const whose = propertyId ? "the property's contacts" : providerId ? "the provider's and its properties' contacts" : contractorId ? "the contractor's contacts" : "the client's contacts";
+  const choosing = Boolean(clientId ?? propertyId ?? contractorId);
   const connected = api.email.connectedCount.useQuery();
   const refresh = api.email.refresh.useMutation({ onSettled: () => void utils.email.invalidate() });
   // Once per opening: fetch what is new since the last sync.

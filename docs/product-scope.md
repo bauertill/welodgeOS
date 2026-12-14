@@ -2358,7 +2358,11 @@ events (the first version, global like a client, lasted a morning with none made
 company working on two events is two contractors, one on each; its name is unique within an
 event. Older links to a contractor open it on its event.
 
-Each contractor's page holds:
+Each contractor's page holds — laid out like a provider's page (the owner, 2026-12-14: "like
+property or client page so that we can see the recent email exchanges or updates meeting summary
+or leave comments"): **meeting notes and updates first, then emails**, quotes, contracts and
+payments, tasks, and files and links on the left; its **contacts, the properties it serves and its
+details on the right**, with *Edit* opening the full form in a popup:
 
 - **Its details** — name, what it does (and more about it in words), email, phone, website,
   notes; its **contacts** (name, role, email, phone); and its **contracting details** (the
@@ -2392,7 +2396,12 @@ Each contractor's page holds:
   It carries no room-nights.
 - **Tasks** about it (a task's *About* can now name a contractor, §2.8 — the picker shows the
   chosen event's contractors, and choosing one fills in its event), with *+ Add task*.
-- **Updates** (§2.6), shown on the board's *Other providers* tab too.
+- **Meeting notes and updates** (§2.6) — a note, *Meeting feedback* or *Call summary*, each with
+  replies underneath for comments — shown on the board's *Other providers* tab too.
+- **Emails** (§4.10's Gmail emails), newest first: every email in the team's connected mailboxes
+  with its contacts, its general email or its contracts email, with a choice of one contact. A
+  contractor's addresses are brought in as a client's are: a contact added later has their last
+  month brought in at the next sync.
 - Its history.
 
 A contractor is **deleted** only while it has no contract (those are kept); its contacts,
@@ -3217,6 +3226,8 @@ first; everyone sees them):
   marked with its name). A provider's page has **Emails** under its updates: every email with
   its contacts and its properties'. A contact added later has their last month brought in at
   the next sync, as for a client.
+- **Contractors too** (2026-12-14): their contacts', general and contracts emails are brought in
+  the same way and shown on the contractor's page (§3.11).
 - **Claude** (§2.10) can read a request's, a client's, a property's or a provider's emails too.
 - **Writing emails from the system** (monday's *New email*) is not part of this. Replies are
   written in Gmail as today, and appear here once sent.
@@ -6855,7 +6866,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.5 Deployed and reachable | **Built** | https://os.welodge.net, on Vercel with a Neon PostgreSQL database. `master` deploys automatically. `welodge-os.vercel.app` redirects there |
 | §2.5 Staging | **Built** | https://staging.welodge.net, from the `staging` branch, on a branch of the live database that is reset to the live data every night at midnight UTC |
 | §2.6 Updates (was Feedback, 2026-10-01 → 10-06) | **Built** | Feed per property and per client, with `@Name` mentions rendered as a highlight. The author can edit their own post, which then shows when it was edited; earlier wordings are kept but not shown. Each update one line, opened with *Read more*; ten at first, then *Show 10 older*. No deleting. No notification is sent — see §9; on a sales request too, shown on its client's feed (2026-11-10) |
-| §3.11 Contractors | **Built** (2026-11-19) | A Contractors tab per event — each contractor belongs to one event (no menu item since the same day); each with what it does, contacts, contracting details, properties it serves among the event's (shown on the property too), supplier contracts and payments, tasks and updates (board's Other providers tab); quotes (accepted → its contract) and files and links (2026-11-26); Claude can add and fill in contractors, their quotes and links (2026-11-26) |
+| §3.11 Contractors | **Built** (2026-11-19) | A Contractors tab per event — each contractor belongs to one event (no menu item since the same day); each with what it does, contacts, contracting details, properties it serves among the event's (shown on the property too), supplier contracts and payments, tasks and updates (board's Other providers tab); laid out like a provider's page with meeting notes, updates and its emails from connected Gmail first, details on the right edited in a popup (2026-12-14); quotes (accepted → its contract) and files and links (2026-11-26); Claude can add and fill in contractors, their quotes and links (2026-11-26) |
 | §3.13 Reports | **Built** (2026-12-07) | A Reports tab per event: feedback reports from exploring an area, and the event's site visit reports, meeting feedback, call summaries and site inspection feedback shown with them (filter buttons) — title, day, area, who went, the report, files uploaded and links; listed in the order they were put on OS, the last one first (not by the day they are about, 2026-12-08), with a search, read in a popup, added and edited in a popup, in the event's Log; posted and corrected through Claude too, a link opening the report (`?report=`) |
 | §3.14 Documents on a property | **Built** (2026-12-10) | A Documents tab on each property: upload files (up to 100 MB each) or paste links, filed as Our proposals / Their proposals & offers / Property information / Other, with an optional event and note; edit or remove (removing deletes the uploaded file). Claude does not read them yet |
 | §3.12 Site visit reports | **Built** (2026-11-26) | One visit to one or several properties: verdict per place, at a glance, room by room, issues and needs with video times, videos; a Site visits tab on each property and the provider, full-size report in Alex's layout, printable; verdict badge on the properties board; written on the site or posted by Claude. In-OS Claude writer waits on the AI key |

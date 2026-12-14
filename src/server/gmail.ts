@@ -161,6 +161,11 @@ export async function knownAddresses(db: PrismaClient) {
     db.user.findMany({ where: { email: { not: null } }, select: { email: true } }),
   ]);
   const providerEmails = await db.provider.findMany({ where: { contractEmail: { not: null } }, select: { contractEmail: true } });
+  // Contractors' too (the owner, 2026-12-14: "see the recent email exchanges" on a contractor's page).
+  const [contractorContacts, contractors] = await Promise.all([
+    db.contractorContact.findMany({ where: { email: { not: null } }, select: { email: true } }),
+    db.contractor.findMany({ where: { OR: [{ email: { not: null } }, { contractEmail: { not: null } }] }, select: { email: true, contractEmail: true } }),
+  ]);
   const ours = new Set(team.map((user) => user.email!.trim().toLowerCase()));
   return [
     ...new Set(
@@ -170,6 +175,8 @@ export async function knownAddresses(db: PrismaClient) {
         ...providers.map((c) => c.email),
         ...ownAddresses.flatMap((p) => [p.generalEmail, p.contractEmail]),
         ...providerEmails.map((p) => p.contractEmail),
+        ...contractorContacts.map((c) => c.email),
+        ...contractors.flatMap((c) => [c.email, c.contractEmail]),
       ]
         .filter((a): a is string => Boolean(a))
         .map((a) => a.trim().toLowerCase()),
