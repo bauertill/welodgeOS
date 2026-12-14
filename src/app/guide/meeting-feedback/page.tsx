@@ -101,42 +101,54 @@ export default async function MeetingFeedbackGuidePage() {
         </div>
       </Section>
 
-      {/* What good looks like */}
-      <Section number={5} title="What a good feedback holds" icon="M9 12l2 2 4-4M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z">
+      {/* The basics */}
+      <Section number={5} title="The basics for every meeting" icon="M9 12l2 2 4-4M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z">
         <p>
-          Every feedback has four headings: <strong className="text-ink-900 font-medium">Who was there</strong>, <strong className="text-ink-900 font-medium">What was discussed</strong>,{" "}
+          Write for a colleague who was not there and has to act on it tomorrow. Facts and numbers first, opinion clearly marked as yours. Every feedback has four
+          headings: <strong className="text-ink-900 font-medium">Who was there</strong>, <strong className="text-ink-900 font-medium">What was discussed</strong>,{" "}
           <strong className="text-ink-900 font-medium">What was agreed</strong> and <strong className="text-ink-900 font-medium">Next steps</strong>. Claude asks you for
-          anything important that is missing from your notes. This is what to have in them.
+          anything important missing from your notes.
         </p>
-        <div className="grid gap-4 md:grid-cols-2">
-          <Side title="Acquisition side" question="What can we buy, on what terms, and what happens next?" items={acquisitionItems} />
-          <Side title="Sales side" question="What does the client need, how likely are they to buy, and what do we send next?" items={salesItems} />
-        </div>
         <ul className="space-y-2.5">
-          <Rule ok>
-            <strong className="text-ink-900 font-medium">Same day.</strong> Numbers and dates get mixed up within a day or two.
-          </Rule>
-          <Rule ok>
-            <strong className="text-ink-900 font-medium">Numbers exactly as said:</strong> rooms, nights, dates, rates with their currency, deposit %. Say
-            &ldquo;they said&rdquo; when it isn&apos;t confirmed in writing.
-          </Rule>
-          <Rule ok>
-            <strong className="text-ink-900 font-medium">Keep discussed and agreed apart.</strong> Agreed is only what both sides said yes to. Nothing agreed? Say so.
-          </Rule>
-          <Rule ok>
-            <strong className="text-ink-900 font-medium">Every next step has an owner and a date.</strong> Ask Claude to make our own next steps into tasks.
-          </Rule>
-          <Rule ok>
-            <strong className="text-ink-900 font-medium">Add your impression:</strong> how keen they are, any risk or red flag. Claude puts it under What was discussed,
-            starting &ldquo;My impression:&rdquo;.
-          </Rule>
+          {basics.map(([title, text]) => (
+            <Rule key={title} ok>
+              <strong className="text-ink-900 font-medium">{title}</strong> {text}
+            </Rule>
+          ))}
           <Rule>
-            <strong className="text-ink-900 font-medium">Let Claude fill gaps.</strong> If it writes something that wasn&apos;t said, tell it to take it out before you
-            confirm.
+            <strong className="text-ink-900 font-medium">Paste a full transcript as the feedback,</strong> write in shorthand only you understand, or put buying rates and
+            margins on a client&apos;s page. If Claude writes something that wasn&apos;t said, tell it to take it out before you confirm.
           </Rule>
-          <Rule>
-            <strong className="text-ink-900 font-medium">Put buying rates or margins on a client&apos;s page</strong>, or name other clients there.
-          </Rule>
+        </ul>
+        <p>Keep it short: a good feedback is usually 10 to 20 lines.</p>
+      </Section>
+
+      <SideSection
+        number={6}
+        title="Acquisition side — hotels, landlords, providers and contractors"
+        question="What can we buy, on what terms, and what happens next?"
+        headings={acquisitionHeadings}
+        example={acquisitionExample}
+      />
+
+      <SideSection
+        number={7}
+        title="Sales side — clients"
+        question="What does the client need, how likely are they to buy from us, and what do we send them next?"
+        headings={salesHeadings}
+        example={salesExample}
+        warning="On a client's page, never mention what we pay a hotel, our margin or other clients' names."
+      />
+
+      {/* Checklist */}
+      <Section number={8} title="Checklist before you say “yes, post it”" icon="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01">
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {checklist.map((item) => (
+            <li key={item} className="flex gap-3 rounded-xl bg-white p-3.5">
+              <span className="border-brand-400 mt-0.5 h-4 w-4 shrink-0 rounded border-2" aria-hidden />
+              <span>{item}</span>
+            </li>
+          ))}
         </ul>
         <p>
           To correct a feedback later, ask Claude, or press <strong className="text-ink-900 font-medium">Edit</strong> on it in OS. Claude can&apos;t delete anything.
@@ -214,42 +226,172 @@ Show me the feedback before you post it, then offer to make tasks for our next s
 My notes:
 [paste here]`;
 
-const acquisitionItems: [string, string][] = [
-  ["Who was there", "Their names and roles, and who decides on price and the contract."],
-  ["Inventory", "How many rooms or units, which room types, which dates; firm or “could be”."],
-  ["Rates", "Per room type and period, currency, taxes and fees, breakfast, parking."],
-  ["Terms", "Minimum stay, release dates, deposit %, payment schedule, cancellation, guarantees."],
-  ["Contract", "Their template or ours, who signs, the legal entity."],
-  ["New facts", "Renovations, closed floors, works nearby, other groups in house."],
-  ["Competition", "Other agencies, federations or broadcasters after the same rooms."],
-  ["Agreed and next", "Rooms held, an option and its expiry, a quotation to send; who does what by when."],
+const basics: [string, string][] = [
+  ["Same day.", "Details fade fast; numbers and dates get mixed up within a day or two."],
+  ["Who was there:", "names and job titles on their side, and who from We Lodge. Ask Claude to tag colleagues with @ so they are notified."],
+  ["Numbers exactly as said:", "rooms, nights, dates, rates with currency, deposit percentages, deadlines. Write “they said” when it is not yet confirmed in writing."],
+  ["Separate discussed from agreed.", "“Discussed” is what came up; “agreed” is only what both sides said yes to. If nothing was agreed, write “Nothing agreed yet”."],
+  ["Next steps with an owner and a date:", "who does what by when, on our side and theirs. A next step for us should also become a task — Claude offers to make them."],
+  ["Your read of it:", "mood, how keen they are, any risk or red flag — under What was discussed, starting with “My impression:”."],
+  ["Attach what you got:", "presentations, rate sheets or photos go into the property's or client's files, with a link in the feedback."],
 ];
 
-const salesItems: [string, string][] = [
-  ["Who was there", "Their names and roles, and who decides and who signs."],
-  ["Their need", "People, rooms, room types, accessible rooms, arrival and departure, how sure."],
-  ["Location", "Venues they must be near, preferred area, transport."],
-  ["Budget", "Per night or in total, and what it must include."],
-  ["Standards", "Hotel category, apartments or not, safety or accreditation needs."],
-  ["Extras", "Transfers, meeting rooms, catering, other services."],
-  ["Timing and competition", "When they decide, approval steps, other offers they have."],
-  ["Agreed and next", "A proposal to send, rooms to block until when; who does what by when; the request's new stage."],
+type Heading = { heading: string; points: [string | null, string][] };
+
+const acquisitionHeadings: Heading[] = [
+  {
+    heading: "Who was there",
+    points: [
+      [null, "Their names and roles (GM, director of sales, revenue manager, owner, agent) and who decides on price and contract."],
+      [null, "Who from We Lodge."],
+    ],
+  },
+  {
+    heading: "What was discussed",
+    points: [
+      ["Inventory:", "how many rooms or units, which room types, which dates, and whether that is firm or “could be”."],
+      ["Rates:", "per room type and period, currency, taxes and fees included or not, breakfast, parking."],
+      ["Minimum stay and release:", "minimum nights, release or attrition dates, cut-off for names."],
+      ["Payment and cancellation:", "deposit %, payment schedule, cancellation terms, guarantees they ask for."],
+      ["Contract:", "their template or ours, who signs, legal entity."],
+      ["Property facts we did not have:", "renovations, closed floors, construction nearby, competing groups in house."],
+      ["Competition:", "other agencies, federations or broadcasters asking for the same rooms."],
+      ["My impression:", "how flexible they seem, risks, and how they compare with similar properties."],
+    ],
+  },
+  { heading: "What was agreed", points: [[null, "Only firm points: rooms held, rates confirmed, an option and its expiry date, a quote to be sent."]] },
+  {
+    heading: "Next steps",
+    points: [
+      ["Ours:", "send a draft contract, a rooming plan, a site visit."],
+      ["Theirs:", "send the quotation, confirm availability, get owner approval — each with a date."],
+    ],
+  },
 ];
 
-function Side({ title, question, items }: { title: string; question: string; items: [string, string][] }) {
+const salesHeadings: Heading[] = [
+  {
+    heading: "Who was there",
+    points: [
+      [null, "Their names and roles, and who decides and who signs (travel manager, procurement, finance)."],
+      [null, "Who from We Lodge."],
+    ],
+  },
+  {
+    heading: "What was discussed",
+    points: [
+      ["Their need:", "event, number of people and rooms, room types (single or twin, accessible rooms), arrival and departure dates, and how sure those numbers are."],
+      ["Location:", "venues they must be near, the area they prefer, transport needs."],
+      ["Budget:", "a rate per night or a total, and what it must include (breakfast, taxes, parking)."],
+      ["Standards:", "hotel category, apartments acceptable or not, safety or accreditation requirements."],
+      ["Extras:", "transfers, meeting rooms, catering or other services we could offer."],
+      ["Timing:", "when they decide, budget approval steps, deadlines on their side."],
+      ["Competition:", "other agencies or direct offers from hotels they are looking at."],
+      ["My impression:", "how likely they are to buy, price-sensitive or not, any risk."],
+    ],
+  },
+  { heading: "What was agreed", points: [[null, "Firm points only: a proposal to be sent, rooms to block and until when, rates accepted, a contract to draft."]] },
+  {
+    heading: "Next steps",
+    points: [
+      ["Ours:", "send the proposal, block rooms, arrange a site visit."],
+      ["Theirs:", "confirm numbers, internal approval — each with a date."],
+      [null, "Move the sales request to its new stage if the meeting changed it (for example Specify → Proposal sent)."],
+    ],
+  },
+];
+
+const acquisitionExample = `Who was there
+Their director of sales and revenue manager; two of us from acquisitions.
+
+What was discussed
+They can give 60 rooms (40 kings, 20 doubles) for 10–30 July 2028.
+Rates quoted: USD 420 king, USD 450 double, per night, taxes extra, no breakfast.
+Minimum stay 5 nights; release 60 days before arrival.
+30% deposit on signing, 70% 90 days before arrival; non-refundable after that.
+A federation is asking for the same dates.
+My impression: keen to sign early, flexible on the deposit, not on the release date.
+
+What was agreed
+They hold the 60 rooms as an option until 15 January.
+
+Next steps
+They send the written quotation by Friday.
+We send our contract draft by 10 January (task created).`;
+
+const salesExample = `Who was there
+Their head of travel and a procurement manager; our account manager and I.
+
+What was discussed
+About 120 people, 80 rooms (60 single, 20 twin), arriving 12 July, leaving 1 August 2028.
+Must be within 20 minutes of the main venue; apartments fine for staff, not for athletes.
+Budget around USD 350 per room per night, breakfast included.
+They decide by end of February; finance has to approve above USD 500k.
+They also have an offer from another agency.
+My impression: serious, price matters more than location.
+
+What was agreed
+We send a proposal with two hotel options by 20 January.
+
+Next steps
+We block 80 rooms for them until 31 January (done).
+They confirm final numbers by 15 February.`;
+
+const checklist = [
+  "Posted on the right page (property, provider, contractor, sales request or client)",
+  "Names and roles on both sides; colleagues tagged with @",
+  "Every number has its unit, currency and dates",
+  "Discussed and agreed kept apart",
+  "Each next step has an owner and a date, and our own are tasks",
+  "My impression added",
+  "Files saved and linked",
+  "On a client's page: no buying rates, margins or other clients",
+];
+
+/** One side's feedback: what goes under each heading, and a whole example. */
+function SideSection({
+  number,
+  title,
+  question,
+  headings,
+  example,
+  warning,
+}: {
+  number: number;
+  title: string;
+  question: string;
+  headings: Heading[];
+  example: string;
+  warning?: string;
+}) {
   return (
-    <div className="rounded-xl bg-white p-5">
-      <p className="text-ink-900 text-[16px] font-semibold">{title}</p>
-      <p className="text-brand-700 mt-0.5 text-[13px]">{question}</p>
-      <dl className="mt-3 space-y-2 text-[13px]">
-        {items.map(([term, text]) => (
-          <div key={term}>
-            <dt className="text-ink-900 font-medium">{term}</dt>
-            <dd className="text-ink-700 font-light">{text}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <Section number={number} title={title} icon="M17 20h5v-2a4 4 0 0 0-5-3.9M9 20H4v-2a4 4 0 0 1 5-3.9m8-6.1a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z">
+      <p>
+        The feedback answers one question: <strong className="text-ink-900 font-medium">{question}</strong>
+      </p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-3">
+          {headings.map((one) => (
+            <div key={one.heading} className="rounded-xl bg-white p-4">
+              <p className="text-ink-900 font-semibold">{one.heading}</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px]">
+                {one.points.map(([lead, text]) => (
+                  <li key={text}>
+                    {lead && <strong className="text-ink-900 font-medium">{lead} </strong>}
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="rounded-xl bg-white p-4">
+          <p className="text-ink-500 text-[10px] font-medium tracking-wider uppercase">Example</p>
+          <pre className="text-ink-900 mt-2 font-sans text-[13px] leading-relaxed whitespace-pre-wrap">{example}</pre>
+        </div>
+      </div>
+      {warning && <Note>{warning}</Note>}
+    </Section>
   );
 }
 
