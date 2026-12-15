@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { distanceKm, measuredPlaces } from "~/lib/scouting";
+
 import { env } from "~/env";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 
@@ -25,6 +27,9 @@ const MODES = ["BICYCLE", "DRIVE", "TRANSIT"] as const;
 type Mode = (typeof MODES)[number] | "WALK";
 
 export type Leg = { seconds: number; metres: number } | null;
+
+/** How many places a property's travel times are asked for, nearest first. */
+export const TRAVEL_PLACES = 10;
 
 export type TravelToPlace = {
   placeId: string;
@@ -260,19 +265,30 @@ export const travelRouter = createTRPCRouter({
         select: { latitude: true, longitude: true },
       });
 
-      const places = await ctx.db.placeOfInterest.findMany({
+      const all = await ctx.db.placeOfInterest.findMany({
         where: { eventId: input.eventId },
-        select: { id: true, latitude: true, longitude: true },
+        select: { id: true, latitude: true, longitude: true, category: true, layerId: true, layer: { select: { measured: true } } },
         orderBy: [{ category: "asc" }, { name: "asc" }],
       });
 
       if (
         property.latitude === null ||
         property.longitude === null ||
-        places.length === 0
+        all.length === 0
       ) {
         return [];
       }
+
+      // Only the places that matter, nearest first, and a handful of them (the team, 2026-12-15:
+      // "this list is simply too long" — every point of an imported map was listed, and Google
+      // answers none when asked for hundreds): the places distances are measured to (§3.7),
+      // plus airports and stations on no layer, the nearest TRAVEL_PLACES by straight line.
+      const origin = { latitude: property.latitude, longitude: property.longitude };
+      const measured = new Set(measuredPlaces(all).map((place) => place.id));
+      const places = all
+        .filter((place) => measured.has(place.id) || (!place.layerId && (place.category === "AIRPORT" || place.category === "TRAIN_STATION")))
+        .sort((a, b) => distanceKm(origin, a) - distanceKm(origin, b))
+        .slice(0, TRAVEL_PLACES);
 
       const key = env.GOOGLE_MAPS_SERVER_KEY;
       if (!key) {
@@ -286,7 +302,7 @@ export const travelRouter = createTRPCRouter({
         }));
       }
 
-      const from = { latitude: property.latitude, longitude: property.longitude };
+      const from = origin;
       const destinations = places.map((place) => ({
         latitude: place.latitude,
         longitude: place.longitude,

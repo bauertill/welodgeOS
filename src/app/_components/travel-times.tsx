@@ -71,11 +71,20 @@ export function TravelTimes({
     );
   }
 
+  // Only the places travel times were asked for — the nearest that matter (doc §3.8), in
+  // Google's order of a car ride, the closest first.
   const byPlace = new Map(travel.data.map((row) => [row.placeId, row]));
+  const shown = places
+    .filter((place) => byPlace.has(place.id))
+    .sort((a, b) => (byPlace.get(a.id)?.car?.seconds ?? Infinity) - (byPlace.get(b.id)?.car?.seconds ?? Infinity));
+  const left = places.length - shown.length;
 
   return (
     <div className="space-y-3">
-      {places.map((place) => {
+      {shown.length === 0 && (
+        <p className="text-ink-500 text-xs font-light">Add the property&apos;s coordinates and travel times to the venues appear here.</p>
+      )}
+      {shown.map((place) => {
         const legs = byPlace.get(place.id);
         const modes = [
           { label: "Bike", leg: legs?.bike ?? null },
@@ -123,6 +132,8 @@ export function TravelTimes({
       <p className="text-ink-500 text-[10px] font-light">
         Google&rsquo;s estimate for an ordinary weekday morning. Car times
         ignore live traffic.
+        {left > 0 &&
+          ` The nearest venues, stations, airports and places on layers measured to; ${left} other ${left === 1 ? "place is" : "places are"} on the map.`}
       </p>
     </div>
   );
