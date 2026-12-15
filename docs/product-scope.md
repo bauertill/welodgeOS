@@ -5173,7 +5173,10 @@ out sooner and so needs attention sooner.
   Blank nights can still be selected. So that a room type or a whole hotel that is entirely
   blank does not look broken, it says so in words: "nothing secured" beside the room type,
   "Nothing secured for these dates" beside the hotel, and a line across its first room once
-  opened.
+  opened. A room a client has **requested** is not empty, so it shows without *Show empty*,
+  though a request holds nothing and draws nothing (§4.3); the line then says who is asking —
+  "Requested by Hungarian Olympic Committee — nothing secured from the hotel yet" (the team,
+  2026-12-15: "should be empty?? but it's shown").
 - **Rooms can be dragged to renumber them** within their room type (the owner, 2026-12-08:
   "Is there a way to reorder rooms in the inventory? Drag them in different order" — "room
   numbers within a room type" — "we might want room 8 to become room 16"). Each room's label

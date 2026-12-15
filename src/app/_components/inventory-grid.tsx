@@ -865,6 +865,20 @@ export function InventoryGrid({
         .map((category) => category.id),
     ),
   );
+  // A client asking for rooms keeps them on the sheet though nothing is drawn — a request holds
+  // nothing (§4.3) — so the line says who is asking (the team, 2026-12-15: "should be empty??").
+  const askedFor = (slots: { id: string }[]) => {
+    const names = new Set<string>();
+    for (const slot of slots) for (const date of dates) for (const who of cells[`${slot.id}|${dayKey(date)}`]?.requestedBy ?? []) names.add(who.name);
+    return [...names];
+  };
+  const blankWords = (slots: { id: string }[], short: boolean) => {
+    const names = askedFor(slots);
+    if (!names.length) return short ? "Nothing secured for these dates" : "Nothing secured from the supplier, and no client, for these dates.";
+    const who = names.length > 2 ? `${names.slice(0, 2).join(", ")} +${names.length - 2}` : names.join(" and ");
+    return `Requested by ${who} — nothing secured from the hotel yet`;
+  };
+
   // Of those, the ones with nothing drawn at all — not even rooms being
   // negotiated — get the line across their first row; one with a block would
   // have the line written over it.
@@ -1178,7 +1192,10 @@ export function InventoryGrid({
                           {available.data && property.categories.length > 0 && <AvailableTag count={freeInProperty(property)} />}
                           {property.categories.length > 0 && property.categories.every((category) => nothingSecured.has(category.id)) && (
                             <span className="text-ink-500 ml-2 text-[11px] font-light">
-                              Nothing secured for these dates
+                              {blankWords(
+                                property.categories.flatMap((category) => category.slots),
+                                true,
+                              )}
                             </span>
                           )}
                         </button>
@@ -1453,7 +1470,7 @@ export function InventoryGrid({
                                             // Free to run on into the empty space to the right: it is
                                             // the only thing on this row.
                                             <span className="text-ink-500 pointer-events-none absolute top-0 bottom-0 left-[6px] z-[1] flex items-center text-[11px] font-light whitespace-nowrap italic">
-                                              Nothing secured from the supplier, and no client, for these dates.
+                                              {blankWords(category.slots, false)}
                                             </span>
                                           )}
                                           {selected && (
