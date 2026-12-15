@@ -121,12 +121,13 @@ export async function moveRoom(tx: Tx, actorId: string, input: { eventId: string
 export async function contractStock(tx: Tx, contractId: string) {
   const contract = await tx.contract.findUniqueOrThrow({
     where: { id: contractId },
-    select: { id: true, party: true, name: true, notes: true, eventId: true, propertyId: true, currency: true, totalCents: true },
+    select: { id: true, party: true, name: true, notes: true, eventId: true, propertyId: true, currency: true, totalCents: true, alsoCovers: { select: { id: true } } },
   });
   if (contract.party !== "SUPPLIER" || !contract.eventId || !contract.propertyId) return null;
+  // Every property it covers: its own and the same provider's others (doc §7.1).
   const slots = await tx.roomSlot.findMany({
-    where: { category: { propertyId: contract.propertyId } },
-    orderBy: [{ category: { name: "asc" } }, { slotNumber: "asc" }],
+    where: { category: { propertyId: { in: [contract.propertyId, ...contract.alsoCovers.map((property) => property.id)] } } },
+    orderBy: [{ category: { property: { name: "asc" } } }, { category: { name: "asc" } }, { slotNumber: "asc" }],
     select: {
       ...slotSelect,
       roomNights: {
@@ -160,7 +161,9 @@ export async function contractStock(tx: Tx, contractId: string) {
         } else runs.push({ from: day, to: dayKey(addDays(night.date, 1)), nights: 1, client: night.client?.name ?? null, sold: night.salesState === "SOLD" });
       }
       const otherContract = slot.roomNights.filter((night) => night.acquisitionState === "BOUGHT" && night.acquisitionContractId !== contract.id).length;
-      return { id: slot.id, name: roomName(slot), named: named(slot), boughtHere: mine.length, boughtElsewhere: otherContract, open: runs };
+      // Covering several properties, each room says which one it is at (doc §7.1).
+      const name = contract.alsoCovers.length ? `${slot.category.property.name} · ${roomName(slot)}` : roomName(slot);
+      return { id: slot.id, name, named: named(slot), boughtHere: mine.length, boughtElsewhere: otherContract, open: runs };
     });
   const openNights = rooms.reduce((sum, room) => sum + room.open.reduce((s, run) => s + run.nights, 0), 0);
   // A price to start from: the contract's total over the nights of the rooms it names, when that divides evenly.
@@ -175,12 +178,17 @@ export async function buyForContract(
   actorId: string,
   input: { contractId: string; slotIds: string[]; checkIn: Date; checkOut: Date; buyPriceCents: number | null; reason?: string },
 ) {
-  const contract = await tx.contract.findUniqueOrThrow({ where: { id: input.contractId }, select: { party: true, eventId: true, propertyId: true, currency: true, name: true } });
+  const contract = await tx.contract.findUniqueOrThrow({
+    where: { id: input.contractId },
+    select: { party: true, eventId: true, propertyId: true, currency: true, name: true, alsoCovers: { select: { id: true } } },
+  });
   if (contract.party !== "SUPPLIER" || !contract.eventId || !contract.propertyId) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Only a hotel's contract on an event buys rooms on its stock sheet." });
   }
-  const own = await tx.roomSlot.count({ where: { id: { in: input.slotIds }, category: { propertyId: contract.propertyId } } });
-  if (own !== input.slotIds.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Every room has to be at the contract's property." });
+  const own = await tx.roomSlot.count({
+    where: { id: { in: input.slotIds }, category: { propertyId: { in: [contract.propertyId, ...contract.alsoCovers.map((property) => property.id)] } } },
+  });
+  if (own !== input.slotIds.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Every room has to be at a property the contract covers." });
   const outcome = await applyInventoryChange(tx, actorId, {
     eventId: contract.eventId,
     slotIds: input.slotIds,

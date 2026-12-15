@@ -6,7 +6,7 @@ import { FILE_LINK_MESSAGE, isFileLink } from "~/lib/file-link";
 
 import { addDays, parseDay, today } from "~/lib/dates";
 import { formatDate, formatMoney } from "~/lib/format";
-import { cancellableAmount, cancellationKindLabels, type HeldNight, isSettled, missingTerms, paymentAmount, paymentStatusLabels, percent, reminderWords } from "~/lib/finance";
+import { cancellableAmount, coveredIds, cancellationKindLabels, type HeldNight, isSettled, missingTerms, paymentAmount, paymentStatusLabels, percent, reminderWords } from "~/lib/finance";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { moveStage } from "~/server/api/routers/sales";
 import { diffFields, logAudit } from "~/server/audit";
@@ -36,6 +36,8 @@ const person = { select: { id: true, name: true, email: true, image: true } } as
 const contractInclude = {
   event: { select: { id: true, name: true } },
   property: { select: { id: true, name: true } },
+  /** The provider's other properties it also covers, sharing its payments and deadlines (doc §7.1). */
+  alsoCovers: { select: { id: true, name: true }, orderBy: { name: "asc" } },
   client: { select: { id: true, name: true, shortName: true } },
   /** A furniture, cleaning… company, on a supplier contract not with a hotel (doc §3.11). */
   contractor: { select: { id: true, name: true } },
@@ -45,6 +47,26 @@ const contractInclude = {
   owner: person,
   _count: { select: { payments: true, cancellations: true, acquisitionNights: true, salesNights: true } },
 } satisfies Prisma.ContractInclude;
+
+/**
+ * The provider's other properties a supplier contract may also cover: every one given must
+ * share the contract's property's provider (doc §7.1). Returns them, its own left out.
+ */
+async function checkAlsoCovers(tx: Prisma.TransactionClient, propertyId: string | null, ids: string[]) {
+  const wanted = [...new Set(ids)].filter((id) => id !== propertyId);
+  if (wanted.length === 0) return [];
+  if (!propertyId) throw new TRPCError({ code: "BAD_REQUEST", message: "Only a contract with a hotel or landlord can cover more properties." });
+  const main = await tx.property.findUnique({ where: { id: propertyId }, select: { providerId: true } });
+  if (!main?.providerId) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "This property has no provider, so the contract cannot cover others. Set its provider first." });
+  }
+  const others = await tx.property.findMany({ where: { id: { in: wanted } }, select: { id: true, name: true, providerId: true } });
+  const stranger = others.find((other) => other.providerId !== main.providerId);
+  if (others.length !== wanted.length || stranger) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Nothing was changed. ${stranger?.name ?? "A property"} is not with the same provider.` });
+  }
+  return others;
+}
 
 /** Who the contract is with, as a person reads it. */
 const counterparty = (contract: { property: { name: string } | null; client: { name: string } | null; contractor?: { name: string } | null }) =>
@@ -147,7 +169,15 @@ export const financeRouter = createTRPCRouter({
     )
     .query(async ({ ctx, input }) => {
       const contracts = await ctx.db.contract.findMany({
-        where: { eventId: input.eventId, party: input.party, salesRequestId: input.salesRequestId, propertyId: input.propertyId, contractorId: input.contractorId, clientId: input.clientId },
+        where: {
+          eventId: input.eventId,
+          party: input.party,
+          salesRequestId: input.salesRequestId,
+          // A property's contracts include those that cover it alongside another (doc §7.1).
+          ...(input.propertyId && { OR: [{ propertyId: input.propertyId }, { alsoCovers: { some: { id: input.propertyId } } }] }),
+          contractorId: input.contractorId,
+          clientId: input.clientId,
+        },
         orderBy: [{ event: { startDate: "asc" } }, { name: "asc" }],
         include: contractInclude,
       });
@@ -194,10 +224,16 @@ export const financeRouter = createTRPCRouter({
       }
       const entries = await ctx.db.scoutingEntry.findMany({
         where: { eventId: input.eventId },
-        select: { property: { select: { id: true, name: true } } },
+        select: { property: { select: { id: true, name: true, provider: { select: { id: true, name: true } } } } },
         orderBy: { property: { name: "asc" } },
       });
-      return entries.map((entry) => ({ id: entry.property.id, label: entry.property.name, detail: null }));
+      // The provider, so a contract can also cover its other properties (doc §7.1).
+      return entries.map((entry) => ({
+        id: entry.property.id,
+        label: entry.property.name,
+        detail: entry.property.provider?.name ?? null,
+        providerId: entry.property.provider?.id ?? null,
+      }));
     }),
 
   createContract: protectedProcedure
@@ -206,6 +242,8 @@ export const financeRouter = createTRPCRouter({
         party: z.nativeEnum(ContractParty),
         eventId: z.string(),
         propertyId: z.string().optional(),
+        /** The same provider's other properties this contract also covers (doc §7.1). */
+        alsoPropertyIds: z.array(z.string()).max(50).optional(),
         /** A contractor instead of a hotel, on a supplier contract (doc §3.11). */
         contractorId: z.string().optional(),
         clientId: z.string().optional(),
@@ -235,6 +273,7 @@ export const financeRouter = createTRPCRouter({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Only a client contract from a sales request can mark it signed." });
       }
       return ctx.db.$transaction(async (tx) => {
+      const also = input.party === "SUPPLIER" ? await checkAlsoCovers(tx, input.propertyId ?? null, input.alsoPropertyIds ?? []) : [];
       const contract = await tx.contract.create({
         data: {
           party: input.party,
@@ -253,9 +292,15 @@ export const financeRouter = createTRPCRouter({
           paymentInstructions: blank(input.paymentInstructions) ?? (await earlierInstructions(tx, input)),
           ownerId: input.ownerId ?? ctx.session.user.id,
           noCancellationTerms: input.noCancellationTerms ?? false,
+          ...(also.length > 0 && { alsoCovers: { connect: also.map((property) => ({ id: property.id })) } }),
         },
       });
-      await logAudit(tx, { actorId: ctx.session.user.id, entity: "Contract", entityId: contract.id, summary: "Contract added" });
+      await logAudit(tx, {
+        actorId: ctx.session.user.id,
+        entity: "Contract",
+        entityId: contract.id,
+        summary: also.length ? `Contract added, also covering ${also.map((property) => property.name).join(", ")}` : "Contract added",
+      });
       if (input.markRequestSigned) await moveStage(tx, ctx.session.user.id, input.salesRequestId!, "CONTRACTED");
       return contract;
       });
@@ -263,9 +308,32 @@ export const financeRouter = createTRPCRouter({
 
   /** Change a contract's own details; its payments are changed one by one. */
   updateContract: protectedProcedure
-    .input(contractInput.partial().extend({ id: z.string() }))
+    .input(contractInput.partial().extend({ id: z.string(), alsoPropertyIds: z.array(z.string()).max(50).optional() }))
     .mutation(async ({ ctx, input }) => {
-      const before = await ctx.db.contract.findUniqueOrThrow({ where: { id: input.id }, include: { owner: person } });
+      const before = await ctx.db.contract.findUniqueOrThrow({ where: { id: input.id }, include: { owner: person, alsoCovers: { select: { id: true, name: true } } } });
+      if (input.alsoPropertyIds !== undefined) {
+        if (before.party !== "SUPPLIER") throw new TRPCError({ code: "BAD_REQUEST", message: "Only a supplier contract covers properties." });
+        const also = await checkAlsoCovers(ctx.db, before.propertyId, input.alsoPropertyIds);
+        const was = new Set(before.alsoCovers.map((property) => property.id));
+        const now = new Set(also.map((property) => property.id));
+        const added = also.filter((property) => !was.has(property.id));
+        const dropped = before.alsoCovers.filter((property) => !now.has(property.id));
+        if (added.length || dropped.length) {
+          // A property it stops covering keeps no rooms bought under it.
+          if (dropped.length) {
+            const held = await ctx.db.roomNight.count({ where: { acquisitionContractId: before.id, slot: { category: { propertyId: { in: dropped.map((property) => property.id) } } } } });
+            if (held > 0) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: `Nothing was changed. Rooms at ${dropped.map((property) => property.name).join(", ")} are bought under this contract.` });
+            }
+          }
+          await ctx.db.contract.update({ where: { id: before.id }, data: { alsoCovers: { set: also.map((property) => ({ id: property.id })) } } });
+          const words = [
+            added.length ? `now also covers ${added.map((property) => property.name).join(", ")}` : "",
+            dropped.length ? `no longer covers ${dropped.map((property) => property.name).join(", ")}` : "",
+          ].filter(Boolean);
+          await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Contract", entityId: before.id, summary: `Contract ${words.join("; ")}` });
+        }
+      }
       const data: Prisma.ContractUncheckedUpdateInput = {
         ...(input.name !== undefined && { name: input.name }),
         ...(input.documentUrl !== undefined && { documentUrl: blank(input.documentUrl) }),
@@ -580,6 +648,7 @@ export const financeRouter = createTRPCRouter({
               party: true,
               eventId: true,
               propertyId: true,
+              alsoCovers: { select: { id: true } },
               salesRequestId: true,
               event: { select: { id: true, name: true } },
               property: { select: { id: true, name: true } },
@@ -629,7 +698,7 @@ export const financeRouter = createTRPCRouter({
                   eventId: contract.eventId,
                   acquisitionState: "BOUGHT" as const,
                   acquisitionContractId: null,
-                  slot: { category: { propertyId: contract.propertyId } },
+                  slot: { category: { propertyId: { in: coveredIds(contract) } } },
                 }
               : contract.salesRequestId && { salesRequestId: contract.salesRequestId, salesState: "SOLD" as const, salesContractId: null };
           if (!where) return;

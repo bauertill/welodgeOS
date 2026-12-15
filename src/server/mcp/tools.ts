@@ -1255,6 +1255,11 @@ export function welodgeServer(person: Person, headers: Headers) {
       party: z.enum(["SUPPLIER", "CLIENT"]),
       eventId: z.string(),
       propertyId: z.string().optional(),
+      alsoPropertyIds: z
+        .array(z.string())
+        .max(50)
+        .optional()
+        .describe("When one signed contract covers several properties of the same provider (landlord or chain): the others, besides propertyId. They share its payments and deadlines"),
       contractorId: z.string().optional(),
       clientId: z.string().optional(),
       salesRequestId: z.string().optional(),
@@ -1277,6 +1282,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         party: input.party,
         eventId: input.eventId,
         propertyId: input.propertyId,
+        alsoPropertyIds: input.alsoPropertyIds,
         contractorId: input.contractorId,
         clientId: input.clientId,
         salesRequestId: input.salesRequestId,
@@ -1310,9 +1316,10 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "update_contract",
-    "Fill in or correct a contract's own details from its PDF — name, signed date, total, taxes, currency, signed PDF link, notes, where invoices go (payment instructions), account manager. Only what is given changes.",
+    "Fill in or correct a contract's own details from its PDF — name, signed date, total, taxes, currency, signed PDF link, notes, where invoices go (payment instructions), account manager, and which of the provider's other properties it also covers. Only what is given changes.",
     {
       id: z.string(),
+      alsoPropertyIds: z.array(z.string()).max(50).optional().describe("The full list of the same provider's other properties it covers besides its own; [] for none"),
       name: z.string().min(1).max(300).optional(),
       signedOn: day.optional(),
       total: money.nullable().optional(),

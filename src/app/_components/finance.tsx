@@ -611,7 +611,12 @@ export function ContractsList({ eventId }: { eventId: string }) {
                     </Link>
                     <span className="text-ink-500 block text-xs">{partyLabels[contract.party]}</span>
                   </td>
-                  <td className={td}>{contract.property?.name ?? contract.client?.name ?? "—"}</td>
+                  <td className={td}>
+                    {contract.property?.name ?? contract.client?.name ?? "—"}
+                    {contract.alsoCovers.length > 0 && (
+                      <span className="text-ink-500 block text-xs">also {contract.alsoCovers.map((property) => property.name).join(", ")}</span>
+                    )}
+                  </td>
                   <td className={`${td} whitespace-nowrap`}>{money(withTaxes(contract), contract.currency)}</td>
                   <td className={td}>
                     {contract.missing.length ? (
@@ -762,7 +767,14 @@ export function NewContractForm({
   const [total, setTotal] = useState(preset?.totalCents != null ? (preset.totalCents / 100).toFixed(2) : "");
   const [currency, setCurrency] = useState(preset?.currency ?? "USD");
   const [problem, setProblem] = useState<string | null>(null);
+  const [alsoIds, setAlsoIds] = useState<string[]>([]);
   const options = api.finance.counterparties.useQuery({ eventId, party }, { enabled: Boolean(eventId) });
+  // The same provider's other properties on this event, which one signed contract may also cover (doc §7.1).
+  const chosenHotel = party === "SUPPLIER" ? options.data?.find((option) => option.id === withId) : undefined;
+  const siblings =
+    chosenHotel && "providerId" in chosenHotel && chosenHotel.providerId
+      ? (options.data ?? []).filter((option) => "providerId" in option && option.providerId === chosenHotel.providerId && option.id !== withId)
+      : [];
   const create = api.finance.createContract.useMutation({
     onSuccess: (contract) => {
       void utils.finance.invalidate();
@@ -784,7 +796,7 @@ export function NewContractForm({
             party: party === "CONTRACTOR" ? "SUPPLIER" : party,
             eventId,
             ...(party === "SUPPLIER"
-              ? { propertyId: withId }
+              ? { propertyId: withId, alsoPropertyIds: alsoIds.filter((id) => siblings.some((sibling) => sibling.id === id)) }
               : party === "CONTRACTOR"
                 ? { contractorId: withId }
                 : { clientId: withId, salesRequestId: preset?.salesRequestId, markRequestSigned: preset?.markRequestSigned }),
@@ -802,6 +814,7 @@ export function NewContractForm({
             onChange={(value) => {
               setParty(value);
               setWithId("");
+              setAlsoIds([]);
             }}
             options={[
               { value: "SUPPLIER", label: "A hotel" },
@@ -818,11 +831,19 @@ export function NewContractForm({
           <span className="text-ink-700 mb-1.5 block text-[13px] font-medium">{party === "SUPPLIER" ? "Hotel" : party === "CONTRACTOR" ? "Contractor" : "Client"}</span>
           <Combobox
             value={withId}
-            onChange={setWithId}
+            onChange={(id) => {
+              setWithId(id);
+              setAlsoIds([]);
+            }}
             placeholder={eventId ? (party === "SUPPLIER" ? "Choose a hotel on this event" : party === "CONTRACTOR" ? "Choose a contractor — furniture, cleaning…" : "Choose a client") : "Choose the event first"}
             options={options.data ?? []}
           />
         </div>
+        {siblings.length > 0 && chosenHotel && (
+          <div className="sm:col-span-2">
+            <AlsoCoversPicker provider={chosenHotel.detail} siblings={siblings} value={alsoIds} onChange={setAlsoIds} />
+          </div>
+        )}
         <Field label="Contract name" className="sm:col-span-2">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Group Sales Agreement" />
         </Field>
@@ -919,6 +940,103 @@ export function ContractView({ contract }: { contract: FullContract }) {
         </div>
         <ContractDetails contract={contract} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Ticks for the provider's other properties one signed contract also covers (the team,
+ * 2026-12-15): its payments and cancellation deadlines are then shared between them, while
+ * each keeps its own rows on the stock sheet (doc §7.1).
+ */
+function AlsoCoversPicker({
+  provider,
+  siblings,
+  value,
+  onChange,
+}: {
+  provider: string | null;
+  siblings: { id: string; label: string }[];
+  value: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  return (
+    <fieldset className="border-ink-200/60 rounded-lg border p-3">
+      <legend className="text-ink-700 px-1 text-[13px] font-medium">Also covers{provider ? ` — ${provider}'s other properties` : ""}</legend>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {siblings.map((sibling) => (
+          <label key={sibling.id} className="flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              className="accent-brand-400 h-4 w-4"
+              checked={value.includes(sibling.id)}
+              onChange={(e) => onChange(e.target.checked ? [...value, sibling.id] : value.filter((id) => id !== sibling.id))}
+            />
+            {sibling.label}
+          </label>
+        ))}
+      </div>
+      <p className="text-ink-500 mt-2 text-xs font-light">
+        One signed contract for all of them: payments and cancellation deadlines are shared; each property keeps its own rooms on the stock
+        sheet.
+      </p>
+    </fieldset>
+  );
+}
+
+/** On a supplier contract's page: every property it covers, and a way to change which (doc §7.1). */
+function CoversRow({ contract }: { contract: FullContract }) {
+  const saved = useSaved();
+  const [editing, setEditing] = useState(false);
+  const [ids, setIds] = useState<string[]>(contract.alsoCovers.map((property) => property.id));
+  const options = api.finance.counterparties.useQuery({ eventId: contract.event.id, party: "SUPPLIER" }, { enabled: editing });
+  const own = options.data?.find((option) => option.id === contract.property?.id);
+  const providerId = own && "providerId" in own ? own.providerId : null;
+  const siblings = providerId
+    ? (options.data ?? []).filter((option) => "providerId" in option && option.providerId === providerId && option.id !== contract.property?.id)
+    : [];
+  const update = api.finance.updateContract.useMutation({
+    onSuccess: () => {
+      setEditing(false);
+      saved();
+    },
+  });
+  const names = [contract.property!.name, ...contract.alsoCovers.map((property) => property.name)];
+  return (
+    <div className="flex gap-3">
+      <dt className="text-ink-500 w-32 shrink-0">Covers</dt>
+      <dd className="text-ink-900 min-w-0 flex-1">
+        {!editing ? (
+          <>
+            {names.join(", ")}
+            <button type="button" onClick={() => setEditing(true)} className="text-brand-700 ml-2 text-xs hover:underline">
+              Change
+            </button>
+          </>
+        ) : options.isLoading ? (
+          <span className="text-ink-500 text-xs">Loading…</span>
+        ) : siblings.length === 0 ? (
+          <span className="text-ink-500 text-xs">
+            {providerId ? "Its provider has no other property on this event." : "This property has no provider, so the contract covers only it."}{" "}
+            <button type="button" onClick={() => setEditing(false)} className="text-brand-700 hover:underline">
+              Close
+            </button>
+          </span>
+        ) : (
+          <div className="space-y-2">
+            <AlsoCoversPicker provider={own?.detail ?? null} siblings={siblings} value={ids} onChange={setIds} />
+            <div className="flex items-center gap-2">
+              <Button type="button" disabled={update.isPending} onClick={() => update.mutate({ id: contract.id, alsoPropertyIds: ids })}>
+                {update.isPending ? "Saving…" : "Save"}
+              </Button>
+              <button type="button" onClick={() => setEditing(false)} className="text-ink-500 text-[13px] hover:underline">
+                Cancel
+              </button>
+            </div>
+            {update.error && <FormError message={friendlyError(update.error)} />}
+          </div>
+        )}
+      </dd>
     </div>
   );
 }
@@ -1088,6 +1206,7 @@ function ContractDetails({ contract }: { contract: FullContract }) {
         </form>
       ) : (
         <dl className="space-y-2 text-sm font-light">
+          {contract.party === "SUPPLIER" && contract.property && <CoversRow contract={contract} />}
           <Row label="With" value={contract.contractor ? <Link href={`/contractors/${contract.contractor.id}`} className="text-brand-700 hover:underline">{contract.contractor.name} (contractor)</Link> : `${contract.property?.name ?? contract.client?.name ?? "—"} (${partyLabels[contract.party].toLowerCase()})`} />
           <Row
             label="Event"

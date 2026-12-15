@@ -329,7 +329,10 @@ export const scoutingRouter = createTRPCRouter({
           orderBy: { createdAt: "desc" },
           select: { id: true, propertyId: true, status: true, outcome: true },
         }),
-        ctx.db.contract.findMany({ where: { eventId: input.eventId, party: "SUPPLIER", propertyId: { in: propertyIds } }, select: { propertyId: true } }),
+        ctx.db.contract.findMany({
+          where: { eventId: input.eventId, party: "SUPPLIER", OR: [{ propertyId: { in: propertyIds } }, { alsoCovers: { some: { id: { in: propertyIds } } } }] },
+          select: { propertyId: true, alsoCovers: { select: { id: true } } },
+        }),
         // The newest update written on each property, for "Last update".
         ctx.db.update.groupBy({ by: ["propertyId"], where: { propertyId: { in: propertyIds } }, _max: { createdAt: true } }),
         // Each property's latest site visit verdict, for its badge (doc §3.12).
@@ -342,7 +345,8 @@ export const scoutingRouter = createTRPCRouter({
       const visitOf = new Map<string, (typeof visited)[number]>();
       for (const unit of visited) if (unit.propertyId && !visitOf.has(unit.propertyId)) visitOf.set(unit.propertyId, unit);
       const lastUpdateOf = new Map(lastUpdates.map((row) => [row.propertyId, row._max.createdAt]));
-      const contracted = new Set(contracts.map((contract) => contract.propertyId));
+      // A contract covering several of a provider's properties contracts each of them (doc §7.1).
+      const contracted = new Set(contracts.flatMap((contract) => [contract.propertyId, ...contract.alsoCovers.map((property) => property.id)]));
       return entries.map((entry) => {
         const contactTasks = tasks.filter((task) => task.propertyId === entry.propertyId);
         const hasSupplierContract = contracted.has(entry.propertyId);
