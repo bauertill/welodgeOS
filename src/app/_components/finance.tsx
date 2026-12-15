@@ -345,51 +345,122 @@ function linkify(text: string) {
 
 /** Cut-offs by which rooms may be given back — ours with suppliers, clients' with us (doc §7.1). */
 export function CancellationsBoard({ eventId: fixedEvent }: { eventId?: string } = {}) {
-  const [party, setParty] = useState<ContractParty>("SUPPLIER");
-  const [show, setShow] = useState<"open" | "handled" | "all">("open");
+  // Both sides on one page, every deadline shown at first (the team, 2026-12-15).
+  const [show, setShow] = useState<"open" | "handled" | "all">("all");
   const [chosenEvent, setEventId] = useState("");
   const eventId = fixedEvent ?? chosenEvent;
-  const utils = api.useUtils();
-  const rows = api.finance.cancellations.useQuery({ party, show, eventId: eventId || undefined }, { placeholderData: keepPreviousData });
-  const handled = api.finance.setHandled.useMutation({ onSuccess: () => void utils.finance.invalidate() });
+  const rows = api.finance.cancellations.useQuery({ show, eventId: eventId || undefined }, { placeholderData: keepPreviousData });
   const data = rows.data ?? [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Tabs
-          value={party}
-          onChange={setParty}
-          options={[
-            { value: "SUPPLIER", label: "With suppliers" },
-            { value: "CLIENT", label: "With clients" },
-          ]}
-        />
         <div className="w-36">
           <Select value={show} onChange={(e) => setShow(e.target.value as typeof show)} aria-label="Which deadlines">
+            <option value="all">All</option>
             <option value="open">Still open</option>
             <option value="handled">Dealt with</option>
-            <option value="all">All</option>
           </Select>
         </div>
         {!fixedEvent && <EventFilter value={eventId} onChange={setEventId} />}
       </div>
 
-      {data.length === 0 && !rows.isLoading ? (
-        <EmptyState
-          title={show === "handled" ? "Nothing dealt with yet" : "No open cancellation deadlines"}
-          description="They come from a contract's cancellation terms — open a contract to add them."
+      {(["SUPPLIER", "CLIENT"] as const).map((party) => (
+        <CancellationSide
+          key={party}
+          party={party}
+          rows={data.filter((row) => row.contract.party === party)}
+          loading={rows.isLoading}
+          show={show}
+          withEvent={!fixedEvent}
         />
+      ))}
+      <p className="text-ink-500 text-xs font-light">
+        A cut-off is a reminder: nothing is released or cancelled on its own. Tick it once someone has dealt with it. The numbers
+        are the cut-off&apos;s share of what its contract holds today — bought from the supplier, sold to the client — rounded
+        down; the contract&apos;s own wording, under Remarks, is what counts.
+      </p>
+    </div>
+  );
+}
+
+type CancellationRow = RouterOutputs["finance"]["cancellations"][number];
+
+/** Supplier side in our stock's green, client side in the sold purple — as on the stock sheet. */
+const sideLook = {
+  SUPPLIER: {
+    title: "With suppliers",
+    blurb: "What we may give back to hotels and landlords",
+    band: "bg-[#dcf4eb] text-[#0b6e48]",
+    strong: "text-[#0b6e48]",
+    word: "we may give back",
+  },
+  CLIENT: {
+    title: "With clients",
+    blurb: "What clients may give back to us",
+    band: "bg-brand-50 text-brand-800",
+    strong: "text-brand-700",
+    word: "the client may give back",
+  },
+} as const;
+
+function CancellationSide({
+  party,
+  rows,
+  loading,
+  show,
+  withEvent,
+}: {
+  party: ContractParty;
+  rows: CancellationRow[];
+  loading: boolean;
+  show: "open" | "handled" | "all";
+  withEvent: boolean;
+}) {
+  const utils = api.useUtils();
+  const handled = api.finance.setHandled.useMutation({ onSuccess: () => void utils.finance.invalidate() });
+  const look = sideLook[party];
+  const open = rows.filter((row) => row.handledOn === null);
+  const next = open[0];
+  const soon = open.filter((row) => daysUntil(row.cutoffOn) <= 30).length;
+  const nights = open.reduce((sum, row) => sum + (row.amount?.nights ?? 0), 0);
+  const rooms = open.reduce((sum, row) => sum + (row.amount?.rooms ?? 0), 0);
+
+  return (
+    <section className="border-ink-200/60 overflow-hidden rounded-xl border bg-white">
+      <div className={`flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-5 py-4 ${look.band}`}>
+        <div>
+          <h2 className="text-base font-semibold">{look.title}</h2>
+          <p className="text-[13px] font-light opacity-80">{look.blurb}</p>
+        </div>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-[13px]">
+          <Figure label="Open cut-offs" value={String(open.length)} />
+          <Figure label="Passed or within 30 days" value={String(soon)} warn={soon > 0} />
+          <Figure label="Next" value={next ? formatDate(next.cutoffOn) : "—"} />
+          <Figure
+            label={party === "SUPPLIER" ? "We could give back" : "Could come back"}
+            value={nights > 0 ? `${nights.toLocaleString("en-GB")} room-nights` : "—"}
+            note={rooms > 0 ? `${rooms.toLocaleString("en-GB")} ${rooms === 1 ? "unit" : "units"}` : undefined}
+          />
+        </dl>
+      </div>
+
+      {rows.length === 0 && !loading ? (
+        <p className="text-ink-500 px-5 py-6 text-[13px] font-light">
+          {show === "handled" ? "Nothing dealt with yet." : "No cancellation deadlines."} They come from a contract&apos;s cancellation
+          terms — open a contract to add them.
+        </p>
       ) : (
-        <div className="border-ink-200/60 overflow-x-auto rounded-xl border bg-white">
+        <div className="overflow-x-auto">
           <table data-row-click className="w-full text-left">
             <thead className="bg-ink-50/60">
               <tr>
                 <th className={th}>Cut-off</th>
                 <th className={th}>{party === "SUPPLIER" ? "Supplier" : "Client"}</th>
-                {!fixedEvent && <th className={th}>Event</th>}
+                {withEvent && <th className={th}>Event</th>}
                 <th className={th}>Kind</th>
                 <th className={th}>Share</th>
+                <th className={th}>Can be cancelled</th>
                 <th className={th}>Applies to</th>
                 <th className={th}>Fee</th>
                 <th className={th}>Remarks</th>
@@ -397,50 +468,99 @@ export function CancellationsBoard({ eventId: fixedEvent }: { eventId?: string }
               </tr>
             </thead>
             <tbody>
-              {data.map((row) => (
-                <tr key={row.id}>
-                  <td className={td}>
-                    <DueIn on={row.cutoffOn} settled={row.handledOn !== null} />
-                  </td>
-                  <td className={`${td} text-ink-900`}>
-                    <Link href={contractHref(row.contract.event.id, row.contract.id)} className="hover:text-brand-700 font-medium">
-                      {row.counterparty}
-                    </Link>
-                    <span className="text-ink-500 block text-xs">{row.contract.name}</span>
-                  </td>
-                  {!fixedEvent && <td className={`${td} whitespace-nowrap`}>{row.contract.event.name}</td>}
-                  <td className={td} title={cancellationKindHints[row.kind]}>
-                    {cancellationKindLabels[row.kind]}
-                  </td>
-                  <td className={td}>{percent(row.percentBasisPoints) ?? "—"}</td>
-                  <td className={`${td} max-w-56`}>
-                    {row.appliesTo ?? "—"}
-                    {row.roomType && <span className="text-ink-500 block text-xs">{row.roomType}</span>}
-                  </td>
-                  <td className={td}>{percent(row.feeBasisPoints) ?? "—"}</td>
-                  <td className={`${td} max-w-64`}>
-                    <span className="line-clamp-2">{row.remarks ?? "—"}</span>
-                  </td>
-                  <td className={td}>
-                    <label className="flex items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        className="accent-brand-400 h-4 w-4"
-                        checked={row.handledOn !== null}
-                        onChange={(e) => handled.mutate({ id: row.id, handled: e.target.checked })}
-                      />
-                      {row.handledOn ? formatDate(row.handledOn) : "Not yet"}
-                    </label>
-                  </td>
-                </tr>
-              ))}
+              {rows.map((row) => {
+                const days = daysUntil(row.cutoffOn);
+                const done = row.handledOn !== null;
+                // A coloured edge says at a glance how close each cut-off is.
+                const edge = done ? "border-l-ink-200" : days < 0 ? "border-l-[#c03654]" : days <= 30 ? "border-l-[#e0a43a]" : "border-l-transparent";
+                return (
+                  <tr key={row.id} className={done ? "opacity-60" : ""}>
+                    <td className={`${td} border-l-4 ${edge}`}>
+                      <DueIn on={row.cutoffOn} settled={done} />
+                    </td>
+                    <td className={`${td} text-ink-900`}>
+                      <Link href={contractHref(row.contract.event.id, row.contract.id)} className="hover:text-brand-700 font-medium">
+                        {row.counterparty}
+                      </Link>
+                      <span className="text-ink-500 block text-xs">{row.contract.name}</span>
+                    </td>
+                    {withEvent && <td className={`${td} whitespace-nowrap`}>{row.contract.event.name}</td>}
+                    <td className={td} title={cancellationKindHints[row.kind]}>
+                      {cancellationKindLabels[row.kind]}
+                    </td>
+                    <td className={td}>{percent(row.percentBasisPoints) ?? "—"}</td>
+                    <td className={`${td} whitespace-nowrap`}>
+                      {row.amount ? (
+                        <>
+                          <span className={`font-semibold ${look.strong}`}>
+                            {row.amount.nights.toLocaleString("en-GB")} room-nights
+                          </span>
+                          <span className="block text-xs">
+                            {row.amount.rooms} of {row.amount.heldRooms} {row.amount.heldRooms === 1 ? "unit" : "units"}
+                          </span>
+                          <span className="text-ink-500 block text-xs">
+                            of {row.amount.heldNights.toLocaleString("en-GB")} {party === "SUPPLIER" ? "bought" : "sold"}
+                            {row.amount.typeMatched === false && " · every room type"}
+                            {row.amount.untied && (
+                              <span
+                                className="block"
+                                title={
+                                  party === "SUPPLIER"
+                                    ? "These rooms were bought before contracts were tied to rooms: counted from the hotel's bought rooms at this event."
+                                    : "These rooms were sold before contracts were tied to rooms: counted from the deal's sold rooms."
+                                }
+                              >
+                                {party === "SUPPLIER" ? "at this hotel" : "on this deal"}, not tied to the contract
+                              </span>
+                            )}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-ink-500 text-xs" title={row.percentBasisPoints == null ? "No share set on this cut-off" : "No rooms on this contract yet"}>
+                          {row.percentBasisPoints == null ? "No share set" : `No rooms ${party === "SUPPLIER" ? "bought" : "sold"} on it yet`}
+                        </span>
+                      )}
+                    </td>
+                    <td className={`${td} max-w-56`}>
+                      {row.appliesTo ?? "—"}
+                      {row.roomType && <span className="text-ink-500 block text-xs">{row.roomType}</span>}
+                    </td>
+                    <td className={td}>{percent(row.feeBasisPoints) ?? "—"}</td>
+                    <td className={`${td} max-w-64`}>
+                      <span className="line-clamp-2" title={row.remarks ?? undefined}>
+                        {row.remarks ?? "—"}
+                      </span>
+                    </td>
+                    <td className={td}>
+                      <label className="flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          className="accent-brand-400 h-4 w-4"
+                          checked={done}
+                          onChange={(e) => handled.mutate({ id: row.id, handled: e.target.checked })}
+                        />
+                        {row.handledOn ? formatDate(row.handledOn) : "Not yet"}
+                      </label>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
-      <p className="text-ink-500 text-xs font-light">
-        A cut-off is a reminder: nothing is released or cancelled on its own. Tick it once someone has dealt with it.
-      </p>
+    </section>
+  );
+}
+
+function Figure({ label, value, note, warn }: { label: string; value: string; note?: string; warn?: boolean }) {
+  return (
+    <div>
+      <dt className="text-[10px] font-medium tracking-wider uppercase opacity-70">{label}</dt>
+      <dd className={`font-semibold ${warn ? "text-[#9a6512]" : ""}`}>
+        {value}
+        {note && <span className="ml-1.5 text-xs font-light">· {note}</span>}
+      </dd>
     </div>
   );
 }

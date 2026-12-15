@@ -685,10 +685,15 @@ export function InventoryGrid({
   // which is not a night and would otherwise be blank — unless another
   // client's stay already starts there. The stay's bar runs half way into
   // that cell: the guest leaves during the day, not the night before.
+  // Our own unsold stock is marked the same way where it ends — the day we hand
+  // the room back to the hotel — so it reads like a sold stay (the team,
+  // 2026-12-15: "confusing not to have CO mark on the stock bar to keep the same
+  // visual as sold"), unless anything at all starts there.
   const checkOutMarks = useMemo(() => {
     const marks = new Map<string, number>();
     for (const block of blocks) {
-      if (!hasClient(block.kind)) continue;
+      const ownStock = block.kind === "OUR_STOCK";
+      if (!hasClient(block.kind) && !ownStock) continue;
       for (const run of block.runs) {
         const day = run.to + 1;
         if (day > dates.length) continue;
@@ -696,10 +701,10 @@ export function InventoryGrid({
           // The window's check-out day: what happens there is the night just
           // after the window. A stay carrying on, or another client's, gets no CO.
           const next = grid.data?.edges.after[visibleRows[run.row]!.slotId];
-          if (next && (continuesStay(block, next) || hasClient(blockKind(next)))) continue;
+          if (next && (continuesStay(block, next) || hasClient(blockKind(next)) || (ownStock && blockKind(next) !== null))) continue;
         } else {
           const there = blockAt[run.row]?.[day];
-          if (there != null && hasClient(blocks[there]!.kind)) continue;
+          if (there != null && (ownStock || hasClient(blocks[there]!.kind))) continue;
         }
         marks.set(`${run.row}|${day}`, block.id);
       }
