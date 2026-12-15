@@ -11,6 +11,7 @@ import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { moveStage } from "~/server/api/routers/sales";
 import { diffFields, logAudit } from "~/server/audit";
 import { lockContractRates } from "~/server/locked-rates";
+import { paymentsDueWhere } from "~/server/payments-due";
 import { contractorWhat } from "~/lib/contractors";
 
 /**
@@ -720,10 +721,10 @@ export const financeRouter = createTRPCRouter({
 
   /** For the menu's Finances panel: what is due or overdue, and contracts missing their terms. */
   summary: protectedProcedure.query(async ({ ctx }) => {
-    const soon = addDays(today(), 7);
     const [supplierDue, clientDue, cutoffs, contracts] = await Promise.all([
-      ctx.db.contractPayment.count({ where: { contract: { party: "SUPPLIER" }, status: { notIn: ["PAID", "REFUND"] }, dueOn: { lte: soon } } }),
-      ctx.db.contractPayment.count({ where: { contract: { party: "CLIENT" }, status: { notIn: ["PAID", "REFUND"] }, dueOn: { lte: soon } } }),
+      // The red count beside Finances in the menu (the team, 2026-12-15).
+      ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "SUPPLIER" } } }),
+      ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "CLIENT" } } }),
       ctx.db.contractCancellation.count({ where: { handledOn: null, cutoffOn: { lte: addDays(today(), 30) } } }),
       ctx.db.contract.findMany({ select: { documentUrl: true, totalCents: true, noCancellationTerms: true, _count: { select: { payments: true, cancellations: true } } } }),
     ]);

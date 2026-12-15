@@ -108,6 +108,9 @@ export function Nav() {
   // Updates come in since you last looked at the board — its red dot (doc §2.6).
   const updatesNew = api.update.boardNew.useQuery(undefined, { refetchInterval: 60_000, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
   const newUpdates = Object.values(updatesNew.data ?? {}).reduce((sum, tab) => sum + tab.count, 0);
+  // Payments not paid and due within a week or overdue — the red count on Finances (doc §7.1, the team 2026-12-15).
+  const financeSummary = api.finance.summary.useQuery(undefined, { refetchInterval: 300_000, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
+  const paymentsDue = (financeSummary.data?.supplierDue ?? 0) + (financeSummary.data?.clientDue ?? 0);
 
   if (pathname.startsWith("/signin") || pathname.startsWith("/signout"))
     return null;
@@ -198,9 +201,17 @@ export function Nav() {
           aria-current={pathname.startsWith("/finances") ? "page" : undefined}
           aria-haspopup="dialog"
           aria-expanded={financeOpen}
-          className={itemStyles(pathname.startsWith("/finances"))}
+          className={`${itemStyles(pathname.startsWith("/finances"))} flex items-center justify-between gap-2`}
         >
           Finances
+          {paymentsDue > 0 && (
+            <span
+              title={`${paymentsDue} ${paymentsDue === 1 ? "payment" : "payments"} due within a week or overdue`}
+              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e0234e] px-1.5 text-[11px] font-medium text-white"
+            >
+              {paymentsDue}
+            </span>
+          )}
         </button>
         {/* For Volki, Raphael and Brandon only (doc §2.16) — last in the menu (the owner, 2026-12-14). */}
         {canBrief.data && (

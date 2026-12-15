@@ -732,10 +732,19 @@ Swiss time) — **one email**, in three parts:
 2. **Unread in your bell** since the last email (a deadline reminder already emailed is not repeated; a new task listed above is not listed twice), a comment's words set off under it.
 3. **Your open tasks** — everything else they complete that is not done, soonest deadline first; **the first twelve**, then *N more on your board →* (2026-12-11).
 
+**And, for everyone, the payments due within a week or overdue** (the team, 2026-12-15: "include
+those items in the daily summary for everyone"), after the new tasks: every payment not yet paid
+whose date is within 7 days or past, across every event and whoever manages the contract — the
+longest overdue first, each with *Overdue · since 3 Dec* (red), *Due today* (amber) or its date,
+*We pay* or *Client pays us*, the event, and the amount; the first twelve, then *N more on
+Finances › Payments →*. A fifth tile counts them. Someone with no tasks and nothing unread still
+gets the email on a day there are such payments. The Friday email of overdue payments to each
+contract's account manager (§7.1) carries on as before.
+
 **How it looks** (2026-12-11, the owner: "It must be more visually appealing"): in We Lodge's look —
 the logo, the day's date, a white card on a soft lilac ground with a purple band on top — *Good
-morning, Brandon* and a line saying how many tasks are overdue; **four tiles**: new, unread,
-overdue, open tasks; each part with a coloured dot and its count; each task's name in navy with
+morning, Brandon* and a line saying how many tasks are overdue; **five tiles**: new, unread,
+overdue, open tasks, payments due (the fifth since 2026-12-15); each part with a coloured dot and its count; each task's name in navy with
 **small coloured labels** — *Overdue · since 3 Dec* in red, *Due today* in amber, *Due 14 Dec* in
 grey, *In progress* in violet, *High priority* in red, the event in navy — and who asked (or *Added
 by Claude*) in small grey type; an **Open my tasks** button at the foot. **Every email the system sends has the same frame** (the
@@ -744,7 +753,7 @@ sign-in link, *Welcome to We Lodge OS*, the guests' check-in and room-page email
 room's page* as the button), and the rooming list sent to a hotel — the sender's own words as
 typed, their name at the foot. The logo is a picture from the live site; a mail program that blocks
 pictures shows "We Lodge" in its place. A task that starts on a later day (§2.8) is left out until then. Nothing is sent when
-all three parts are empty, and never twice in a day. A tick on *My profile*, *A daily email at
+every part is empty, and never twice in a day. A tick on *My profile*, *A daily email at
 8:00*, turns it off (on for everyone — switched on again for the whole team 2026-12-09, after it had
 been left off since 2026-11-17). **Each person chooses its hour** beside the tick, *Send it at*, in
 their own time (2026-12-09, the owner: Ami's at 14:00 Tokyo time, as her 14:00 tasks email was); 8:00
@@ -6721,7 +6730,11 @@ is kept, to be worked on later, and its page still exists). Meanwhile:
 
 **The Finances section** — *Finances* in the menu, a panel like *Events* and *Sales* — is
 the view **across every event**, for whoever pays and chases invoices without opening each
-event in turn:
+event in turn. **A red count beside *Finances* in the menu** (the team, 2026-12-15: "like the
+update notification, we could show the number in red next to the finance") gives the payments
+needing attention — not paid, and due within a week or already overdue, to suppliers and from
+clients — the same number the panel spells out under *Payments*; it is gone once each is paid or
+its date moved. **The same payments are in everyone's morning email** (§2.9):
 
 - **Payments**, *To suppliers* and *From clients*: every open payment from every contract,
   soonest first, with what it is for, its share and amount, its status (changed right in
@@ -7175,6 +7188,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7.2 Client invoices in AbaNinja | **Built** (2026-12-14) | Event invoice code and AbaNinja product code (LA28 = SOL28 / D0008, Women's World Cup = WWC / D0009; an event in several cities is invoiced by the hotels' city); client linked once to its AbaNinja customer; *Create invoice* on each client payment — worded as the team's invoices, 0% VAT, PO as reference, due 7 days after on signature else on the payment's due date — made in AbaNinja, numbered there; its PDF with our schedule joined behind, named as on the shared drive, kept on the payment, which moves to Invoice issued. Tested on a separate AbaNinja test company first. Not yet: paid status back from AbaNinja, credit notes, additionals, QuickBooks |
 | §7.1 Deadline reminders | **Built** (2026-11-20) | The contract's account manager is emailed 1 month, 1 week and on the day of each payment due date and cancellation deadline until paid or handled — the days changeable per contract under Edit (ticks + other days), the manager changeable; every Friday at 8:00 their time (7:00 until 2026-12-07), one email of their overdue payments. Since 2026-11-24 (staging) each carries the contract's invoice and payment instructions — where the invoice goes — which also show under each payment on the Payments sheet |
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
+| §7.1 / §2.9 Payments needing attention | **Built** (2026-12-15) | Red count beside *Finances* in the menu of payments not paid and due within 7 days or overdue; the same payments as a part of everyone's morning email, with a fifth tile |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
 | §7.1 Buying and selling under a contract | **Built** | Buy offers the hotel's supplier contract and Sell the client's contract, both optional since 2026-10-02, on the stock sheet and from a sales request; new ones added on the spot; nights carry their contracts in the panel, ledger and undo |
 | §7.1 One contract, several properties | **Built** (2026-12-15) | A supplier contract can also cover the same provider's other properties — ticked when added or changed under Covers on its page, or by Claude — sharing its payments and cancellation deadlines; each keeps its own stock rows, rooms at any of them bought under it; shows on each property, puts each in Contracted, counted in cancellations |
