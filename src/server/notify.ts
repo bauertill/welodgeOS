@@ -5,6 +5,7 @@ import { formatDate } from "~/lib/format";
 import { openStages } from "~/lib/sales";
 import { MENTION_PATTERN } from "~/lib/updates";
 import { type EmailItem, type EmailPill, layoutEmail, layoutSections, sendEmail } from "~/server/email";
+import { paymentsDue } from "~/server/payments-due";
 
 /**
  * Notifications (doc §2.9): what one person should know about, written for
@@ -121,9 +122,12 @@ export function localNow(timeZone: string, at = new Date()) {
 export async function sendSummaries(db: PrismaClient, at = new Date()) {
   const people = await db.user.findMany({
     where: { dailySummary: true, email: { not: null }, removedAt: null },
-    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true },
+    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true, paymentAlerts: true },
   });
   let sent = 0;
+  // The payments needing attention — not paid, due within a week or overdue — for Ami, Brandon,
+  // Megan and Volki only (the owner, 2026-12-15), read once when one of their emails is due this hour.
+  let allPayments: Awaited<ReturnType<typeof paymentsDue>> | null = null;
   for (const person of people) {
     let zone = person.timeZone ?? DEFAULT_TIME_ZONE;
     try {
@@ -163,7 +167,8 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     await db.user.update({ where: { id: person.id }, data: { summarySentAt: at } });
     const fresh = tasks.filter((task) => newIds.has(task.id));
     const rest = tasks.filter((task) => !newIds.has(task.id));
-    if (!fresh.length && !unread.length && !rest.length) continue;
+    const payments = person.paymentAlerts ? (allPayments ??= await paymentsDue(db)) : [];
+    if (!fresh.length && !unread.length && !rest.length && !payments.length) continue;
     // Each task as labels (the owner, 2026-12-11: "more visually appealing"): late in red, due today
     // in amber, under way in violet, the event in navy; who asked for it in small grey type.
     const asItem = (task: (typeof tasks)[number]): EmailItem => {
@@ -177,13 +182,32 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
       return { title: task.title, pills, meta: task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? "Added by Claude" : null, link: `/tasks/${task.id}` };
     };
     const overdue = tasks.filter((task) => task.deadline && dayKey(task.deadline) < now.day).length;
-    const subject = [fresh.length ? `${fresh.length} new ${fresh.length === 1 ? "task" : "tasks"}` : null, unread.length ? `${unread.length} unread` : null, rest.length ? `${rest.length} open ${rest.length === 1 ? "task" : "tasks"}` : null].filter(Boolean).join(", ") + " — We Lodge OS";
+    // Each payment: late in red, due today in amber, else its day; who pays whom; the event.
+    const paymentItem = (payment: (typeof payments)[number]): EmailItem => ({
+      title: payment.title,
+      pills: [
+        payment.due < now.day ? { text: `Overdue · since ${payment.dueWords}`, tone: "red" } : payment.due === now.day ? { text: "Due today", tone: "amber" } : { text: `Due ${payment.dueWords}`, tone: "grey" },
+        { text: payment.party === "SUPPLIER" ? "We pay" : "Client pays us", tone: "violet" },
+        { text: payment.event, tone: "navy" },
+      ],
+      meta: payment.amount,
+      link: payment.link,
+    });
+    const paymentsLate = payments.filter((payment) => payment.due < now.day).length;
+    const subject = [fresh.length ? `${fresh.length} new ${fresh.length === 1 ? "task" : "tasks"}` : null, unread.length ? `${unread.length} unread` : null, rest.length ? `${rest.length} open ${rest.length === 1 ? "task" : "tasks"}` : null, payments.length ? `${payments.length} ${payments.length === 1 ? "payment" : "payments"} due` : null].filter(Boolean).join(", ") + " — We Lodge OS";
     // The longest list is cut at a dozen, the soonest due first, the rest a click away on the board.
     const SHOWN = 12;
     const { text, html } = layoutSections(
       `Good morning${person.name ? `, ${person.name.split(" ")[0]}` : ""}`,
       [
         { heading: "New tasks for you", items: fresh.map(asItem), tone: "violet" },
+        {
+          heading: "Payments due within a week or overdue",
+          items: payments.slice(0, SHOWN).map(paymentItem),
+          tone: paymentsLate ? "red" : "navy",
+          count: payments.length,
+          more: payments.length > SHOWN ? { text: `${payments.length - SHOWN} more on Finances › Payments`, link: "/finances/payments" } : null,
+        },
         { heading: "Unread in your bell", items: unread.map((one) => ({ title: one.title, body: one.body, link: one.link })), tone: "navy" },
         { heading: "Your open tasks", items: rest.slice(0, SHOWN).map(asItem), tone: overdue ? "red" : "violet", count: rest.length, more: rest.length > SHOWN ? { text: `${rest.length - SHOWN} more on your board`, link: "/tasks" } : null },
       ],
@@ -195,6 +219,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
           { label: "Unread", value: unread.length, tone: "navy" },
           { label: "Overdue", value: overdue, tone: "red" },
           { label: "Open", value: tasks.length, tone: "navy" },
+          ...(person.paymentAlerts ? [{ label: "Payments", value: payments.length, tone: paymentsLate ? ("red" as const) : ("navy" as const) }] : []),
         ],
         button: { text: "Open my tasks", link: "/tasks" },
       },
