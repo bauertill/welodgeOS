@@ -20,6 +20,7 @@ import {
   type Contracting,
 } from "~/lib/contracting";
 import { formatDate, formatMoneyRange, formatRange } from "~/lib/format";
+import { Combobox } from "~/app/_components/combobox";
 import { api } from "~/trpc/react";
 import { isHotelLike } from "~/lib/scouting";
 
@@ -735,6 +736,9 @@ function ContactsEditor({ property, onDone }: { property: PropertyForCards; onDo
       phone: contact.phone ?? "",
     })),
   );
+  // Contacts already in the system, to pick from (the team, 2026-12-15).
+  const [picking, setPicking] = useState(false);
+  const directory = api.property.contactDirectory.useQuery({ propertyId: property.id }, { enabled: picking, staleTime: 60_000 });
   const save = api.property.setContacts.useMutation({
     onSuccess: () => {
       saved();
@@ -764,13 +768,50 @@ function ContactsEditor({ property, onDone }: { property: PropertyForCards; onDo
             </div>
           </div>
         ))}
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setContacts([...contacts, { name: "", role: "", email: "", phone: "" }])}
-        >
-          + Add contact
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setContacts([...contacts, { name: "", role: "", email: "", phone: "" }])}
+          >
+            + Add contact
+          </Button>
+          {!picking && (
+            <Button type="button" variant="ghost" onClick={() => setPicking(true)}>
+              + Choose an existing contact
+            </Button>
+          )}
+        </div>
+        {picking && (
+          <div className="space-y-1">
+            <Combobox
+              value=""
+              onChange={(id) => {
+                const found = directory.data?.find((contact) => contact.id === id);
+                if (found) {
+                  setContacts([...contacts, { name: found.name, role: found.role ?? "", email: found.email ?? "", phone: found.phone ?? "" }]);
+                  setPicking(false);
+                }
+              }}
+              placeholder={directory.isLoading ? "Loading contacts…" : "Search contacts already in the system — name, email, hotel"}
+              options={(directory.data ?? [])
+                .filter((contact) => !contacts.some((have) => (have.email && have.email.toLowerCase() === contact.email?.toLowerCase()) || have.name === contact.name))
+                .map((contact) => ({
+                  id: contact.id,
+                  label: contact.name,
+                  detail: [contact.role, contact.email, contact.places.slice(0, 2).join(", ") + (contact.places.length > 2 ? ` +${contact.places.length - 2}` : "")]
+                    .filter(Boolean)
+                    .join(" · "),
+                }))}
+            />
+            <p className="text-ink-500 text-xs font-light">
+              A copy is added here — change it if this property differs.{" "}
+              <button type="button" onClick={() => setPicking(false)} className="text-brand-700 hover:underline">
+                Close
+              </button>
+            </p>
+          </div>
+        )}
         {property.provider && property.provider.contacts.length > 0 && (
           <p className="text-ink-500 text-xs font-light">
             {property.provider.name}&apos;s own contacts are edited on its provider page.

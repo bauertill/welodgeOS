@@ -881,6 +881,49 @@ export const propertyRouter = createTRPCRouter({
       }),
     ),
 
+  /**
+   * Every hotel-side contact already in the system — on any property or provider — to pick
+   * from instead of typing one again (the team, 2026-12-15: "can we choose a contact from the
+   * existing list?"). One line per person, matched by email (or name and phone); those of this
+   * property's provider and its other properties first.
+   */
+  contactDirectory: protectedProcedure.input(z.object({ propertyId: z.string() })).query(async ({ ctx, input }) => {
+    const self = await ctx.db.property.findUnique({ where: { id: input.propertyId }, select: { providerId: true } });
+    const [onProperties, onProviders] = await Promise.all([
+      ctx.db.propertyContact.findMany({
+        where: { propertyId: { not: input.propertyId } },
+        select: { id: true, name: true, role: true, email: true, phone: true, property: { select: { name: true, providerId: true } } },
+      }),
+      ctx.db.providerContact.findMany({ select: { id: true, name: true, role: true, email: true, phone: true, provider: { select: { id: true, name: true } } } }),
+    ]);
+    const all = [
+      ...onProviders.map((contact) => ({ ...contact, at: contact.provider.name, near: contact.provider.id === self?.providerId })),
+      ...onProperties.map((contact) => ({ ...contact, at: contact.property.name, near: Boolean(self?.providerId) && contact.property.providerId === self?.providerId })),
+    ];
+    const seen = new Map<string, (typeof all)[number] & { places: string[] }>();
+    for (const contact of all) {
+      const key = contact.email?.trim().toLowerCase() || `${contact.name.trim().toLowerCase()}|${(contact.phone ?? "").replace(/\D/g, "")}`;
+      const known = seen.get(key);
+      if (known) {
+        if (!known.places.includes(contact.at)) known.places.push(contact.at);
+        known.near ||= contact.near;
+        known.role ??= contact.role;
+        known.phone ??= contact.phone;
+      } else seen.set(key, { ...contact, places: [contact.at] });
+    }
+    return [...seen.values()]
+      .sort((a, b) => Number(b.near) - Number(a.near) || a.name.localeCompare(b.name))
+      .map((contact) => ({
+        id: contact.id,
+        name: contact.name,
+        role: contact.role,
+        email: contact.email,
+        phone: contact.phone,
+        places: contact.places,
+        near: contact.near,
+      }));
+  }),
+
   setContacts: protectedProcedure
     .input(z.object({ id: z.string(), contacts: z.array(contactInput) }))
     .mutation(({ ctx, input }) =>
