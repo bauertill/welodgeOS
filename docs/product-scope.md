@@ -1563,6 +1563,12 @@ getting there:
 | **Car** | Google's driving route, **without live traffic**: a typical journey, not a rush-hour one. |
 | **Public transport** | Google's public transport route: trains, metro, trams, buses and the walking between them. |
 
+**To which places** (the team, 2026-12-15: "this list is simply too long" — every point of an
+imported map was listed, and Google answered none of them): the places distances are measured
+to (§3.7) — those on a layer marked measured, or venues on no layer — plus airports and
+stations on no layer, **the nearest 10 by straight line**, listed by drive time, closest first.
+A line under them says how many other places are on the map.
+
 Rules, each deliberate:
 
 - **Travel times are never stored.** They are fetched from Google when someone looks and
