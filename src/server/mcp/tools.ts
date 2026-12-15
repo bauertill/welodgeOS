@@ -1361,6 +1361,59 @@ export function welodgeServer(person: Person, headers: Headers) {
     },
   );
 
+  // --- What a supplier contract includes (doc §7.1, the team 2026-12-15) ------------------------
+
+  const inclusionShape = z.object({
+    kind: z.enum(["INCLUDED", "IN_UNIT", "SHARED", "EXTRA"]).describe("INCLUDED in the rate (Wi-Fi, cleaning); IN_UNIT, in each unit (a fridge); SHARED by the units (2 washing machines for 4 apartments); EXTRA at a cost"),
+    item: z.string().min(1).max(200).describe("Like 'Cleaning', 'Microwave', 'Washing machine'"),
+    details: z.string().max(1000).optional().describe("Like 'Twice weekly' or 'shared by the 4 apartments'"),
+    quantity: z.number().int().min(0).max(9999).optional().describe("How many — in each unit for IN_UNIT, in all for SHARED"),
+    cost: money.optional().describe("An extra's cost, as the document gives it — for information, it adds no payment"),
+    currency: z.string().length(3).optional(),
+    costPer: z.string().max(100).optional().describe("Like 'per clean', 'once per unit'"),
+    propertyId: z.string().optional().describe("Only one of the properties the contract covers; leave out for all"),
+    categoryId: z.string().optional().describe("Only one room type; leave out for every one"),
+    source: z.enum(["CONTRACT", "COST_ANALYSIS", "MEETING", "EMAIL", "OTHER"]).default("CONTRACT").describe("Where it was agreed: the contract, the CA (cost analysis), a meeting, an email"),
+    agreedOn: day.optional(),
+    sourceUrl: z.string().max(2000).optional().describe("A link to the email, minutes or document"),
+    toDecide: z.boolean().default(false).describe("Agreed in principle, the details still to decide — e.g. 'decided at a later stage before move-in'"),
+  });
+  const inclusionLine = ({ cost, ...line }: z.infer<typeof inclusionShape>) => ({ ...line, costCents: cost === undefined ? null : Math.round(cost * 100) });
+
+  tool(
+    "list_contract_inclusions",
+    "What a supplier contract includes: each line (in the rate, in each unit, shared, extra at a cost), its details, how many, cost, where it applies and where it was agreed — and the properties and room types it covers, with ids.",
+    { contractId: z.string() },
+    read,
+    async ({ contractId }) => {
+      const data = await caller.inclusion.forContract({ contractId });
+      return { ...data, lines: data.lines.map(({ costCents, ...line }) => ({ ...line, cost: costCents === null ? null : costCents / 100 })) };
+    },
+  );
+
+  tool(
+    "add_contract_inclusions",
+    "Record what a supplier contract includes, from the contract, its annex, the CA or what was agreed later by email or in a meeting: one line per item. Read list_contract_inclusions first so nothing is added twice. Show the person every line — kind, item, how many, details, cost, where agreed — and wait for their yes. Only what the document or the person says; never invent a cost or a quantity.",
+    { contractId: z.string(), lines: z.array(inclusionShape).min(1).max(60) },
+    write,
+    async ({ contractId, lines }) => {
+      const added = [];
+      for (const line of lines) added.push((await caller.inclusion.add({ contractId, line: inclusionLine(line) })).id);
+      return { added: added.length, ids: added };
+    },
+  );
+
+  tool(
+    "update_contract_inclusion",
+    "Change one line of what a supplier contract includes — say the cleaning became three times a week after a meeting: give the whole line as it now stands, with where and when it was agreed.",
+    { id: z.string(), line: inclusionShape },
+    write,
+    async ({ id, line }) => {
+      await caller.inclusion.update({ id, line: inclusionLine(line) });
+      return "Changed.";
+    },
+  );
+
   // --- Rooming lists (doc §6.9; the owner 2026-12-02: "can the MCP please upload and update rooming lists,
   // also identify issues and changes if it's a new version") ------------------------------------------
 

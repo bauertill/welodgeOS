@@ -35,6 +35,7 @@ import { CURRENCIES } from "~/lib/currency";
 import { FileField } from "~/app/_components/file-field";
 import { InvoicePopup } from "~/app/_components/invoice-popup";
 import { ContractStock } from "~/app/_components/contract-stock";
+import { InclusionsCard } from "~/app/_components/contract-inclusions";
 import { linkLabel } from "~/lib/file-link";
 
 type FullContract = NonNullable<RouterOutputs["finance"]["contract"]>;
@@ -937,6 +938,7 @@ export function ContractView({ contract }: { contract: FullContract }) {
           {contract.party === "SUPPLIER" && <ContractStock contractId={contract.id} />}
           <PaymentsCard contract={contract} />
           <CancellationsCard contract={contract} />
+          {contract.party === "SUPPLIER" && <InclusionsCard contractId={contract.id} />}
         </div>
         <ContractDetails contract={contract} />
       </div>
