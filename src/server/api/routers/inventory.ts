@@ -23,6 +23,7 @@ import { positionOf } from "~/lib/position";
 import type { BlockNight } from "~/lib/stock-blocks";
 import { guestName, isPlaceholderName } from "~/lib/rooming";
 import { readinessOf } from "~/lib/inspections";
+import { coveredIds } from "~/lib/finance";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { ensureBlockTasks } from "~/server/block-task";
 import { guestsOf, settleExtensions } from "~/server/rooming";
@@ -454,9 +455,11 @@ export async function applyInventoryChange(tx: Prisma.TransactionClient, actorId
       // since 2026-10-02 buying and selling no longer wait for it. When one is
       // given it must be with this hotel or client, for this event.
       if (input.acquisitionContractId) {
-        const contract = await tx.contract.findUnique({ where: { id: input.acquisitionContractId } });
+        const contract = await tx.contract.findUnique({ where: { id: input.acquisitionContractId }, include: { alsoCovers: { select: { id: true } } } });
         const hotels = new Set(nights.map((night) => night.slot.category.property.id));
-        if (!contract || contract.party !== "SUPPLIER" || contract.eventId !== eventId || hotels.size !== 1 || !hotels.has(contract.propertyId ?? "")) {
+        // A contract may cover several of one provider's properties (doc §7.1).
+        const covered = new Set(contract ? coveredIds(contract) : []);
+        if (!contract || contract.party !== "SUPPLIER" || contract.eventId !== eventId || [...hotels].some((hotel) => !covered.has(hotel))) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: "Nothing was changed. That supplier contract is not with this hotel, for this event.",

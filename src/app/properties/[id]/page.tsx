@@ -164,7 +164,7 @@ export default async function PropertyPage({
               {
                 key: "contracts",
                 label: "Contracts",
-                count: property._count.contracts,
+                count: property._count.contracts + property._count.contractsAlsoCovering,
                 content: <PropertyContracts propertyId={property.id} events={entries.map((entry) => entry.event)} />,
               },
               // What guests need to know, for the client's property information page (doc §6.8, 2026-11-23).

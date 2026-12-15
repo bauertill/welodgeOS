@@ -339,18 +339,20 @@ model Property {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  categories      RoomCategory[]
-  contacts        PropertyContact[]
-  amenities       Amenity[]            @relation("PropertyAmenities")
-  scoutingEntries ScoutingEntry[]
-  updates         Update[]
-  contracts       Contract[]
+  categories            RoomCategory[]
+  contacts              PropertyContact[]
+  amenities             Amenity[]            @relation("PropertyAmenities")
+  scoutingEntries       ScoutingEntry[]
+  updates               Update[]
+  contracts             Contract[]
+  /// Contracts with its provider that cover it alongside their own property (doc §7.1).
+  contractsAlsoCovering Contract[]           @relation("ContractAlsoCovers")
   /// Our old proposals and what the property sent us — offers, fact sheets (doc §3.14).
-  documents       PropertyDocument[]
+  documents             PropertyDocument[]
   /// Services it supplies to clients — a meeting room, parking, catering (doc §4.15).
-  clientServices  ClientService[]
+  clientServices        ClientService[]
   /// Contractors who furnish, clean or otherwise serve it (doc §3.11).
-  contractors     ContractorProperty[]
+  contractors           ContractorProperty[]
 
   scoutedBy   User?              @relation(fields: [scoutedById], references: [id], onDelete: SetNull)
   scoutedById String?
@@ -1327,6 +1329,9 @@ model Contract {
   /// The hotel, on a supplier contract.
   property       Property?     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
   propertyId     String?
+  /// The provider's other properties one signed contract also covers — its payments and
+  /// cancellation deadlines shared between them all; each keeps its own rooms (doc §7.1).
+  alsoCovers     Property[]    @relation("ContractAlsoCovers")
   /// The client, on a client contract — and, if it came from one, their sales request.
   client         Client?       @relation(fields: [clientId], references: [id], onDelete: Restrict)
   clientId       String?

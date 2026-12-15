@@ -1320,7 +1320,8 @@ function ContractPicker({
   });
   const owner = party === "SUPPLIER" ? propertyId : clientId;
   const options = (contracts.data ?? []).filter((contract) =>
-    party === "SUPPLIER" ? contract.propertyId === owner : contract.clientId === owner,
+    // A supplier contract may cover several of one provider's properties (doc §7.1).
+    party === "SUPPLIER" ? contract.propertyId === owner || contract.alsoCovers.some((property) => property.id === owner) : contract.clientId === owner,
   );
   const label = party === "SUPPLIER" ? "Supplier contract" : "Client contract";
   const chosen = options.find((contract) => contract.id === value);

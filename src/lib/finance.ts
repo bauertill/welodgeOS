@@ -185,3 +185,7 @@ export function cancellableAmount(nights: HeldNight[], percentBasisPoints: numbe
     typeMatched,
   };
 }
+
+/** Every property a supplier contract covers: its own, then the same provider's others it also covers (doc §7.1). */
+export const coveredIds = (contract: { propertyId: string | null; alsoCovers?: { id: string }[] }) =>
+  [contract.propertyId, ...(contract.alsoCovers ?? []).map((property) => property.id)].filter((id): id is string => Boolean(id));

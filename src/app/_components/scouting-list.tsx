@@ -964,7 +964,8 @@ export function ScoutingStatusKey() {
       </div>
       <p className="text-ink-500 text-xs font-light">
         <span className="text-ink-900 font-medium">Status</span> is the detail beneath the group. It is worked out on its own
-        (<em>auto</em>) from the hotel&apos;s contact task and quotations: <em>To be contacted</em>, <em>Quote requested</em>,{" "}
+        (<em>auto</em>) from its contract, the hotel&apos;s contact task and quotations: <em>Contracted</em> (a supplier contract or a
+        contracted room type, ahead of any quote), <em>To be contacted</em>, <em>Quote requested</em>,{" "}
         <em>Quote received</em>, <em>Quote expired</em> (every quote past its <em>valid until</em>), <em>No availability</em> or{" "}
         <em>Couldn&apos;t help</em>. What only a person knows is chosen by hand —{" "}
         {scoutingDetailOrder.map((detail) => scoutingDetailLabels[detail]).join(", ")} — and stays until changed.

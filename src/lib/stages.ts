@@ -30,9 +30,14 @@ export function autoDetailOf(
     /** Its hotel contact tasks on the event, newest first. */
     contactTasks: { status: TaskStatus; outcome: ContactOutcome | null }[];
     status: ScoutingStatus;
+    /** A supplier contract or a contracted room type on the event. */
+    contracted?: boolean;
   },
   today: Date = new Date(),
 ): ScoutingDetailShown | null {
+  // Signed is further on than any quote: it says so, whether or not a quotation was ever
+  // recorded (the owner, 2026-12-15 — contracted-direct properties showed nothing).
+  if (entry.contracted) return "CONTRACTED";
   const live = entry.quotations.filter((quotation) => quotation.status !== "DECLINED");
   if (live.length) {
     const day = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));

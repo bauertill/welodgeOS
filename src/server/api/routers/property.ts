@@ -402,7 +402,7 @@ export const propertyRouter = createTRPCRouter({
         include: {
           ...detail,
           scoutingEntries: { include: { event: true, _count: { select: { quotations: true } } } },
-          _count: { select: { contracts: true, photos: true, contractors: true, siteVisitUnits: true, documents: true } },
+          _count: { select: { contracts: true, contractsAlsoCovering: true, photos: true, contractors: true, siteVisitUnits: true, documents: true } },
         },
       });
       if (!property) return null;

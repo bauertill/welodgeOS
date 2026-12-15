@@ -1745,6 +1745,7 @@ must be automatically done"):
 
 | Status (auto) | When |
 | --- | --- |
+| **Contracted** | It has a supplier contract or a contracted room type on this event — ahead of every quote status, so a property contracted directly, with no quotation in OS, says so too (the owner, 2026-12-15) |
 | **Quote received** | It has a quotation for this event that is not declined (§3.10) |
 | **Quote expired** | Every such quotation is past its *valid until*, and none was accepted |
 | **Quote requested** | Its contact task is in progress, or it is in *Reached out* with no quote yet |
@@ -6577,6 +6578,23 @@ event, its name ("Group Sales Agreement"), the signed PDF (uploaded, or a link),
 was signed, its account manager, notes, and **its total** — what the whole contract is worth,
 with its currency (§4.5).
 
+**One contract, several properties of one provider** (the team, 2026-12-15: "when we upload the
+signed contract, it would be nice to choose which properties under the same provider we want to
+include, then payment and cancellation actually can be shared between the chosen properties.
+However, obviously each property has its own row on the inventory sheet"). A supplier contract
+with a hotel or apartment can **also cover** that property's provider's other properties: when
+it is added, ticks under the property list the provider's others on the event, and on the
+contract's page **Covers** lists them all with *Change*. A property can only be covered when it
+has the same provider, so a property with none covers only itself. The contract stays one: one
+total, one set of payments and one set of cancellation deadlines, shared between them. Each
+property keeps its own rows on the stock sheet; rooms at any of them can be bought under it (on
+the stock sheet, or from the contract's *On the stock sheet*), and a property it stops covering
+must have no rooms bought under it first. It shows on each covered property's Contracts tab,
+puts each of them in **Contracted** on the properties board (§3.9), and its cancellation
+deadlines count the rooms of them all (Finances › Cancellations). Claude can do the same
+(*alsoPropertyIds* on registering or correcting a contract). Every change is in the contract's
+history ("now also covers …", "no longer covers …").
+
 **Where the invoice goes** (the owner, 2026-11-24: "sometimes they have specific instructions like
 send to this email address or upload to this system, we need to remember this. It needs to be on
 the reminder and on the payment sheet"). Each contract has **invoice and payment instructions** —
@@ -7078,7 +7096,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.5 Scouting list | **Built** | Per-event entries, pursuit status, filters by status and type (the amenity filter removed 2026-10-11), grouped by stage; per-category contract status (`CategoryContract`), independent of the property's own status |
 | §3.5 Organising committee | **Replaced** (2026-11-17) | Was a status of its own (2026-11-11); now *Ruled out* with the status *Official hotel* (§3.9 *Groups and statuses*) |
 | §3.9 Rates from the quotation | **Built** (2026-11-17) | Marking a room type Contracted, or moving a property into Contracted, fills the empty buying rate (with includes, TOT, period) and prices the bought nights without a price, from the accepted quotation or the only one not declined; several and none accepted → asked, not guessed; nothing bought, nothing overwritten |
-| §3.9 Groups and statuses | **Built** (2026-11-17) | Groups set by hand (Contracted, Shortlisted, Reached out, Prospect, Ruled out), moved by dragging or by ticking several and *Move to*; a contract keeps a property in Contracted; a status beneath for the detail — the contact and quote statuses worked out (*auto*), Rate TBC, No availability, Official hotel and Under construction chosen by hand; columns Property · Status · Last update · Location · Type · Rooms (total) · To venue; several types at once in the filter |
+| §3.9 Groups and statuses | **Built** (2026-11-17) | Groups set by hand (Contracted, Shortlisted, Reached out, Prospect, Ruled out), moved by dragging or by ticking several and *Move to*; a contract keeps a property in Contracted; a status beneath for the detail — Contracted (from a supplier contract or contracted room type, 2026-12-15) and the contact and quote statuses worked out (*auto*), Rate TBC, No availability, Official hotel and Under construction chosen by hand; columns Property · Status · Last update · Location · Type · Rooms (total) · To venue; several types at once in the filter |
 | Map view | **Built** | Google Maps (§3.8), list-first as specified; pins coloured by scouting status, drawn larger than the places of interest and above them, with the open one ringed. Clicking a pin opens the side panel. Shows a notice instead of a map when no Google key is set, or when Google refuses the one there is |
 | Google My Maps import | **Not built** | Coordinates are typed in by hand for now. Waiting on an export of the current My Map to see what it holds |
 | Booking.com-style price auto-fetch | **Not built** | Moot since 2026-10-06: the indicative price is no longer entered; rates come from quotations |
@@ -7150,6 +7168,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
 | §7.1 Buying and selling under a contract | **Built** | Buy offers the hotel's supplier contract and Sell the client's contract, both optional since 2026-10-02, on the stock sheet and from a sales request; new ones added on the spot; nights carry their contracts in the panel, ledger and undo |
+| §7.1 One contract, several properties | **Built** (2026-12-15) | A supplier contract can also cover the same provider's other properties — ticked when added or changed under Covers on its page, or by Claude — sharing its payments and cancellation deadlines; each keeps its own stock rows, rooms at any of them bought under it; shows on each property, puts each in Contracted, counted in cancellations |
 | §4.7 Undo | **Built** | Restores a ledger entry's nights to their exact prior fields; refused while anything later still in force has touched the same nights. Undoing the latest change and then the one before works; an entry can be undone once, and then shows as Undone |
 | §4.8 Bulk operations | **Built** | Every required action except shift-dates (Phase 3) and split/merge as one act (open question 3) |
 | §4.9 General audit trail | **Built** | Scouting status, contract status, and property/client/event edits — no undo, and no field-level diff of nested categories/contacts |
