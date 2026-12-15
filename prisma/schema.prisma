@@ -347,7 +347,6 @@ model Property {
   contracts             Contract[]
   /// Contracts with its provider that cover it alongside their own property (doc §7.1).
   contractsAlsoCovering Contract[]           @relation("ContractAlsoCovers")
-  contractInclusions    ContractInclusion[]
   /// Our old proposals and what the property sent us — offers, fact sheets (doc §3.14).
   documents             PropertyDocument[]
   /// Services it supplies to clients — a meeting room, parking, catering (doc §4.15).
@@ -432,8 +431,7 @@ model RoomCategory {
   propertyId String
 
   /// Phase 2 room slots numbered 1..N within this category (doc §2.1).
-  slots              RoomSlot[]
-  contractInclusions ContractInclusion[]
+  slots RoomSlot[]
 
   /// Apartments: this room type's inspection checklist (doc §6.10) — started from a standard
   /// checklist and adjusted (what is in this kitchen, how many of each). Empty: the standard one.
@@ -1386,8 +1384,6 @@ model Contract {
 
   payments          ContractPayment[]
   cancellations     ContractCancellation[]
-  /// What is included — in the rate, in the units, at a cost — as signed and as agreed later (doc §7.1).
-  inclusions        ContractInclusion[]
   /// The quotation it was made from, if any (doc §3.10).
   quotations        Quotation[]
   /// The client offer this contract was made from, when it was (doc §4.11).
@@ -1532,7 +1528,6 @@ model User {
   defectsFound             Defect[]            @relation("DefectCreatedBy")
   defectsChecked           Defect[]            @relation("DefectCheckedBy")
   checklistTemplates       ChecklistTemplate[] @relation("ChecklistTemplateUpdatedBy")
-  contractInclusions       ContractInclusion[] @relation("ContractInclusionAddedBy")
   rateCards                RateCard[]
   photosAdded              PropertyPhoto[]
   quotationsAdded          Quotation[]         @relation("QuotationAddedBy")
@@ -3961,69 +3956,4 @@ model OpsCaseNote {
   at     DateTime       @default(now())
 
   @@index([caseId])
-}
-
-/// What a line of a contract's "What's included" is (doc §7.1, the team 2026-12-15).
-enum InclusionKind {
-  /// In the rate: Wi-Fi, cleaning twice weekly, taxes.
-  INCLUDED
-  /// In each unit: a fridge, a microwave, a burner — what an inspection checks.
-  IN_UNIT
-  /// Shared by the units: two washing machines for the four apartments.
-  SHARED
-  /// An extra, at a cost: an extra clean, a cot.
-  EXTRA
-}
-
-/// Where a line was agreed.
-enum InclusionSource {
-  CONTRACT
-  COST_ANALYSIS
-  MEETING
-  EMAIL
-  OTHER
-}
-
-/// One line of what a supplier contract includes (doc §7.1, the team 2026-12-15: "it would be
-/// useful to see what is included in the contract and in the actual units … any details like
-/// frequency of cleaning, additional services and items and its costs"). Kept as signed and as
-/// agreed later, nearer the time — each change in the contract's history.
-model ContractInclusion {
-  id          String          @id @default(cuid())
-  contract    Contract        @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  contractId  String
-  kind        InclusionKind
-  /// "Cleaning", "Washing machine".
-  item        String
-  /// "Twice weekly", "shared by the 4 apartments".
-  details     String?
-  /// How many — per unit for IN_UNIT, in all for SHARED.
-  quantity    Int?
-  /// An extra's cost, for information: it adds no payment and leaves the total alone.
-  costCents   Int?
-  currency    String?
-  /// "per clean", "once per unit".
-  costPer     String?
-  /// Only one of the properties the contract covers — else all of them.
-  property    Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  propertyId  String?
-  /// Only one room type — else every one.
-  category    RoomCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  categoryId  String?
-  source      InclusionSource @default(CONTRACT)
-  agreedOn    DateTime?       @db.Date
-  /// The email, the minutes, the CA — a link.
-  sourceUrl   String?
-  /// Not settled yet: "decided at a later stage before move-in".
-  toDecide    Boolean         @default(false)
-  /// Put on the inspection checklist (IN_UNIT and SHARED lines).
-  onChecklist Boolean         @default(false)
-  position    Int             @default(0)
-  addedBy     User?           @relation("ContractInclusionAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
-  addedById   String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-
-  @@index([contractId])
-  @@index([propertyId])
 }

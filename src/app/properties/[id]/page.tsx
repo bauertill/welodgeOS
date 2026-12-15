@@ -18,7 +18,6 @@ import {
   WhereItIsCard,
 } from "~/app/_components/property-cards";
 import { PropertyContracts } from "~/app/_components/finance";
-import { PropertyInclusions } from "~/app/_components/contract-inclusions";
 import { PropertyGuestInfo } from "~/app/_components/guest-info";
 import { MasterRoomingList } from "~/app/_components/rooming-list";
 import { PropertyContractors } from "~/app/_components/contractors";
@@ -168,8 +167,6 @@ export default async function PropertyPage({
                 count: property._count.contracts + property._count.contractsAlsoCovering,
                 content: <PropertyContracts propertyId={property.id} events={entries.map((entry) => entry.event)} />,
               },
-              // What its contracts include — in the rate, in the units, extras — for ops (doc §7.1, 2026-12-15).
-              { key: "included", label: "What's included", content: <PropertyInclusions propertyId={property.id} /> },
               // What guests need to know, for the client's property information page (doc §6.8, 2026-11-23).
               { key: "guest", label: "Guest information", content: <PropertyGuestInfo propertyId={property.id} /> },
               // Every client's guests here, for the hotel (doc §6.9, 2026-11-23).

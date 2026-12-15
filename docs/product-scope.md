@@ -6614,38 +6614,6 @@ deadlines count the rooms of them all (Finances › Cancellations). Claude can d
 (*alsoPropertyIds* on registering or correcting a contract). Every change is in the contract's
 history ("now also covers …", "no longer covers …").
 
-**What's included** (the team, 2026-12-15: "before and during the ops, it would be useful to see
-what is included in the contract and in the actual units … sometimes we have that info in the CA
-or somewhere in the contract and sometimes after signing, nearer the time, we agree in a meeting
-or email — any details like frequency of cleaning, additional services and items and their
-costs"). Every supplier contract has a card **What's included** below its cancellation terms: one
-line per item, of four kinds —
-- **Included in the rate** — Wi-Fi, cleaning twice weekly, all taxes at current levels;
-- **In each unit** — a fridge, a microwave, a burner, with how many in each;
-- **Shared by the units** — two washing machines for the four apartments;
-- **Extra, at a cost** — an extra clean at US$ 25 per clean. **The cost is for information
-  only**: it adds no payment and leaves the contract's total alone.
-
-Each line has what it is, how many, details in words, and **where it was agreed** — *In the
-contract*, *In the CA*, *Agreed in a meeting*, *Agreed by email* or otherwise — with the date and a
-link to the email, the minutes or the document. **Still to decide** marks one agreed in principle
-whose details come later ("furniture replaced with tables and chairs, decided before move-in"). A
-line is for everything the contract covers, unless narrowed to one property it covers (§7.1, one
-contract several properties) or one room type. Lines are added, changed and removed on the
-contract; **each change is in the contract's history** — the line as it was and as it is — so what
-was signed and what was agreed later can both be told.
-
-Where it is read: on the contract; on **each property it covers**, a tab *What's included* on the
-property's page; and in the event's property panel under *Contracting* — those of the event's
-contracts. **On the inspection checklist** (§6.10): a line *in each unit* or *shared* has *Add to
-checklist*, which puts it — with how many — in an area **From the contract** on its room type's
-checklist if that has its own, else on the property's (each property the contract covers, for a
-line for all of them), and on inspections there planned but not started; the line then says *On
-the inspection checklist*, and is never added twice. **The ops plan** will read the cleaning and
-the extras from here; it is not built yet. **Claude** can read them and fill them in from the
-contract, its annex or the CA (*list_contract_inclusions*, *add_contract_inclusions*,
-*update_contract_inclusion*), showing every line and waiting for a yes first.
-
 **Where the invoice goes** (the owner, 2026-11-24: "sometimes they have specific instructions like
 send to this email address or upload to this system, we need to remember this. It needs to be on
 the reminder and on the payment sheet"). Each contract has **invoice and payment instructions** —
@@ -7223,7 +7191,6 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7.2 Client invoices in AbaNinja | **Built** (2026-12-14) | Event invoice code and AbaNinja product code (LA28 = SOL28 / D0008, Women's World Cup = WWC / D0009; an event in several cities is invoiced by the hotels' city); client linked once to its AbaNinja customer; *Create invoice* on each client payment — worded as the team's invoices, 0% VAT, PO as reference, due 7 days after on signature else on the payment's due date — made in AbaNinja, numbered there; its PDF with our schedule joined behind, named as on the shared drive, kept on the payment, which moves to Invoice issued. Tested on a separate AbaNinja test company first. Not yet: paid status back from AbaNinja, credit notes, additionals, QuickBooks |
 | §7.1 Deadline reminders | **Built** (2026-11-20) | The contract's account manager is emailed 1 month, 1 week and on the day of each payment due date and cancellation deadline until paid or handled — the days changeable per contract under Edit (ticks + other days), the manager changeable; every Friday at 8:00 their time (7:00 until 2026-12-07), one email of their overdue payments. Since 2026-11-24 (staging) each carries the contract's invoice and payment instructions — where the invoice goes — which also show under each payment on the Payments sheet |
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
-| §7.1 What's included | **Built** (2026-12-15) | On each supplier contract: lines Included in the rate · In each unit · Shared by the units · Extra, at a cost (cost for information), with how many, details, where and when agreed (contract, CA, meeting, email) and a link, *Still to decide*, narrowed to a property or room type; each change in the contract's history; read on each covered property's *What's included* tab and the event's property panel; *Add to checklist* for unit and shared items (area *From the contract*); Claude reads and adds them. The ops plan from it is not built |
 | §7.1 / §2.9 Payments needing attention | **Built** (2026-12-15) | Red count beside *Finances* in the menu of payments not paid and due within 7 days or overdue; the same payments as a part of the morning email, with a fifth tile — both for Ami, Brandon, Megan and Volki only (a tick on their accounts, set by the migration) |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
 | §7.1 Buying and selling under a contract | **Built** | Buy offers the hotel's supplier contract and Sell the client's contract, both optional since 2026-10-02, on the stock sheet and from a sales request; new ones added on the spot; nights carry their contracts in the panel, ledger and undo |

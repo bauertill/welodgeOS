@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
 import { PendingLink } from "~/app/_components/pending-link";
 import { formatDuration, formatKm, TravelTimes } from "~/app/_components/travel-times";
-import { PropertyInclusions } from "~/app/_components/contract-inclusions";
 import { ContactList, ContractingDetails, PropertyFacts } from "~/app/_components/property-details";
 import { termTextFields } from "~/lib/contracting";
 import { dayKey, parseDay } from "~/lib/dates";
@@ -286,12 +285,6 @@ export function PropertyEntryPanel({ entryId, onClose }: { entryId: string; onCl
                 </PendingLink>
               </div>
               <ContractingDetails property={property} />
-            </section>
-
-            {/* What its contracts include, for ops (doc §7.1, 2026-12-15). */}
-            <section>
-              <h3 className="text-ink-900 mb-3 text-[15px] font-medium">What&apos;s included</h3>
-              <PropertyInclusions propertyId={property.id} eventId={entry.data.eventId} />
             </section>
 
             <section>

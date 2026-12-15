@@ -204,11 +204,10 @@ export const operationsSections: GuideSection[] = [
       "**Each property has its own copy** — **Property checklist** beside its name on Pre-Inspections. It is the standard one until changed there or a suggestion is approved; then it is the property's own. *Back to the standard checklist* undoes it.",
       "**Each room type can adjust its own** on top — for rooms with a dishwasher, a second bathroom, and so on.",
       "A room is inspected with its room type's checklist, else its property's, else the standard one.",
-      "**What the contract puts in each unit** — on the supplier contract, *What's included*: a fridge, a microwave, two washing machines. **Add to checklist** beside one puts it, with how many, in an area *From the contract*, so inspectors check what was contracted. The property's page has the same list on its *What's included* tab.",
       "In the editor: add, rename, remove and reorder areas and items; set counts or leave them empty (\"just count it\"); tick **Speed test** on an item to give it one.",
     ],
     tips: ["An inspection keeps the checklist it was planned with. Changing a checklist does not change inspections already planned — except an approved suggestion, which is added to those not started yet."],
-    keywords: "checklist template standard property copy room type edit items areas inventory facility speed test editor contract included what's included",
+    keywords: "checklist template standard property copy room type edit items areas inventory facility speed test editor",
   },
   {
     id: "inspecting",
