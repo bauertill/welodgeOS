@@ -135,7 +135,24 @@ function EmailRow({ email }: { email: Email }) {
           <div className="bg-ink-50/60 text-ink-900 max-h-[32rem] overflow-y-auto rounded-lg px-3 py-2 text-[13px] font-light whitespace-pre-wrap">
             {email.bodyText ?? email.snippet ?? "(no text)"}
           </div>
-          {email.attachmentNames.length > 0 && <p className="text-ink-500 text-xs font-light">📎 {email.attachmentNames.join(", ")} — open them in Gmail</p>}
+          {email.files.length > 0 && (
+            <p className="text-xs font-light">
+              📎{" "}
+              {email.files.map((file, i) => (
+                <span key={file.id}>
+                  {i > 0 && ", "}
+                  <a href={file.link} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                    {file.name}
+                  </a>
+                </span>
+              ))}
+            </p>
+          )}
+          {(() => {
+            const kept = new Set(email.files.map((file) => file.name));
+            const inGmail = email.attachmentNames.filter((name) => !kept.has(name));
+            return inGmail.length > 0 && <p className="text-ink-500 text-xs font-light">📎 {inGmail.join(", ")} — open {inGmail.length === 1 ? "it" : "them"} in Gmail</p>;
+          })()}
           <p className="text-ink-500 text-xs font-light">
             From {email.foundIn.map((copy) => `${copy.name}'s mailbox`).join(" and ")}
             {email.foundIn.some((copy) => copy.openInGmail) && (
@@ -176,6 +193,13 @@ export function GmailCard({ outcome }: { outcome?: string }) {
         monday&rsquo;s emails. Only emails to or from one of their contacts are brought in; nothing else in your mailbox is read, and nothing is ever sent, changed or
         deleted.
       </p>
+      {mine.data?.settings && (mine.data.settings.emailHistoryDays !== 30 || mine.data.settings.emailAttachments) && (
+        <p className="text-ink-500 mb-3 text-[13px] font-light">
+          Your mailbox is read{" "}
+          {mine.data.settings.emailHistoryDays >= 365 ? `${Math.round(mine.data.settings.emailHistoryDays / 365)} year${mine.data.settings.emailHistoryDays >= 730 ? "s" : ""}` : `${mine.data.settings.emailHistoryDays} days`}{" "}
+          back{mine.data.settings.emailAttachments ? ", and its attachments are kept in WeLodge OS so the team can open them" : ""}.
+        </p>
+      )}
       {outcome && said[outcome] && <p className="mb-3 text-[13px] text-[#0a7a47]">{said[outcome]}</p>}
       {mine.data && !mine.data.configured ? (
         <p className="text-ink-500 text-sm font-light">{said["not-set-up"]}</p>

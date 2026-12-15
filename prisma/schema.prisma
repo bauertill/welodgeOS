@@ -1493,27 +1493,31 @@ model Session {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime?
-  image         String?
+  id               String    @id @default(cuid())
+  name             String?
+  email            String?   @unique
+  emailVerified    DateTime?
+  image            String?
   /// May add and remove team members and make others admins (the owner, 2026-12-07).
-  admin         Boolean   @default(false)
+  admin            Boolean   @default(false)
   /// May open the President's Briefing — agreements, clients, the position and the money in one
   /// place (the owner, 2026-12-09: only Volki, Raphael and Brandon).
-  briefing      Boolean   @default(false)
+  briefing         Boolean   @default(false)
   /// Sees the payments due within a week or overdue: the red count beside Finances and their part
   /// of the morning email (the owner, 2026-12-15: only Ami, Brandon, Megan and Volki).
-  paymentAlerts Boolean   @default(false)
+  paymentAlerts    Boolean   @default(false)
+  /// How far back their Gmail is read the first time, in days (30; Louis 365, the owner 2026-12-15).
+  emailHistoryDays Int       @default(30)
+  /// Whether their emails' attachments are kept in the file store too (Louis, the owner 2026-12-15).
+  emailAttachments Boolean   @default(false)
   /// May open an event's Position tab — exposure, the money and each client's margin (the owner,
   /// 2026-12-14: "hidden from the team, only Ami, Volki, Brandon and Raphael should see it").
-  seesPosition  Boolean   @default(false)
+  seesPosition     Boolean   @default(false)
   /// Removed from the team by an admin: cannot sign in, off the team lists and pickers, no emails.
   /// What they did stays, in their name. Cleared when an admin brings them back.
-  removedAt     DateTime?
-  accounts      Account[]
-  sessions      Session[]
+  removedAt        DateTime?
+  accounts         Account[]
+  sessions         Session[]
 
   scoutedProperties        Property[]
   propertyContractingLinks Property[]          @relation("PropertyContractingLinkMadeBy")
@@ -2663,6 +2667,8 @@ model StoredFile {
   uploadedBy   User?    @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
   uploadedById String?
   createdAt    DateTime @default(now())
+
+  emailAttachment EmailAttachment?
 }
 
 model TaskComment {
@@ -3280,25 +3286,28 @@ model GmailConnection {
 /// Which client and request it belongs to is worked out from its addresses
 /// when shown, never stored (doc §4.10).
 model ClientEmail {
-  id              String   @id @default(cuid())
+  id                String    @id @default(cuid())
   /// The email's own Message-ID header — the same in every mailbox it is in.
-  messageId       String   @unique
-  threadId        String?
-  subject         String?
-  fromName        String?
-  fromEmail       String
-  to              String[]
-  cc              String[]
+  messageId         String    @unique
+  threadId          String?
+  subject           String?
+  fromName          String?
+  fromEmail         String
+  to                String[]
+  cc                String[]
   /// Every address on it, lower-cased: who sent it, to and copied.
-  addresses       String[]
-  sentAt          DateTime
-  snippet         String?
+  addresses         String[]
+  sentAt            DateTime
+  snippet           String?
   /// The text, as plain text — never shown as HTML.
-  bodyText        String?
-  attachmentNames String[] @default([])
-  createdAt       DateTime @default(now())
+  bodyText          String?
+  attachmentNames   String[]  @default([])
+  /// When its attachments were put in the file store (only from a mailbox that keeps them).
+  attachmentsKeptAt DateTime?
+  createdAt         DateTime  @default(now())
 
-  copies EmailCopy[]
+  copies      EmailCopy[]
+  attachments EmailAttachment[]
 
   @@index([sentAt])
   @@index([addresses], type: Gin)
@@ -3306,6 +3315,17 @@ model ClientEmail {
 
 /// In whose mailbox an email was found — for "from Volki's mailbox" and the
 /// owner's own "Open in Gmail".
+/// A file attached to an email, kept in the file store (2026-12-15).
+model EmailAttachment {
+  id      String      @id @default(cuid())
+  email   ClientEmail @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  emailId String
+  file    StoredFile  @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  fileId  String      @unique
+
+  @@index([emailId])
+}
+
 model EmailCopy {
   id           String          @id @default(cuid())
   email        ClientEmail     @relation(fields: [emailId], references: [id], onDelete: Cascade)
