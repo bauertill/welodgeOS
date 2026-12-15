@@ -149,3 +149,39 @@ export function reminderWords(days: number[]) {
   if (!list) return onTheDay ? "on the day" : "";
   return `${list} before${onTheDay ? ", and on the day" : ""}`;
 }
+
+/** A night a contract holds, for counting what a cut-off lets go: its room and that room's type. */
+export type HeldNight = { slotId: string; roomType: string };
+
+const typeKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * What a cancellation cut-off lets go, in numbers (the team, 2026-12-15: "it would be helpful
+ * to see the actual numbers, how many units or room-nights can be cancelled"). Its share of
+ * what the contract holds — bought, for a supplier; sold, for a client — counted in room-nights
+ * and in rooms, each rounded down, as contracts round ("rounded down to the nearest whole
+ * room"). When the cut-off names a room type that matches the contract's, only that type
+ * counts; a name that matches none counts every room, and says so. Null without a share.
+ */
+export function cancellableAmount(nights: HeldNight[], percentBasisPoints: number | null, roomType: string | null) {
+  if (percentBasisPoints == null || nights.length === 0) return null;
+  let held = nights;
+  let typeMatched: boolean | null = null;
+  if (roomType?.trim()) {
+    const wanted = typeKey(roomType);
+    const same = nights.filter((night) => {
+      const have = typeKey(night.roomType);
+      return have !== "" && (have.includes(wanted) || wanted.includes(have));
+    });
+    typeMatched = same.length > 0;
+    if (typeMatched) held = same;
+  }
+  const heldRooms = new Set(held.map((night) => night.slotId)).size;
+  return {
+    heldNights: held.length,
+    heldRooms,
+    nights: Math.floor((held.length * percentBasisPoints) / 10_000),
+    rooms: Math.floor((heldRooms * percentBasisPoints) / 10_000),
+    typeMatched,
+  };
+}

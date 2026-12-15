@@ -385,6 +385,14 @@ of the sidebar, which opens a small menu — *My profile*, *Team* and *Messages*
 where there is no sidebar, a *Team* link in the header leads to the same place. A count of
 unread messages shows beside the company name, so it is visible without opening the menu.
 
+**On a phone** (the owner, 2026-12-14: "the mobile version of OS does not have the right menu
+so we can't access anything other than the events"), the sidebar is hidden for room, so **☰**
+at the top left of the header opens it as a drawer: the whole menu — Events, Tasks, Updates,
+Marketing, Sales, Finances and, for those who have it, the President's Briefing — opening the
+same panels as on a laptop, with *We Lodge AG*, the status and *Sign out* at its foot. It
+closes on going to a page, on ×, or on tapping beside it. The header itself keeps ☰, the logo,
+*Team* and the bell.
+
 **The profile.** Each person completes their own, and only their own: their name, a job
 title, and any number of phone numbers. Every number is marked **Mobile**, **WhatsApp** or
 **Mobile & WhatsApp** — the third exists because one number is usually both, and making
@@ -5171,8 +5179,12 @@ out sooner and so needs attention sooner.
   check-out day is not a night and would be blank. Instead the stay's bar runs on across that
   day, marked **CO**, unless another client's stay begins that very day. Pointing at a CO
   shows that stay's summary headed "Check-out day: 31 Jul", with a reminder that it is not a
-  night of the stay and is not counted among its nights. Only client stays have a check-in and check-out; our
-  own stock and unsecured nights are labelled with a plain range ("10 Jul – 31 Jul").
+  night of the stay and is not counted among its nights. Our own unsold stock is drawn the same
+  way where it ends — its bar runs on into the day the room goes back to the hotel, marked
+  **CO** (the team, 2026-12-15: "confusing not to have CO mark on the stock bar to keep the same
+  visual as sold") — unless anything at all starts in that room that day. Its label stays a
+  plain range ("10 Jul – 31 Jul"), as do unsecured nights; only client stays say CI and CO in
+  their label.
 - **Where the dates in view cut a stay off**, the label says so — "CI before 15 Jul", "CO
   after 25 Jul" — rather than presenting the edge of the window as the day the guest
   arrives. This is judged from the night on either side of the window, so a stay that really
@@ -6688,8 +6700,20 @@ event in turn:
   soonest first, with what it is for, its share and amount, its status (changed right in
   the list), and its documents. Overdue ones are red and those due within 7 days amber, and
   a line above sums each per currency. Paid ones are under *Paid*.
-- **Cancellations**, *With suppliers* and *With clients*: every cut-off still open, soonest
-  first, ticked off as they are dealt with.
+- **Cancellations**: *With suppliers* (green, like our stock on the stock sheet — what we may
+  give back) and *With clients* (purple, like sold — what clients may give back to us), **both on
+  the one page**, soonest first, ticked off as they are dealt with; it opens on **All**, dealt
+  with included, and can be narrowed to *Still open* or *Dealt with* (the team, 2026-12-15). Each
+  side's band sums its open cut-offs: how many, how many passed or within 30 days, the next
+  date, and the room-nights and units that could go. Each row has a coloured edge (red passed,
+  amber within 30 days) and **Can be cancelled** in numbers: the cut-off's share of what its
+  contract holds today — bought, with a supplier; sold, with a client — in room-nights and in
+  units, each rounded down ("10% → 63 room-nights · 3 of 30 units, of 630 bought"). A cut-off
+  naming a room type counts only that type, or every type if the name matches none (it says
+  so). Rooms bought or sold before contracts were tied to rooms are counted from the hotel's
+  bought rooms at that event, or the deal's sold rooms, and marked *not tied to the contract*.
+  A cut-off with no share shows *No share set*. The numbers guide; the contract's own words,
+  under Remarks, decide.
 Each row names its event and opens the contract. The panel says how many payments are due
 within a week or overdue, how many cut-offs fall within 30 days, and how many contracts are
 missing terms — each found on its hotel's page or its sales request. Every change to a contract, its

@@ -6,7 +6,7 @@ import { FILE_LINK_MESSAGE, isFileLink } from "~/lib/file-link";
 
 import { addDays, parseDay, today } from "~/lib/dates";
 import { formatDate, formatMoney } from "~/lib/format";
-import { cancellationKindLabels, isSettled, missingTerms, paymentAmount, paymentStatusLabels, percent, reminderWords } from "~/lib/finance";
+import { cancellableAmount, cancellationKindLabels, type HeldNight, isSettled, missingTerms, paymentAmount, paymentStatusLabels, percent, reminderWords } from "~/lib/finance";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { moveStage } from "~/server/api/routers/sales";
 import { diffFields, logAudit } from "~/server/audit";
@@ -551,11 +551,14 @@ export const financeRouter = createTRPCRouter({
       }));
     }),
 
-  /** The Cancellations page: supplier or client cut-offs, soonest first. */
+  /**
+   * The Cancellations page: supplier and client cut-offs, soonest first — each with what it lets
+   * go in numbers, from the room-nights its contract holds (doc §7.1).
+   */
   cancellations: protectedProcedure
     .input(
       z.object({
-        party: z.nativeEnum(ContractParty),
+        party: z.nativeEnum(ContractParty).optional(),
         show: z.enum(["open", "handled", "all"]).default("open"),
         eventId: z.string().optional(),
       }),
@@ -574,6 +577,10 @@ export const financeRouter = createTRPCRouter({
             select: {
               id: true,
               name: true,
+              party: true,
+              eventId: true,
+              propertyId: true,
+              salesRequestId: true,
               event: { select: { id: true, name: true } },
               property: { select: { id: true, name: true } },
               contractor: { select: { id: true, name: true } },
@@ -582,7 +589,64 @@ export const financeRouter = createTRPCRouter({
           },
         },
       });
-      return rows.map((row) => ({ ...row, counterparty: counterparty(row.contract) }));
+      // What each contract holds: bought from a supplier, sold to a client.
+      const supplierIds = [...new Set(rows.filter((row) => row.contract.party === "SUPPLIER").map((row) => row.contractId))];
+      const clientIds = [...new Set(rows.filter((row) => row.contract.party === "CLIENT").map((row) => row.contractId))];
+      const slot = { select: { category: { select: { name: true } } } };
+      const [bought, sold] = await Promise.all([
+        supplierIds.length
+          ? ctx.db.roomNight.findMany({
+              where: { acquisitionContractId: { in: supplierIds }, acquisitionState: "BOUGHT" },
+              select: { acquisitionContractId: true, slotId: true, slot },
+            })
+          : [],
+        clientIds.length
+          ? ctx.db.roomNight.findMany({
+              where: { salesContractId: { in: clientIds }, salesState: "SOLD" },
+              select: { salesContractId: true, slotId: true, slot },
+            })
+          : [],
+      ]);
+      const held = new Map<string, HeldNight[]>();
+      const add = (contractId: string | null, night: { slotId: string; slot: { category: { name: string } } }) => {
+        if (!contractId) return;
+        const list = held.get(contractId) ?? [];
+        list.push({ slotId: night.slotId, roomType: night.slot.category.name });
+        held.set(contractId, list);
+      };
+      for (const night of bought) add(night.acquisitionContractId, night);
+      for (const night of sold) add(night.salesContractId, night);
+      // Rooms bought or sold before contracts were tied to them have no contract on the night:
+      // a contract with none of its own counts the untied ones of its hotel at that event
+      // (supplier), or of its sales request (client) — and the page says so.
+      const untied = new Set<string>();
+      const lone = [...new Map(rows.filter((row) => !held.has(row.contractId)).map((row) => [row.contractId, row.contract])).values()];
+      await Promise.all(
+        lone.map(async (contract) => {
+          const where =
+            contract.party === "SUPPLIER"
+              ? contract.propertyId && {
+                  eventId: contract.eventId,
+                  acquisitionState: "BOUGHT" as const,
+                  acquisitionContractId: null,
+                  slot: { category: { propertyId: contract.propertyId } },
+                }
+              : contract.salesRequestId && { salesRequestId: contract.salesRequestId, salesState: "SOLD" as const, salesContractId: null };
+          if (!where) return;
+          const nights = await ctx.db.roomNight.findMany({ where, select: { slotId: true, slot } });
+          if (nights.length === 0) return;
+          untied.add(contract.id);
+          for (const night of nights) add(contract.id, night);
+        }),
+      );
+      return rows.map((row) => {
+        const amount = cancellableAmount(held.get(row.contractId) ?? [], row.percentBasisPoints, row.roomType);
+        return {
+          ...row,
+          counterparty: counterparty(row.contract),
+          amount: amount && { ...amount, untied: untied.has(row.contractId) },
+        };
+      });
     }),
 
   /** For the menu's Finances panel: what is due or overdue, and contracts missing their terms. */
