@@ -108,9 +108,9 @@ export function Nav() {
   // Updates come in since you last looked at the board — its red dot (doc §2.6).
   const updatesNew = api.update.boardNew.useQuery(undefined, { refetchInterval: 60_000, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
   const newUpdates = Object.values(updatesNew.data ?? {}).reduce((sum, tab) => sum + tab.count, 0);
-  // Payments not paid and due within a week or overdue — the red count on Finances (doc §7.1, the team 2026-12-15).
+  // Payments not paid and due within a week or overdue — the red count on Finances, for Ami, Brandon, Megan and Volki only (doc §7.1, 2026-12-15).
   const financeSummary = api.finance.summary.useQuery(undefined, { refetchInterval: 300_000, enabled: !isPublicPath(pathname) && !pathname.startsWith("/signin") && !pathname.startsWith("/signout") });
-  const paymentsDue = (financeSummary.data?.supplierDue ?? 0) + (financeSummary.data?.clientDue ?? 0);
+  const paymentsDue = financeSummary.data?.paymentAlerts ? financeSummary.data.supplierDue + financeSummary.data.clientDue : 0;
 
   if (pathname.startsWith("/signin") || pathname.startsWith("/signout"))
     return null;

@@ -122,12 +122,12 @@ export function localNow(timeZone: string, at = new Date()) {
 export async function sendSummaries(db: PrismaClient, at = new Date()) {
   const people = await db.user.findMany({
     where: { dailySummary: true, email: { not: null }, removedAt: null },
-    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true },
+    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true, paymentAlerts: true },
   });
   let sent = 0;
-  // The payments needing attention — not paid, due within a week or overdue — the same for
-  // everyone (the team, 2026-12-15), read once when someone's email is due this hour.
-  let payments: Awaited<ReturnType<typeof paymentsDue>> | null = null;
+  // The payments needing attention — not paid, due within a week or overdue — for Ami, Brandon,
+  // Megan and Volki only (the owner, 2026-12-15), read once when one of their emails is due this hour.
+  let allPayments: Awaited<ReturnType<typeof paymentsDue>> | null = null;
   for (const person of people) {
     let zone = person.timeZone ?? DEFAULT_TIME_ZONE;
     try {
@@ -167,7 +167,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     await db.user.update({ where: { id: person.id }, data: { summarySentAt: at } });
     const fresh = tasks.filter((task) => newIds.has(task.id));
     const rest = tasks.filter((task) => !newIds.has(task.id));
-    payments ??= await paymentsDue(db);
+    const payments = person.paymentAlerts ? (allPayments ??= await paymentsDue(db)) : [];
     if (!fresh.length && !unread.length && !rest.length && !payments.length) continue;
     // Each task as labels (the owner, 2026-12-11: "more visually appealing"): late in red, due today
     // in amber, under way in violet, the event in navy; who asked for it in small grey type.
@@ -183,7 +183,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     };
     const overdue = tasks.filter((task) => task.deadline && dayKey(task.deadline) < now.day).length;
     // Each payment: late in red, due today in amber, else its day; who pays whom; the event.
-    const paymentItem = (payment: NonNullable<typeof payments>[number]): EmailItem => ({
+    const paymentItem = (payment: (typeof payments)[number]): EmailItem => ({
       title: payment.title,
       pills: [
         payment.due < now.day ? { text: `Overdue · since ${payment.dueWords}`, tone: "red" } : payment.due === now.day ? { text: "Due today", tone: "amber" } : { text: `Due ${payment.dueWords}`, tone: "grey" },
@@ -219,7 +219,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
           { label: "Unread", value: unread.length, tone: "navy" },
           { label: "Overdue", value: overdue, tone: "red" },
           { label: "Open", value: tasks.length, tone: "navy" },
-          { label: "Payments", value: payments.length, tone: paymentsLate ? "red" : "navy" },
+          ...(person.paymentAlerts ? [{ label: "Payments", value: payments.length, tone: paymentsLate ? ("red" as const) : ("navy" as const) }] : []),
         ],
         button: { text: "Open my tasks", link: "/tasks" },
       },

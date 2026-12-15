@@ -721,7 +721,8 @@ export const financeRouter = createTRPCRouter({
 
   /** For the menu's Finances panel: what is due or overdue, and contracts missing their terms. */
   summary: protectedProcedure.query(async ({ ctx }) => {
-    const [supplierDue, clientDue, cutoffs, contracts] = await Promise.all([
+    const [me, supplierDue, clientDue, cutoffs, contracts] = await Promise.all([
+      ctx.db.user.findUnique({ where: { id: ctx.session.user.id }, select: { paymentAlerts: true } }),
       // The red count beside Finances in the menu (the team, 2026-12-15).
       ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "SUPPLIER" } } }),
       ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "CLIENT" } } }),
@@ -731,6 +732,8 @@ export const financeRouter = createTRPCRouter({
     return {
       supplierDue,
       clientDue,
+      // Whether the menu shows the red count of them (only Ami, Brandon, Megan and Volki, the owner 2026-12-15).
+      paymentAlerts: Boolean(me?.paymentAlerts),
       cutoffs,
       incomplete: contracts.filter((contract) => missingTerms(contract).length > 0).length,
     };
