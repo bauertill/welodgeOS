@@ -19,6 +19,7 @@ import {
 } from "~/app/_components/property-cards";
 import { PropertyContracts } from "~/app/_components/finance";
 import { PropertyGuestInfo } from "~/app/_components/guest-info";
+import { PropertyOpsDetails } from "~/app/_components/ops-details";
 import { MasterRoomingList } from "~/app/_components/rooming-list";
 import { PropertyContractors } from "~/app/_components/contractors";
 import { PropertyDocuments } from "~/app/_components/property-documents";
@@ -166,6 +167,12 @@ export default async function PropertyPage({
                 label: "Contracts",
                 count: property._count.contracts + property._count.contractsAlsoCovering,
                 content: <PropertyContracts propertyId={property.id} events={entries.map((entry) => entry.event)} />,
+              },
+              // What is included here for each event, filled in by ops — never on the contract (doc §6.15, 2026-12-15).
+              {
+                key: "ops",
+                label: "Ops details",
+                content: <PropertyOpsDetails propertyId={property.id} events={entries.map((entry) => ({ id: entry.event.id, name: entry.event.name }))} />,
               },
               // What guests need to know, for the client's property information page (doc §6.8, 2026-11-23).
               { key: "guest", label: "Guest information", content: <PropertyGuestInfo propertyId={property.id} /> },

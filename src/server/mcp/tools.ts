@@ -1361,6 +1361,63 @@ export function welodgeServer(person: Person, headers: Headers) {
     },
   );
 
+  // --- Ops details: what is included at a property for an event (doc §6.15, the team 2026-12-15) ------
+  // Kept on the property for the event, never on the contract (the owner, 2026-12-15).
+
+  const opsDetailShape = z.object({
+    kind: z.enum(["INCLUDED", "IN_UNIT", "SHARED", "EXTRA"]).describe("INCLUDED in the rate (Wi-Fi, cleaning); IN_UNIT, in each unit (a fridge); SHARED by the units (2 washing machines for 4 apartments); EXTRA at a cost"),
+    item: z.string().min(1).max(200).describe("Like 'Cleaning', 'Microwave', 'Washing machine'"),
+    details: z.string().max(1000).optional().describe("Like 'Twice weekly' or 'shared by the 4 apartments'"),
+    quantity: z.number().int().min(0).max(9999).optional().describe("How many: in each unit for IN_UNIT, in all for SHARED"),
+    cost: money.optional().describe("An extra's cost, as the document gives it: for information, it adds no payment"),
+    currency: z.string().length(3).optional(),
+    costPer: z.string().max(100).optional().describe("Like 'per clean', 'once per unit'"),
+    categoryId: z.string().optional().describe("Only one of the property's room types; leave out for every one"),
+    source: z.enum(["CONTRACT", "COST_ANALYSIS", "MEETING", "EMAIL", "OTHER"]).default("MEETING").describe("Where it was agreed: the contract, the CA (cost analysis), a meeting, an email"),
+    agreedOn: day.optional(),
+    sourceUrl: z.string().max(2000).optional().describe("A link to the email, minutes or document"),
+    toDecide: z.boolean().default(false).describe("Agreed in principle, the details still to decide, e.g. 'decided at a later stage before move-in'"),
+  });
+  const opsDetailLine = ({ cost, ...line }: z.infer<typeof opsDetailShape>) => ({ ...line, costCents: cost === undefined ? null : Math.round(cost * 100) });
+
+  tool(
+    "list_ops_details",
+    "Ops details: what is included at a property for an event, each line (in the rate, in each unit, shared, extra at a cost) with its details, how many, cost, room type and where it was agreed, and the property's room types with ids. Give eventId and propertyId; or eventId alone for every contracted property of the event.",
+    { eventId: z.string(), propertyId: z.string().optional() },
+    read,
+    async ({ eventId, propertyId }) => {
+      const withCost = <T extends { costCents: number | null }>({ costCents, ...line }: T) => ({ ...line, cost: costCents === null ? null : costCents / 100 });
+      if (propertyId) {
+        const data = await caller.opsDetail.forEntry({ eventId, propertyId });
+        return { ...data, lines: data.lines.map(withCost) };
+      }
+      return (await caller.opsDetail.forEvent({ eventId })).map((one) => ({ ...one, lines: one.lines.map(withCost) }));
+    },
+  );
+
+  tool(
+    "add_ops_details",
+    "Record what is included at a property for an event, from the contract, its annex, the CA or what was agreed later by email or in a meeting: one line per item. This never changes the contract. Read list_ops_details first so nothing is added twice. Show the person every line (kind, item, how many, details, cost, where agreed) and wait for their yes. Only what the document or the person says; never invent a cost or a quantity.",
+    { eventId: z.string(), propertyId: z.string(), lines: z.array(opsDetailShape).min(1).max(60) },
+    write,
+    async ({ eventId, propertyId, lines }) => {
+      const added = [];
+      for (const line of lines) added.push((await caller.opsDetail.add({ eventId, propertyId, line: opsDetailLine(line) })).id);
+      return { added: added.length, ids: added };
+    },
+  );
+
+  tool(
+    "update_ops_detail",
+    "Change one line of a property's ops details, say the cleaning became three times a week after a meeting: give the whole line as it now stands, with where and when it was agreed.",
+    { id: z.string(), line: opsDetailShape },
+    write,
+    async ({ id, line }) => {
+      await caller.opsDetail.update({ id, line: opsDetailLine(line) });
+      return "Changed.";
+    },
+  );
+
   // --- Rooming lists (doc §6.9; the owner 2026-12-02: "can the MCP please upload and update rooming lists,
   // also identify issues and changes if it's a new version") ------------------------------------------
 

@@ -10,6 +10,7 @@ import { CheckInView } from "~/app/_components/check-in-view";
 import { CheckOutView } from "~/app/_components/check-out-view";
 import { GuestsView } from "~/app/_components/guest-links";
 import { OpsCasesView } from "~/app/_components/ops-cases";
+import { EventOpsDetails } from "~/app/_components/ops-details";
 import { OpsOverview } from "~/app/_components/ops-overview";
 import { RoomingOverview } from "~/app/_components/rooming-overview";
 import { Button, Field, FormError, friendlyError, Input, Select } from "~/app/_components/form";
@@ -73,9 +74,10 @@ const guideSectionOf: Record<OperationsView, string> = {
   "check-out": "check-out",
   issues: "call-log",
   requests: "additional-requests",
+  "ops-details": "ops-details",
 };
 
-export type OperationsView = "overview" | "calendar" | "rooming" | "check-in" | "check-out" | "rooms" | "defects" | "guests" | "issues" | "requests";
+export type OperationsView = "overview" | "calendar" | "rooming" | "ops-details" | "check-in" | "check-out" | "rooms" | "defects" | "guests" | "issues" | "requests";
 
 /**
  * The event's Operations, in four views (doc §6.10, the owner 2026-11-29: "the Operations tab is
@@ -89,6 +91,7 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
   const rooming = api.rooming.overview.useQuery({ eventId });
   const extraNights = (rooming.data?.extensions ?? []).reduce((sum, one) => sum + one.nights, 0);
   const cases = api.opsCase.counts.useQuery({ eventId });
+  const opsDetails = api.opsDetail.forEvent.useQuery({ eventId });
   const views: { slug: OperationsView; label: string; count?: number; alert?: boolean; warn?: boolean; title?: string }[] = [
     // The overview first: every booking, guest and flight in one list (the owner 2026-12-09).
     { slug: "overview", label: "Overview" },
@@ -96,6 +99,8 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
     { slug: "calendar", label: "Calendar" },
     // What the hotels have and what the clients have sent us — before anyone arrives (the owner 2026-11-30).
     { slug: "rooming", label: "Rooming lists", count: extraNights, warn: extraNights > 0, title: extraNights ? `${extraNights} extra night${extraNights === 1 ? "" : "s"} asked` : undefined },
+    // What is included at each property, and what is still to decide (the team, 2026-12-15).
+    { slug: "ops-details", label: "Ops details", count: opsDetails.data?.reduce((sum, one) => sum + one.toDecide, 0), warn: (opsDetails.data ?? []).some((one) => one.toDecide > 0), title: "Lines still to decide" },
     { slug: "rooms", label: "Pre-Inspections", count: data?.apartments.filter((room) => room.inspected).length },
     {
       slug: "defects",
@@ -144,6 +149,7 @@ export function OperationsArea({ eventId, view }: { eventId: string; view: Opera
       {view === "issues" && <OpsCasesView eventId={eventId} kind="ISSUE" />}
       {view === "requests" && <OpsCasesView eventId={eventId} kind="REQUEST" />}
       {view === "guests" && <GuestsView eventId={eventId} />}
+      {view === "ops-details" && <EventOpsDetails eventId={eventId} />}
     </div>
   );
 }

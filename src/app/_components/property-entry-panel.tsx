@@ -4,6 +4,7 @@ import type { Cleaning, RateInclusion } from "generated/prisma";
 import { useEffect, useState } from "react";
 
 import { Button, Field, FormError, friendlyError, Input, Select, Textarea } from "~/app/_components/form";
+import { OpsDetailsCard } from "~/app/_components/ops-details";
 import { PendingLink } from "~/app/_components/pending-link";
 import { formatDuration, formatKm, TravelTimes } from "~/app/_components/travel-times";
 import { ContactList, ContractingDetails, PropertyFacts } from "~/app/_components/property-details";
@@ -16,7 +17,7 @@ import { api } from "~/trpc/react";
 
 type TermKey = (typeof termTextFields)[number]["key"];
 
-type PanelTab = "rooms" | "quotations" | "terms" | "contracting" | "about";
+type PanelTab = "rooms" | "quotations" | "terms" | "ops" | "contracting" | "about";
 
 /**
  * A property on this event, opened from the Properties tab (doc §3.9) — in
@@ -114,6 +115,8 @@ export function PropertyEntryPanel({ entryId, onClose }: { entryId: string; onCl
                 ["rooms", "Room breakdown", property.categories.length],
                 ["quotations", "Quotations", quotations.data?.length ?? 0],
                 ["terms", "Agreed terms", 0],
+                // What is included here, for ops (doc §6.15, 2026-12-15).
+                ["ops", "Ops details", 0],
                 ["contracting", "Contracting & contacts", 0],
                 ["about", "About", 0],
               ] as [PanelTab, string, number][]
@@ -271,6 +274,8 @@ export function PropertyEntryPanel({ entryId, onClose }: { entryId: string; onCl
                 {saved && <span className="text-sm font-light text-[#0d8f5d]">Saved.</span>}
               </div>
             </form>
+
+            {tab === "ops" && <OpsDetailsCard eventId={entry.data.eventId} propertyId={property.id} bare />}
 
             {tab === "contracting" && (
             <>
