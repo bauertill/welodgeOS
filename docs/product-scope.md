@@ -1153,7 +1153,7 @@ Common to every type:
 | `distanceToVenue` | Derived: straight-line distance to the event's **nearest venue** (§3.7), when both have coordinates. |
 | `stars` | Hotels and aparthotels; optional. Not asked of a plain apartment. |
 | `amenities` | Many-to-many against a controlled vocabulary (§3.4). |
-| `contacts` | Name, role, email, phone. Zero or more. |
+| `contacts` | Name, role, email, phone. Zero or more. Typed in, or — with *+ Choose an existing contact* — picked from every contact already on a property or provider, searched by name, email or hotel, its provider's first; picking adds a copy the property can change (the team, 2026-12-15). |
 | `notes` | Free text. |
 | `scoutedBy`, `scoutedAt` | |
 
