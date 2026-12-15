@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import type { Prisma, PrismaClient } from "generated/prisma";
 import { z } from "zod";
 
+import { storedLink } from "~/lib/file-link";
 import { logAudit } from "~/server/audit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { gmailConfigured, syncAll, syncMailbox } from "~/server/gmail";
@@ -23,10 +24,15 @@ async function emailsWith(db: PrismaClient, addresses: string[], viewerId: strin
     where: { addresses: { hasSome: addresses } },
     orderBy: { sentAt: "desc" },
     take: 300,
-    include: { copies: { select: { gmailId: true, connection: { select: { email: true, user: { select: { id: true, name: true } } } } } } },
+    include: {
+      copies: { select: { gmailId: true, connection: { select: { email: true, user: { select: { id: true, name: true } } } } } },
+      // Its files, when a mailbox that keeps attachments brought it in (2026-12-15).
+      attachments: { select: { file: { select: { id: true, name: true, size: true } } } },
+    },
   });
-  return emails.map(({ copies, ...email }) => ({
+  return emails.map(({ copies, attachments, ...email }) => ({
     ...email,
+    files: attachments.map((a) => ({ ...a.file, link: storedLink(a.file.id, a.file.name) })),
     foundIn: copies.map((copy) => ({
       name: copy.connection.user.name ?? copy.connection.email,
       // Only the mailbox's owner can open it in Gmail.
@@ -45,6 +51,7 @@ export const emailRouter = createTRPCRouter({
   /** My Gmail connection, on My profile. */
   mine: protectedProcedure.query(async ({ ctx }) => ({
     configured: gmailConfigured(),
+    settings: await ctx.db.user.findUnique({ where: { id: ctx.session.user.id }, select: { emailHistoryDays: true, emailAttachments: true } }),
     connection: await ctx.db.gmailConnection.findUnique({
       where: { userId: ctx.session.user.id },
       select: { email: true, connectedAt: true, lastSyncedAt: true, lastError: true, _count: { select: { copies: true } } },

@@ -3299,6 +3299,16 @@ first; everyone sees them):
   the next sync, as for a client.
 - **Contractors too** (2026-12-14): their contacts', general and contracts emails are brought in
   the same way and shown on the contractor's page (§3.11).
+- **One mailbox further back, with its attachments** (the owner, 2026-12-15: "Louis email — make
+  it one year back please. And include attachments"). Each person has their own span, a month
+  unless set otherwise, and whether their attachments are kept. **Louis's** mailbox is read a
+  year back, and its emails' attachments are put in the site's private file store (§2.8). On
+  the email they're links that open the file for anyone signed in, like other stored files.
+  Pictures set in an email's body under 100 KB (logos, signatures) and files over Gmail's 25 MB
+  limit are not kept. An email Louis already had is given its files at the next sync, once.
+  The same email in a colleague's mailbox shows the same files. Others' attachments stay in
+  Gmail, and their names are still listed. My profile tells the person their span and whether
+  attachments are kept. Set in the data, by a migration (2026-12-15), not on a page.
 - **Claude** (§2.10) can read a request's, a client's, a property's or a provider's emails too.
 - **Writing emails from the system** (monday's *New email*) is not part of this. Replies are
   written in Gmail as today, and appear here once sent.
@@ -7192,6 +7202,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7.1 Deadline reminders | **Built** (2026-11-20) | The contract's account manager is emailed 1 month, 1 week and on the day of each payment due date and cancellation deadline until paid or handled — the days changeable per contract under Edit (ticks + other days), the manager changeable; every Friday at 8:00 their time (7:00 until 2026-12-07), one email of their overdue payments. Since 2026-11-24 (staging) each carries the contract's invoice and payment instructions — where the invoice goes — which also show under each payment on the Payments sheet |
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
 | §7.1 / §2.9 Payments needing attention | **Built** (2026-12-15) | Red count beside *Finances* in the menu of payments not paid and due within 7 days or overdue; the same payments as a part of the morning email, with a fifth tile — both for Ami, Brandon, Megan and Volki only (a tick on their accounts, set by the migration) |
+| §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
 | §7.1 Buying and selling under a contract | **Built** | Buy offers the hotel's supplier contract and Sell the client's contract, both optional since 2026-10-02, on the stock sheet and from a sales request; new ones added on the spot; nights carry their contracts in the panel, ledger and undo |
 | §7.1 One contract, several properties | **Built** (2026-12-15) | A supplier contract can also cover the same provider's other properties — ticked when added or changed under Covers on its page, or by Claude — sharing its payments and cancellation deadlines; each keeps its own stock rows, rooms at any of them bought under it; shows on each property, puts each in Contracted, counted in cancellations |

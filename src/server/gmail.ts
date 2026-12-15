@@ -1,7 +1,9 @@
+import { put } from "@vercel/blob";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "crypto";
 
 import type { PrismaClient } from "generated/prisma";
 import { env } from "~/env";
+import { filesConfigured, STORED_FILE_PREFIX } from "~/server/files";
 
 /**
  * Client emails from Gmail (doc §4.10). Each colleague connects their own
@@ -13,8 +15,15 @@ import { env } from "~/env";
  */
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
-/** How far back a mailbox, or a newly added contact, is read the first time (the owner, 2026-11-10). */
+/**
+ * How far back a mailbox, or a newly added contact, is read the first time (the owner, 2026-11-10),
+ * unless its owner's own setting says otherwise (User.emailHistoryDays — Louis a year, 2026-12-15).
+ */
 export const FIRST_SYNC_DAYS = 30;
+/** Attachments larger than this stay in Gmail (Gmail's own limit is 25 MB). */
+const ATTACHMENT_LIMIT = 25 * 1024 * 1024;
+/** Pictures in an email's body under this size are logos and signatures, not attachments. */
+const INLINE_PICTURE_LIMIT = 100 * 1024;
 /** Opening the emails syncs mailboxes not synced for this long. */
 export const RESYNC_MINUTES = 10;
 const BATCH = 25; // contact addresses per Gmail search
@@ -81,7 +90,7 @@ export const mailboxAddress = async (accessToken: string) => (await gmail<{ emai
 
 // --- Reading one message -------------------------------------------------------------------
 
-type Part = { mimeType?: string; filename?: string; headers?: { name: string; value: string }[]; body?: { data?: string; size?: number }; parts?: Part[] };
+type Part = { mimeType?: string; filename?: string; headers?: { name: string; value: string }[]; body?: { data?: string; size?: number; attachmentId?: string }; parts?: Part[] };
 type Message = { id: string; threadId?: string; snippet?: string; internalDate?: string; payload?: Part };
 
 const decode = (data?: string) => (data ? Buffer.from(data, "base64url").toString("utf8") : "");
@@ -138,6 +147,52 @@ export function readMessage(message: Message) {
   };
 }
 
+// --- Attachments (2026-12-15: only from a mailbox whose owner keeps them) ---------------------
+
+/**
+ * The files attached to a message worth keeping: every part with a file name, except pictures
+ * set in the body itself (a Content-ID) that are small — logos and signatures — and files over
+ * Gmail's own limit.
+ */
+export function attachmentParts(message: Message) {
+  const parts: { filename: string; mimeType: string; size: number; data?: string; attachmentId?: string }[] = [];
+  const walk = (part?: Part) => {
+    if (!part) return;
+    if (part.filename) {
+      const header = (name: string) => part.headers?.find((h) => h.name.toLowerCase() === name)?.value;
+      const size = part.body?.size ?? 0;
+      const inlinePicture = Boolean(header("content-id")) && (part.mimeType ?? "").startsWith("image/") && size < INLINE_PICTURE_LIMIT;
+      if (!inlinePicture && size <= ATTACHMENT_LIMIT && (part.body?.data || part.body?.attachmentId))
+        parts.push({ filename: part.filename, mimeType: part.mimeType || "application/octet-stream", size, data: part.body?.data, attachmentId: part.body?.attachmentId });
+    }
+    part.parts?.forEach(walk);
+  };
+  walk(message.payload);
+  return parts;
+}
+
+/**
+ * Put a message's attachments in the file store and on its email. A file already kept under the
+ * same name (a sync stopped half-way) is not kept twice; the email is then marked as done.
+ */
+async function keepAttachments(db: PrismaClient, accessToken: string, message: Message, emailId: string, userId: string) {
+  const already = new Set(
+    (await db.emailAttachment.findMany({ where: { emailId }, select: { file: { select: { name: true } } } })).map((a) => a.file.name),
+  );
+  for (const part of attachmentParts(message)) {
+    if (already.has(part.filename)) continue;
+    const data = part.data ?? (await gmail<{ data?: string }>(accessToken, `messages/${message.id}/attachments/${part.attachmentId}`)).data;
+    if (!data) continue;
+    const bytes = Buffer.from(data, "base64url");
+    const safe = part.filename.replace(/[^\w.-]+/g, "_").slice(-120) || "file";
+    const blob = await put(`${STORED_FILE_PREFIX}emails/${emailId}/${safe}`, bytes, { access: "private", contentType: part.mimeType, addRandomSuffix: true });
+    const file = await db.storedFile.create({ data: { pathname: blob.pathname, name: part.filename, contentType: part.mimeType, size: bytes.length, uploadedById: userId } });
+    await db.emailAttachment.create({ data: { emailId, fileId: file.id } });
+    already.add(part.filename);
+  }
+  await db.clientEmail.update({ where: { id: emailId }, data: { attachmentsKeptAt: new Date() } });
+}
+
 // --- Syncing a mailbox ---------------------------------------------------------------------
 
 /** The Gmail search for some addresses, from a time on: `{from:a to:a cc:a …} after:…`. */
@@ -187,21 +242,26 @@ export async function knownAddresses(db: PrismaClient) {
 /**
  * Bring one mailbox's emails with our contacts up to date: the addresses it
  * already covered since its last sync (a day's overlap, for safety), and any
- * contact added since then over the last month. Stops at the deadline and
- * picks up where it left off next time: what was already kept is skipped.
+ * contact added since then over the last month (or its owner's own span). Stops
+ * at the deadline and picks up where it left off next time: what was already
+ * kept is skipped. A mailbox whose owner keeps attachments also puts each
+ * email's files in the file store — for an email already kept, once.
  */
 export async function syncMailbox(db: PrismaClient, connectionId: string, deadline: number) {
   const connection = await db.gmailConnection.findUniqueOrThrow({ where: { id: connectionId } });
   const started = new Date();
   try {
     const accessToken = await accessTokenFor(connection.refreshTokenEnc);
+    const owner = await db.user.findUnique({ where: { id: connection.userId }, select: { emailHistoryDays: true, emailAttachments: true } });
+    const historyDays = owner?.emailHistoryDays ?? FIRST_SYNC_DAYS;
+    const withFiles = Boolean(owner?.emailAttachments) && filesConfigured();
     const known = await knownAddresses(db);
     const covered = new Set(connection.coveredAddresses);
     const old = connection.lastSyncedAt ? known.filter((a) => covered.has(a)) : [];
     const fresh = known.filter((a) => !old.includes(a));
     const searches = [
       ...chunk(old, BATCH).map((batch) => searchFor(batch, { afterSeconds: Math.floor(connection.lastSyncedAt!.getTime() / 1000) - 86_400 })),
-      ...chunk(fresh, BATCH).map((batch) => searchFor(batch, { newerThanDays: FIRST_SYNC_DAYS })),
+      ...chunk(fresh, BATCH).map((batch) => searchFor(batch, { newerThanDays: historyDays })),
     ];
     let kept = 0;
     for (const q of searches) {
@@ -211,10 +271,21 @@ export async function syncMailbox(db: PrismaClient, connectionId: string, deadli
         const page = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(accessToken, "messages", { q, maxResults: "100", ...(pageToken && { pageToken }) });
         for (const { id } of page.messages ?? []) {
           if (Date.now() > deadline) return { done: false, kept };
-          if (await db.emailCopy.findUnique({ where: { connectionId_gmailId: { connectionId, gmailId: id } }, select: { id: true } })) continue;
-          const read = readMessage(await gmail<Message>(accessToken, `messages/${id}`, { format: "full" }));
-          const email = await db.clientEmail.upsert({ where: { messageId: read.messageId }, create: read, update: {}, select: { id: true } });
+          const copy = await db.emailCopy.findUnique({
+            where: { connectionId_gmailId: { connectionId, gmailId: id } },
+            select: { email: { select: { id: true, attachmentNames: true, attachmentsKeptAt: true } } },
+          });
+          if (copy) {
+            // Kept before this mailbox kept attachments: fetch its files once.
+            if (withFiles && copy.email.attachmentNames.length > 0 && !copy.email.attachmentsKeptAt)
+              await keepAttachments(db, accessToken, await gmail<Message>(accessToken, `messages/${id}`, { format: "full" }), copy.email.id, connection.userId);
+            continue;
+          }
+          const message = await gmail<Message>(accessToken, `messages/${id}`, { format: "full" });
+          const read = readMessage(message);
+          const email = await db.clientEmail.upsert({ where: { messageId: read.messageId }, create: read, update: {}, select: { id: true, attachmentsKeptAt: true } });
           await db.emailCopy.create({ data: { emailId: email.id, connectionId, gmailId: id } });
+          if (withFiles && read.attachmentNames.length > 0 && !email.attachmentsKeptAt) await keepAttachments(db, accessToken, message, email.id, connection.userId);
           kept++;
         }
         pageToken = page.nextPageToken;
