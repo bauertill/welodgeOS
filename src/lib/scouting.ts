@@ -54,9 +54,10 @@ export const unavailableStatuses: ScoutingStatus[] = ["REJECTED"];
  * The detail beneath the group (doc §3.9). Contact and quote statuses the
  * system works out on its own; the rest only a person knows, and sets.
  */
-export type ScoutingDetailShown = ScoutingDetail | "TO_CONTACT" | "QUOTE_REQUESTED" | "QUOTE_RECEIVED" | "QUOTE_EXPIRED" | "COULDNT_HELP";
+export type ScoutingDetailShown = ScoutingDetail | "TO_CONTACT" | "QUOTE_REQUESTED" | "QUOTE_RECEIVED" | "QUOTE_EXPIRED" | "COULDNT_HELP" | "CONTRACTED";
 
 export const scoutingDetailLabels: Record<ScoutingDetailShown, string> = {
+  CONTRACTED: "Contracted",
   TO_CONTACT: "To be contacted",
   QUOTE_REQUESTED: "Quote requested",
   QUOTE_RECEIVED: "Quote received",

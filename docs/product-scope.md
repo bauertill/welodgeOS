@@ -1745,6 +1745,7 @@ must be automatically done"):
 
 | Status (auto) | When |
 | --- | --- |
+| **Contracted** | It has a supplier contract or a contracted room type on this event — ahead of every quote status, so a property contracted directly, with no quotation in OS, says so too (the owner, 2026-12-15) |
 | **Quote received** | It has a quotation for this event that is not declined (§3.10) |
 | **Quote expired** | Every such quotation is past its *valid until*, and none was accepted |
 | **Quote requested** | Its contact task is in progress, or it is in *Reached out* with no quote yet |
@@ -7078,7 +7079,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.5 Scouting list | **Built** | Per-event entries, pursuit status, filters by status and type (the amenity filter removed 2026-10-11), grouped by stage; per-category contract status (`CategoryContract`), independent of the property's own status |
 | §3.5 Organising committee | **Replaced** (2026-11-17) | Was a status of its own (2026-11-11); now *Ruled out* with the status *Official hotel* (§3.9 *Groups and statuses*) |
 | §3.9 Rates from the quotation | **Built** (2026-11-17) | Marking a room type Contracted, or moving a property into Contracted, fills the empty buying rate (with includes, TOT, period) and prices the bought nights without a price, from the accepted quotation or the only one not declined; several and none accepted → asked, not guessed; nothing bought, nothing overwritten |
-| §3.9 Groups and statuses | **Built** (2026-11-17) | Groups set by hand (Contracted, Shortlisted, Reached out, Prospect, Ruled out), moved by dragging or by ticking several and *Move to*; a contract keeps a property in Contracted; a status beneath for the detail — the contact and quote statuses worked out (*auto*), Rate TBC, No availability, Official hotel and Under construction chosen by hand; columns Property · Status · Last update · Location · Type · Rooms (total) · To venue; several types at once in the filter |
+| §3.9 Groups and statuses | **Built** (2026-11-17) | Groups set by hand (Contracted, Shortlisted, Reached out, Prospect, Ruled out), moved by dragging or by ticking several and *Move to*; a contract keeps a property in Contracted; a status beneath for the detail — Contracted (from a supplier contract or contracted room type, 2026-12-15) and the contact and quote statuses worked out (*auto*), Rate TBC, No availability, Official hotel and Under construction chosen by hand; columns Property · Status · Last update · Location · Type · Rooms (total) · To venue; several types at once in the filter |
 | Map view | **Built** | Google Maps (§3.8), list-first as specified; pins coloured by scouting status, drawn larger than the places of interest and above them, with the open one ringed. Clicking a pin opens the side panel. Shows a notice instead of a map when no Google key is set, or when Google refuses the one there is |
 | Google My Maps import | **Not built** | Coordinates are typed in by hand for now. Waiting on an export of the current My Map to see what it holds |
 | Booking.com-style price auto-fetch | **Not built** | Moot since 2026-10-06: the indicative price is no longer entered; rates come from quotations |

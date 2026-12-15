@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { Cleaning, GroupColour, PropertyType, RateInclusion, ScoutingDetail } from "generated/prisma";
 import { z } from "zod";
 
-import { autoDetailOf, groupOf } from "~/lib/stages";
+import { autoDetailOf, contractedByContract, groupOf } from "~/lib/stages";
 
 import { categoryContractStatusLabels, distanceKm, scoutingDetailLabels, scoutingStatusLabels } from "~/lib/scouting";
 import { reverseGeocode } from "~/server/places";
@@ -354,7 +354,7 @@ export const scoutingRouter = createTRPCRouter({
           ...entry,
           hasSupplierContract,
           group: groupOf({ ...entry, hasSupplierContract }),
-          autoDetail: autoDetailOf({ ...entry, contactTasks }),
+          autoDetail: autoDetailOf({ ...entry, contactTasks, contracted: contractedByContract({ ...entry, hasSupplierContract }) }),
           // The cheapest night it offers — a buying rate agreed, or a rate in a quotation not declined — for the price filter (doc §3.9).
           rates: [
             ...entry.categoryContracts
