@@ -208,6 +208,7 @@ export const guideSections: GuideSection[] = [
       "When a client answers a rate card, a **Contract task** comes to you. Open the request's **Offer & contract** tab.",
       "Click **Make an offer →** beside their answer. The lines are filled from what they chose. No answer? Use **+ Make another offer**.",
       "Check each line: room type, rooms, arrival, departure, rate per night.",
+      "On the stock sheet, **point at a booking** to see it in full. In a booking of several rooms, the card starts with **the room you are pointing at**: its own check-in, check-out, nights, rate and deadline.",
       "**Parking** from a hotel: give the hotel a room type for it and set *What it is* to **Parking spaces** (on the property's page), with the number of spaces. Quote, buy, block and sell it like rooms; it shows as spaces on the stock sheet and never counts as rooms. Ask Claude to record it as bought.",
       "**A meeting room** the same: set *What it is* to **Meeting room / event space**. It is bought and sold like rooms, never counts as rooms, and shows beside the rooming list, with no guests to name.",
       "Read the box at the top: **green** means the contracting details are in; **yellow** means the company or signatory is missing.",

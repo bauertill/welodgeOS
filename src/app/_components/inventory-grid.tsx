@@ -1614,6 +1614,33 @@ export function InventoryGrid({
           continuesBefore={continues[hovered.block]?.before ?? false}
           continuesAfter={continues[hovered.block]?.after ?? false}
           ends={continues[hovered.block]}
+          room={(() => {
+            // The room pointed at, on its own (the owner, 2026-12-16: "when we hover over a row… give
+            // us the specifics of the row we are hovering over"): its stay, nights, rate and deadlines.
+            const b = blocks[hovered.block]!;
+            if (hovered.rowIndex === undefined || b.rows.length < 2) return undefined;
+            // A room can have the booking in two stretches, with something else between them.
+            const indexes = b.runs.flatMap((run, i) => (run.row === hovered.rowIndex ? [i] : []));
+            const row = visibleRows[hovered.rowIndex];
+            if (!indexes.length || !row) return undefined;
+            const ends = continues[hovered.block];
+            const stays = indexes.map((i) => ({ checkIn: ends?.checkIns[i] ?? dates[b.runs[i]!.from]!, checkOut: ends?.checkOuts[i] ?? addDays(dates[b.runs[i]!.to]!, 1) }));
+            const own = indexes.flatMap((i) => dates.slice(b.runs[i]!.from, b.runs[i]!.to + 1)).map((date) => cells[`${row.slotId}|${dayKey(date)}`]).filter((cell): cell is NonNullable<typeof cell> => Boolean(cell));
+            const first = own[0];
+            const words = (values: (string | null)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].join(", ") || null;
+            let number = `#${row.slotNumber}`;
+            for (const property of grid.data?.properties ?? [])
+              for (const category of property.categories)
+                for (const slot of category.slots) if (slot.id === row.slotId && slot.unitNumber) number = slot.unitNumber;
+            return {
+              number,
+              stays,
+              nights: stays.reduce((sum, stay) => sum + nightsBetween(stay.checkIn, stay.checkOut), 0),
+              sellPrice: words(own.map((cell) => (cell.sellPriceCents !== null && cell.sellCurrency ? formatMoney(cell.sellPriceCents, cell.sellCurrency) : null))),
+              optionExpiry: first?.acquisitionState === "OPTION" && first.optionExpiry ? formatDay(first.optionExpiry) : null,
+              blockExpiry: first?.salesState === "BLOCKED" && first.blockExpiry ? formatDay(first.blockExpiry) : null,
+            };
+          })()}
           x={hovered.x}
           y={hovered.y}
         />
@@ -1921,9 +1948,11 @@ function BlockSummary({
   continuesBefore,
   continuesAfter,
   ends,
+  room,
   x,
   y,
 }: {
+  room?: { number: string; stays: { checkIn: Date; checkOut: Date }[]; nights: number; sellPrice: string | null; optionExpiry: string | null; blockExpiry: string | null };
   block: Block;
   dates: Date[];
   rooms: { slotNumber: number; categorySize: number }[];
@@ -1969,6 +1998,22 @@ function BlockSummary({
             The guest leaves this day — it is not a night of the stay.
           </span>
         </p>
+      )}
+      {room && (
+        <div className="border-brand-200 bg-brand-50/60 -mx-1 mb-2 rounded-md border px-2 py-1.5">
+          <p className="text-brand-800 text-[12px] font-semibold">This room: {room.number}</p>
+          <p className="text-ink-900 text-[12px]">
+            {room.stays.map((stay) => `${hasClient(block.kind) ? "CI" : "From"} ${shortDay(stay.checkIn)} · ${hasClient(block.kind) ? "CO" : "until"} ${shortDay(stay.checkOut)}`).join("; ")} ·{" "}
+            {plural(room.nights, "night", "nights")}
+          </p>
+          {(room.sellPrice || room.optionExpiry || room.blockExpiry) && (
+            <p className="text-ink-500 text-[11px] font-light">
+              {[room.sellPrice ? `Client pays ${room.sellPrice} a night` : null, room.optionExpiry ? `option deadline ${room.optionExpiry}` : null, room.blockExpiry ? `client's deadline ${room.blockExpiry}` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+        </div>
       )}
       <p className="text-ink-900 flex items-center gap-1.5 text-[13px] font-semibold">
         {block.severity >= 2 && <AttentionMark severity={block.severity} />}
