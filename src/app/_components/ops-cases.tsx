@@ -157,6 +157,11 @@ export function OpsCasesView({ eventId, kind }: { eventId: string; kind: OpsCase
                   <td className="px-3 py-2.5">
                     <div className="flex flex-wrap gap-1">
                       <Chip style={opsStatusStyles[one.status]}>{opsStatusLabels[kind][one.status]}</Chip>
+                      {kind === "REQUEST" && isOpen(one.status) && (
+                        <Chip style="bg-ink-100 text-ink-700">
+                          Hotel {one.hotelConfirmedAt ? "✓" : "—"} · Client {one.clientConfirmedAt ? "✓" : "—"}
+                        </Chip>
+                      )}
                       {one.urgency === "URGENT" && isOpen(one.status) && <Chip style="bg-[#c03654] text-white">Urgent</Chip>}
                       {one.defect && <Chip style="bg-ink-100 text-ink-600">Defect</Chip>}
                     </div>
@@ -389,6 +394,18 @@ function CaseView({ one, kind, currency, eventId, onEdit, onClose }: { one: Case
     },
   });
   const makeDefect = api.opsCase.makeDefect.useMutation({ onSuccess: refresh });
+  const confirm = api.opsCase.confirm.useMutation({
+    onSuccess: () => {
+      refresh();
+      void utils.rooming.invalidate();
+    },
+  });
+  const extraNight = one.requestType === "Extra night" && one.stayId;
+  const tick = (side: "HOTEL" | "CLIENT", on: boolean) => {
+    const other = side === "HOTEL" ? one.clientConfirmedAt : one.hotelConfirmedAt;
+    if (on && other && extraNight && !window.confirm("Confirmed with both: the nights will be bought and sold to the client at the booking's rates — or at this request's cost and price, spread over the nights, if they are written. Go ahead?")) return;
+    confirm.mutate({ id: one.id, side, confirmed: on });
+  };
   const money = (cents: number | null) => (cents == null ? "—" : formatMoney(cents, one.currency ?? currency));
   const facts: [string, React.ReactNode][] = [
     ["Where", [one.property?.name, one.room].filter(Boolean).join(" · ") || "—"],
@@ -422,6 +439,27 @@ function CaseView({ one, kind, currency, eventId, onEdit, onClose }: { one: Case
             </div>
           ))}
         </dl>
+        {kind === "REQUEST" && (
+          // Confirmed with each side on its own (the team, 2026-12-16) — both ticked, it is done.
+          <div className={`space-y-1 rounded-xl border px-3 py-2 ${isOpen(one.status) ? "border-[#e8952a] bg-[#fff6e8]" : "border-ink-200"}`}>
+            {(
+              [
+                ["HOTEL", "Confirmed with the hotel", one.hotelConfirmedAt],
+                ["CLIENT", "Confirmed with the client", one.clientConfirmedAt],
+              ] as const
+            ).map(([side, label, at]) => (
+              <label key={side} className="flex items-center gap-2">
+                <input type="checkbox" className="accent-brand-400 h-4 w-4" checked={Boolean(at)} disabled={confirm.isPending || !isOpen(one.status)} onChange={(e) => tick(side, e.target.checked)} />
+                {label}
+                {at && <span className="text-ink-500 text-[11px]">· {when(at)}</span>}
+              </label>
+            ))}
+            <p className="text-ink-500 text-[11px] font-light">
+              {extraNight ? "Both ticked: the nights are bought and sold to the client on their own, and the booking takes them." : "Both ticked: the request is done."}
+            </p>
+            <FormError message={friendlyError(confirm.error)} />
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={onEdit}>
             Change

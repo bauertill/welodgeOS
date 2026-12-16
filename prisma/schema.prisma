@@ -3433,6 +3433,11 @@ model RoomingStay {
   /// When nights outside the booking were last asked for on this stay — an
   /// extension request (doc §6.9); cleared once they are all sold to the client.
   extraAskedAt   DateTime?
+  /// When the cleaning between these guests leaving and the next coming in was arranged — ticked
+  /// on the overview, so what is still to arrange stands out (the team, 2026-12-16).
+  turnoverArrangedAt DateTime?
+  /// The guests need a parking space for the stay (the team, 2026-12-16) — a 🅿 on the overview.
+  parking        Boolean        @default(false)
   /// Who last changed it: the team member, or empty for the client by the link.
   changedBy      User?          @relation("RoomingStayChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
   changedById    String?
@@ -3967,6 +3972,10 @@ model OpsCase {
   status      OpsCaseStatus  @default(OPEN)
   /// Requests: what is asked — Extra bed, Early check-in, Late check-out, Transfer, Cleaning…
   requestType String?
+  /// Extra nights (the team, 2026-12-16): confirmed with the hotel and with the client — once both,
+  /// the nights are bought and sold to the client, and the stay's booking grows to take them.
+  hotelConfirmedAt  DateTime?
+  clientConfirmedAt DateTime?
   fromDate    DateTime?      @db.Date
   toDate      DateTime?      @db.Date
   /// Requests: what the hotel charges us, and what we charge the client — to be invoiced.

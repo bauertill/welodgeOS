@@ -372,7 +372,7 @@ export async function roomingFor(db: Db, scope: { clientId: string; eventId: str
   return list;
 }
 
-export type StayInput = { id?: string; slotId: string; checkIn: Date; checkOut: Date; guests: Guest[]; endReason?: StayEndReason | null; notes: string; hotelNote?: string };
+export type StayInput = { id?: string; slotId: string; checkIn: Date; checkOut: Date; guests: Guest[]; endReason?: StayEndReason | null; notes: string; hotelNote?: string; parking?: boolean };
 
 /** Each guest as kept: the name, their arrival (always asked), and the extra details this list asks for. */
 function cleanGuests(guests: Guest[], fields: string[]) {
@@ -455,6 +455,7 @@ export async function saveStay(tx: Prisma.TransactionClient, salesRequestId: str
     ...(input.endReason !== undefined && { endReason: input.endReason }),
     notes: input.notes.trim() || null,
     ...(input.hotelNote !== undefined && { hotelNote: input.hotelNote.trim() || null }),
+    ...(input.parking !== undefined && { parking: input.parking }),
     changedById: actorId,
     extraAskedAt: extra.length ? (sameExtra && before?.extraAskedAt ? before.extraAskedAt : new Date()) : null,
   };
@@ -523,21 +524,80 @@ async function askedAt(tx: Prisma.TransactionClient, salesRequestId: string, pro
     include: { slot: { select: { slotNumber: true, unitNumber: true, category: { select: { name: true } } } } },
     orderBy: { checkIn: "asc" },
   });
-  const out: { stayId: string; slotId: string; line: string; nights: number }[] = [];
+  const out: { stayId: string; slotId: string; line: string; nights: number; from: Date; to: Date; room: string; guests: string }[] = [];
   for (const stay of stays) {
     const sold = await tx.roomNight.findMany({ where: { slotId: stay.slotId, eventId: request.event.id, clientId: request.clientId, salesState: "SOLD", date: { gte: stay.checkIn, lt: stay.checkOut } }, select: { date: true } });
     const soldDays = new Set(sold.map((night) => dayKey(night.date)));
     const extra = eachNight(stay.checkIn, stay.checkOut).filter((night) => !soldDays.has(dayKey(night)));
     if (!extra.length) continue;
     const room = `${stay.slot.category.name} ${stay.slot.unitNumber ? `No. ${stay.slot.unitNumber}` : `room ${stay.slot.slotNumber}`}`;
+    const spans = runs(extra);
     out.push({
       stayId: stay.id,
       slotId: stay.slotId,
       nights: extra.length,
+      from: spans[0]!.checkIn,
+      to: spans.at(-1)!.checkOut,
+      room,
+      guests: guestsOf(stay.guests).filter(isNamed).map(guestName).join(", "),
       line: `• ${room} — ${runs(extra).map((run) => formatRange(run.checkIn, run.checkOut)).join(", ")} (${extra.length} night${extra.length === 1 ? "" : "s"}) for ${guestsOf(stay.guests).map(guestName).join(", ")}`,
     });
   }
   return out;
+}
+
+export const EXTRA_NIGHT = "Extra night";
+
+/**
+ * Each stay asking for nights beyond its booking is an **Extra night** request on Operations'
+ * Additional requests (the team, 2026-12-16: "once we get that request from clients, it can
+ * automatically go to the additional request tab"): made when first asked, its dates kept up to
+ * date, and closed — done once the nights are booked, declined once nothing is asked any more.
+ */
+async function syncExtraNightRequests(
+  tx: Prisma.TransactionClient,
+  scope: { eventId: string; clientId: string; clientName: string },
+  propertyId: string,
+  asked: Awaited<ReturnType<typeof askedAt>>,
+  actorId: string | null,
+  settled: boolean,
+) {
+  const open = await tx.opsCase.findMany({
+    where: { eventId: scope.eventId, kind: "REQUEST", requestType: EXTRA_NIGHT, clientId: scope.clientId, propertyId, stayId: { not: null }, status: { in: ["OPEN", "IN_PROGRESS"] } },
+    select: { id: true, stayId: true, title: true, fromDate: true, toDate: true },
+  });
+  for (const one of asked) {
+    const title = `${one.nights} night${one.nights === 1 ? "" : "s"} beyond the booking${one.guests ? ` for ${one.guests}` : ""}`;
+    const details = `${scope.clientName} asks on their rooming list for ${one.room} — ${formatRange(one.from, one.to)}. Confirm with the hotel and with the client: once both are ticked, the nights are bought and sold to the client at the booking's rates.`;
+    const mine = open.find((existing) => existing.stayId === one.stayId);
+    if (mine) {
+      if (mine.title !== title || dayKey(mine.fromDate!) !== dayKey(one.from) || dayKey(mine.toDate!) !== dayKey(one.to))
+        await tx.opsCase.update({ where: { id: mine.id }, data: { title, details, fromDate: one.from, toDate: one.to } });
+      continue;
+    }
+    await tx.opsCase.create({
+      data: {
+        kind: "REQUEST",
+        eventId: scope.eventId,
+        propertyId,
+        slotId: one.slotId,
+        stayId: one.stayId,
+        clientId: scope.clientId,
+        requestType: EXTRA_NIGHT,
+        title,
+        details,
+        fromDate: one.from,
+        toDate: one.to,
+        reportedBy: "Their rooming list",
+        createdById: actorId,
+      },
+    });
+  }
+  for (const gone of open.filter((existing) => !asked.some((one) => one.stayId === existing.stayId))) {
+    const status = settled ? ("DONE" as const) : ("DECLINED" as const);
+    await tx.opsCase.update({ where: { id: gone.id }, data: { status, closedAt: new Date() } });
+    await tx.opsCaseNote.create({ data: { caseId: gone.id, status, byId: actorId, text: settled ? "The nights are booked for the client." : "Nothing is asked for any more — the stay was changed or taken out." } });
+  }
 }
 
 /**
@@ -549,6 +609,7 @@ export async function syncExtensionTask(tx: Prisma.TransactionClient, salesReque
   const request = await requestOf(tx, salesRequestId);
   if (!request.event) return;
   const asked = await askedAt(tx, salesRequestId, propertyId);
+  await syncExtraNightRequests(tx, { eventId: request.event.id, clientId: request.clientId, clientName: request.client.name }, propertyId, asked, actorId, settled);
   // One open task per client, event and property — whichever of their requests asked.
   const open = await tx.task.findFirst({ where: { clientId: request.clientId, eventId: request.event.id, propertyId, status: { not: "DONE" }, type: { name: EXTENSION } }, select: { id: true, details: true, assignees: { select: { id: true } } } });
   const property = await tx.property.findUniqueOrThrow({ where: { id: propertyId }, select: { name: true } });

@@ -9,7 +9,7 @@ export type OpsChannel = "CALL" | "WHATSAPP" | "EMAIL" | "IN_PERSON" | "GUEST_PA
 
 export const opsStatusLabels: Record<OpsCaseKind, Record<OpsCaseStatus, string>> = {
   ISSUE: { OPEN: "Open", IN_PROGRESS: "In progress", DONE: "Solved", DECLINED: "Not an issue" },
-  REQUEST: { OPEN: "Asked", IN_PROGRESS: "Confirmed with the hotel", DONE: "Done", DECLINED: "Declined" },
+  REQUEST: { OPEN: "Asked", IN_PROGRESS: "Being confirmed", DONE: "Done", DECLINED: "Declined" },
 };
 
 export const opsStatusStyles: Record<OpsCaseStatus, string> = {
