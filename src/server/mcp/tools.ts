@@ -1218,10 +1218,12 @@ export function welodgeServer(person: Person, headers: Headers) {
     kind: z.enum(["ATTRITION", "RELEASE", "CLIENT_CANCELLATION", "OTHER"]).describe("ATTRITION/RELEASE on a hotel contract, CLIENT_CANCELLATION on a client contract"),
     cutoffOn: day,
     percent: pct.optional().describe("The share that may go by this date"),
-    appliesTo: z.string().max(500).default("").describe("Or in words, like '63 room-nights'"),
+    appliesTo: z.string().max(500).default("").describe("The agreement's words, like '63 room-nights' — a note, not counted"),
     roomType: z.string().max(200).default(""),
     feePercent: pct.optional(),
     remarks: z.string().max(5000).default(""),
+    counts: z.enum(["UNITS", "NIGHTS"]).optional().describe("UNITS: whole rooms or units go for their whole stay; NIGHTS: room-nights go one by one. Leave out when the agreement does not say"),
+    agreedNumber: z.number().int().min(0).optional().describe("The agreement's own number that may go — like 3 rooms — in what `counts` says; used instead of the share"),
   });
   const addPayment = (contractId: string, payment: z.infer<typeof paymentShape>) =>
     caller.finance.savePayment({
@@ -1243,7 +1245,17 @@ export function welodgeServer(person: Person, headers: Headers) {
   const addDeadline = (contractId: string, cut: z.infer<typeof deadlineShape>) =>
     caller.finance.saveCancellation({
       contractId,
-      cancellation: { kind: cut.kind, cutoffOn: cut.cutoffOn, percentBasisPoints: bp(cut.percent), appliesTo: cut.appliesTo, roomType: cut.roomType, feeBasisPoints: bp(cut.feePercent), remarks: cut.remarks },
+      cancellation: {
+        kind: cut.kind,
+        cutoffOn: cut.cutoffOn,
+        percentBasisPoints: bp(cut.percent),
+        appliesTo: cut.appliesTo,
+        roomType: cut.roomType,
+        feeBasisPoints: bp(cut.feePercent),
+        remarks: cut.remarks,
+        counts: cut.counts ?? null,
+        agreedQuantity: cut.agreedNumber ?? null,
+      },
     });
 
   tool(
@@ -1318,7 +1330,7 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "update_contract",
-    "Fill in or correct a contract's own details from its PDF — name, signed date, total, taxes, currency, signed PDF link, notes, where invoices go (payment instructions), account manager, and which of the provider's other properties it also covers. Only what is given changes.",
+    "Fill in or correct a contract's own details from its PDF — name, signed date, total, taxes, currency, signed PDF link, notes, where invoices go (payment instructions), account manager, the rooms or units and room-nights the agreement covers, and which of the provider's other properties it also covers. Only what is given changes.",
     {
       id: z.string(),
       alsoPropertyIds: z.array(z.string()).max(50).optional().describe("The full list of the same provider's other properties it covers besides its own; [] for none"),
@@ -1332,6 +1344,8 @@ export function welodgeServer(person: Person, headers: Headers) {
       paymentInstructions: z.string().max(5000).optional().describe("Where invoices must go or how payment is made, when the contract or person says: an email address, a portal to upload to, a PO to quote"),
       accountManagerId: z.string().nullable().optional(),
       noCancellationTerms: z.boolean().optional(),
+      agreedUnits: z.number().int().min(0).nullable().optional().describe("How many rooms or units the signed agreement covers, as it counts them — checked against the stock sheet"),
+      agreedNights: z.number().int().min(0).nullable().optional().describe("How many room-nights the signed agreement covers — checked against the stock sheet"),
     },
     write,
     async ({ id, total, taxes, accountManagerId, ...rest }) => {

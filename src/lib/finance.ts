@@ -119,12 +119,15 @@ export function missingTerms(contract: {
   noCancellationTerms: boolean;
   _count: { payments: number; cancellations: number };
   payments?: PaymentForTotal[];
+  /** The agreement's rooms and nights against the stock sheet, where they were written down. */
+  agreement?: { matches: boolean } | null;
 }) {
   const missing: string[] = [];
   if (contract.totalCents === null) missing.push("its total");
   if (contract._count.payments === 0) missing.push("payment terms");
   else if (contract.payments && (paymentsAgainstTotal(contract, contract.payments)?.gap ?? 0) !== 0) missing.push("payments that add up to its total");
   if (contract._count.cancellations === 0 && !contract.noCancellationTerms) missing.push("cancellation terms");
+  if (contract.agreement && !contract.agreement.matches) missing.push("a stock sheet that matches the agreement");
   if (!contract.documentUrl) missing.push("the signed PDF");
   return missing;
 }
@@ -189,8 +192,8 @@ const typeKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, " ")
  * room"). When the cut-off names a room type that matches the contract's, only that type
  * counts; a name that matches none counts every room, and says so. Null without a share.
  */
-export function cancellableAmount(nights: HeldNight[], percentBasisPoints: number | null, roomType: string | null) {
-  if (percentBasisPoints == null || nights.length === 0) return null;
+export function cancellableAmount(nights: HeldNight[], percentBasisPoints: number | null, roomType: string | null, agreedQuantity: number | null = null) {
+  if ((percentBasisPoints == null && agreedQuantity == null) || nights.length === 0) return null;
   let held = nights;
   let typeMatched: boolean | null = null;
   if (roomType?.trim()) {
@@ -206,8 +209,9 @@ export function cancellableAmount(nights: HeldNight[], percentBasisPoints: numbe
   return {
     heldNights: held.length,
     heldRooms,
-    nights: Math.floor((held.length * percentBasisPoints) / 10_000),
-    rooms: Math.floor((heldRooms * percentBasisPoints) / 10_000),
+    // The share of what is held, rounded down; the agreement's own number is shown beside it.
+    nights: percentBasisPoints == null ? null : Math.floor((held.length * percentBasisPoints) / 10_000),
+    rooms: percentBasisPoints == null ? null : Math.floor((heldRooms * percentBasisPoints) / 10_000),
     typeMatched,
   };
 }

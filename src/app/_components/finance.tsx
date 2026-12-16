@@ -406,6 +406,20 @@ const sideLook = {
   },
 } as const;
 
+/**
+ * What a cut-off lets go, as the board counts it (the team, 2026-12-16): the agreement's own number
+ * when one was written, else the share of what is held — in whole rooms or units for their stay,
+ * in room-nights, or both when the line does not say.
+ */
+function cancellableFigures(row: CancellationRow) {
+  const amount = row.amount;
+  const counts = row.counts;
+  if (row.agreedQuantity !== null)
+    return counts === "NIGHTS" ? { nights: row.agreedQuantity, units: null } : { nights: null, units: row.agreedQuantity };
+  if (!amount) return { nights: null, units: null };
+  return { nights: counts === "UNITS" ? null : amount.nights, units: counts === "NIGHTS" ? null : amount.rooms };
+}
+
 function CancellationSide({
   party,
   rows,
@@ -425,8 +439,8 @@ function CancellationSide({
   const open = rows.filter((row) => row.handledOn === null);
   const next = open[0];
   const soon = open.filter((row) => daysUntil(row.cutoffOn) <= 30).length;
-  const nights = open.reduce((sum, row) => sum + (row.amount?.nights ?? 0), 0);
-  const rooms = open.reduce((sum, row) => sum + (row.amount?.rooms ?? 0), 0);
+  const nights = open.reduce((sum, row) => sum + (cancellableFigures(row).nights ?? 0), 0);
+  const rooms = open.reduce((sum, row) => sum + (cancellableFigures(row).units ?? 0), 0);
 
   return (
     <section className="border-ink-200/60 overflow-hidden rounded-xl border bg-white">
@@ -492,14 +506,40 @@ function CancellationSide({
                     </td>
                     <td className={td}>{percent(row.percentBasisPoints) ?? "—"}</td>
                     <td className={`${td} whitespace-nowrap`}>
-                      {row.amount ? (
+                      {row.agreedQuantity !== null ? (
+                        // The agreement's own number, said as it is (Moxie: "3 rooms"); the share of what is held beside it.
                         <>
                           <span className={`font-semibold ${look.strong}`}>
-                            {row.amount.nights.toLocaleString("en-GB")} room-nights
+                            {row.agreedQuantity.toLocaleString("en-GB")}{" "}
+                            {row.counts === "NIGHTS" ? "room-nights" : row.agreedQuantity === 1 ? "room or unit" : "rooms or units"}
                           </span>
-                          <span className="block text-xs">
-                            {row.amount.rooms} of {row.amount.heldRooms} {row.amount.heldRooms === 1 ? "unit" : "units"}
-                          </span>
+                          <span className="block text-xs">as the agreement says{row.counts !== "NIGHTS" ? ", for their whole stay" : ""}</span>
+                          {row.amount && (
+                            <span className="text-ink-500 block text-xs">
+                              {row.counts === "NIGHTS" ? `${row.amount.heldNights.toLocaleString("en-GB")} room-nights` : `${row.amount.heldRooms} ${row.amount.heldRooms === 1 ? "unit" : "units"}`}{" "}
+                              {party === "SUPPLIER" ? "bought" : "sold"} on the stock sheet
+                            </span>
+                          )}
+                        </>
+                      ) : row.amount && row.amount.nights !== null && row.amount.rooms !== null ? (
+                        <>
+                          {row.counts === "UNITS" ? (
+                            <>
+                              <span className={`font-semibold ${look.strong}`}>
+                                {row.amount.rooms} of {row.amount.heldRooms} {row.amount.heldRooms === 1 ? "unit" : "units"}
+                              </span>
+                              <span className="block text-xs">whole units, for their whole stay</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className={`font-semibold ${look.strong}`}>{row.amount.nights.toLocaleString("en-GB")} room-nights</span>
+                              {row.counts !== "NIGHTS" && (
+                                <span className="block text-xs">
+                                  {row.amount.rooms} of {row.amount.heldRooms} {row.amount.heldRooms === 1 ? "unit" : "units"}
+                                </span>
+                              )}
+                            </>
+                          )}
                           <span className="text-ink-500 block text-xs">
                             of {row.amount.heldNights.toLocaleString("en-GB")} {party === "SUPPLIER" ? "bought" : "sold"}
                             {row.amount.typeMatched === false && " · every room type"}
@@ -518,7 +558,7 @@ function CancellationSide({
                           </span>
                         </>
                       ) : (
-                        <span className="text-ink-500 text-xs" title={row.percentBasisPoints == null ? "No share set on this cut-off" : "No rooms on this contract yet"}>
+                        <span className="text-ink-500 text-xs" title={row.percentBasisPoints == null ? "No share or number set on this cut-off" : "No rooms on this contract yet"}>
                           {row.percentBasisPoints == null ? "No share set" : `No rooms ${party === "SUPPLIER" ? "bought" : "sold"} on it yet`}
                         </span>
                       )}
@@ -920,6 +960,48 @@ function AddSignedPdf({ contract, compact = false }: { contract: FullContract; c
   );
 }
 
+/**
+ * The agreement against the stock sheet (the team, 2026-12-16: "we need to come up with some ideas to
+ * avoid a discrepancy between what's on the agreement and what's on the OS"): the rooms or units and
+ * room-nights written from the signed PDF, against those held under the contract.
+ */
+function AgreementCheck({ contract }: { contract: FullContract }) {
+  const check = contract.agreement;
+  if (!check) return null;
+  const held = contract.party === "SUPPLIER" ? "bought" : "sold";
+  const parts = [
+    check.agreedUnits !== null ? { what: "rooms or units", agreed: check.agreedUnits, have: check.units } : null,
+    check.agreedNights !== null ? { what: "room-nights", agreed: check.agreedNights, have: check.nights } : null,
+  ].filter((part): part is { what: string; agreed: number; have: number } => part !== null);
+  const where = check.untied ? (contract.party === "SUPPLIER" ? " at its hotels" : " on its deal") : " under it";
+  if (check.matches)
+    return (
+      <p className="rounded-xl bg-[#e3f8ee] px-4 py-3 text-[13px] text-[#0a7a47]">
+        ✓ The stock sheet matches the agreement: {parts.map((part) => `${part.agreed.toLocaleString("en-GB")} ${part.what}`).join(" and ")} {held}
+        {where}. Parking spaces are not counted.
+      </p>
+    );
+  return (
+    <div className="rounded-xl border-2 border-[#c03654] bg-[#fde8ec] px-4 py-3 text-[13px] text-[#8e1f36]">
+      <p className="font-semibold">The stock sheet does not match the agreement.</p>
+      <ul className="mt-1 list-disc pl-5">
+        {parts
+          .filter((part) => part.agreed !== part.have)
+          .map((part) => (
+            <li key={part.what}>
+              The agreement has {part.agreed.toLocaleString("en-GB")} {part.what}; the stock sheet has {part.have.toLocaleString("en-GB")} {held}
+              {where}.
+            </li>
+          ))}
+      </ul>
+      <p className="mt-1 text-xs font-light">
+        Correct the stock sheet, or the agreement&apos;s numbers under Contract → Edit if they were written wrong. Parking spaces are not counted; each room or apartment on the
+        sheet counts as one unit.
+      </p>
+    </div>
+  );
+}
+
 export function ContractView({ contract }: { contract: FullContract }) {
   const pdfMissing = !contract.documentUrl;
   return (
@@ -937,6 +1019,7 @@ export function ContractView({ contract }: { contract: FullContract }) {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {contract.party === "SUPPLIER" && <ContractStock contractId={contract.id} />}
+          <AgreementCheck contract={contract} />
           {/* What the signed PDF says, against what the contract holds (doc §7.1, 2026-12-16). */}
           <SignedPdfCheck contractId={contract.id} documentUrl={contract.documentUrl} />
           <PaymentsCard contract={contract} />
@@ -1077,6 +1160,8 @@ function ContractDetails({ contract }: { contract: FullContract }) {
     noCancellationTerms: contract.noCancellationTerms,
     reminderDays: contract.reminderDays.filter((n) => REMINDER_PRESETS.some((preset) => preset.days === n)),
     otherDays: contract.reminderDays.filter((n) => !REMINDER_PRESETS.some((preset) => preset.days === n)).join(", "),
+    agreedUnits: contract.agreedUnits !== null ? String(contract.agreedUnits) : "",
+    agreedNights: contract.agreedNights !== null ? String(contract.agreedNights) : "",
   });
   const [problem, setProblem] = useState<string | null>(null);
   const set = (key: keyof typeof draft) => (value: string | boolean) => setDraft((current) => ({ ...current, [key]: value }));
@@ -1105,6 +1190,10 @@ function ContractDetails({ contract }: { contract: FullContract }) {
             if (Number.isNaN(taxCents)) return setProblem("The taxes should be a number, like 80822.85.");
             const other = draft.otherDays.split(/[\s,]+/).filter(Boolean).map(Number);
             if (other.some((n) => !Number.isInteger(n) || n < 0 || n > 365)) return setProblem("Other reminder days should be whole numbers of days before, like 14 or 60, 3.");
+            const whole = (value: string) => (value.trim() === "" ? null : Number(value.replace(/[\s',]/g, "")));
+            const agreedUnits = whole(draft.agreedUnits);
+            const agreedNights = whole(draft.agreedNights);
+            if ([agreedUnits, agreedNights].some((n) => n !== null && (!Number.isInteger(n) || n < 0))) return setProblem("The agreement's rooms and room-nights are whole numbers, like 15 and 450.");
             update.mutate({
               id: contract.id,
               name: draft.name,
@@ -1118,6 +1207,8 @@ function ContractDetails({ contract }: { contract: FullContract }) {
               paymentInstructions: draft.paymentInstructions,
               noCancellationTerms: draft.noCancellationTerms,
               reminderDays: [...draft.reminderDays, ...other],
+              agreedUnits,
+              agreedNights,
             });
           }}
         >
@@ -1147,6 +1238,15 @@ function ContractDetails({ contract }: { contract: FullContract }) {
           <Field label="Taxes on top — optional" hint="Like $80,822.85: the city tax on the whole contract. A payment can take all of it.">
             <Input value={draft.taxes} onChange={(e) => set("taxes")(e.target.value)} inputMode="decimal" placeholder="—" aria-label="Taxes on top" />
           </Field>
+          {!contract.contractor && (
+            // Written once from the signed PDF, then checked against the stock sheet (the team, 2026-12-16).
+            <Field label="What the agreement covers — optional" hint="As the signed agreement counts them. Checked against the stock sheet; left blank, nothing is checked.">
+              <div className="flex gap-2">
+                <Input value={draft.agreedUnits} onChange={(e) => set("agreedUnits")(e.target.value)} inputMode="numeric" placeholder="Rooms or units" aria-label="Rooms or units in the agreement" />
+                <Input value={draft.agreedNights} onChange={(e) => set("agreedNights")(e.target.value)} inputMode="numeric" placeholder="Room-nights" aria-label="Room-nights in the agreement" />
+              </div>
+            </Field>
+          )}
           <Field label="Account manager">
             <Select value={draft.ownerId} onChange={(e) => set("ownerId")(e.target.value)}>
               <option value="">Nobody yet</option>
@@ -1281,6 +1381,17 @@ function ContractDetails({ contract }: { contract: FullContract }) {
             }
           />
           {!contract.contractor && <Row label="Room-nights" value={String(contract.party === "SUPPLIER" ? contract._count.acquisitionNights : contract._count.salesNights)} />}
+          {contract.agreement && (
+            <Row
+              label="In the agreement"
+              value={[
+                contract.agreement.agreedUnits !== null ? `${contract.agreement.agreedUnits} rooms or units` : null,
+                contract.agreement.agreedNights !== null ? `${contract.agreement.agreedNights.toLocaleString("en-GB")} room-nights` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          )}
           {contract.notes && <Row label="Notes" value={contract.notes} />}
         </dl>
       )}
@@ -1655,7 +1766,17 @@ function CancellationsCard({ contract }: { contract: FullContract }) {
                       {cancellationKindLabels[cancellation.kind]}
                       {cancellation.remarks && <span className="text-ink-500 line-clamp-2 block text-xs">{cancellation.remarks}</span>}
                     </td>
-                    <td className={td}>{percent(cancellation.percentBasisPoints) ?? "—"}</td>
+                    <td className={td}>
+                      {cancellation.agreedQuantity !== null
+                        ? `${cancellation.agreedQuantity} ${cancellation.counts === "NIGHTS" ? "room-nights" : cancellation.agreedQuantity === 1 ? "room or unit" : "rooms or units"}`
+                        : (percent(cancellation.percentBasisPoints) ?? "—")}
+                      {cancellation.agreedQuantity !== null && cancellation.percentBasisPoints !== null && (
+                        <span className="text-ink-500 block text-xs">{percent(cancellation.percentBasisPoints)}</span>
+                      )}
+                      {cancellation.counts && (
+                        <span className="text-ink-500 block text-xs">{cancellation.counts === "UNITS" ? "whole units" : "room-nights"}</span>
+                      )}
+                    </td>
                     <td className={`${td} max-w-48`}>
                       {cancellation.appliesTo ?? "—"}
                       {cancellation.roomType && <span className="text-ink-500 block text-xs">{cancellation.roomType}</span>}
@@ -1707,9 +1828,11 @@ function CancellationEditor({
     roomType: cancellation?.roomType ?? "",
     fee: shareInput(cancellation?.feeBasisPoints ?? null),
     remarks: cancellation?.remarks ?? "",
+    counts: (cancellation?.counts ?? "") as "" | "UNITS" | "NIGHTS",
+    agreed: cancellation?.agreedQuantity != null ? String(cancellation.agreedQuantity) : "",
   });
   const [problem, setProblem] = useState<string | null>(null);
-  const set = (key: keyof typeof draft) => (value: string) => setDraft((current) => ({ ...current, [key]: value }));
+  const set = (key: Exclude<keyof typeof draft, "counts">) => (value: string) => setDraft((current) => ({ ...current, [key]: value }));
   const save = api.finance.saveCancellation.useMutation({ onSuccess: () => { saved(); onDone(); } });
   const remove = api.finance.removeCancellation.useMutation({ onSuccess: () => { saved(); onDone(); } });
 
@@ -1723,6 +1846,8 @@ function CancellationEditor({
         const fee = parseShare(draft.fee);
         if (Number.isNaN(share) || Number.isNaN(fee)) return setProblem("Shares and fees are percentages between 0 and 100, like 10.");
         if (!draft.cutoffOn) return setProblem("Give the cut-off date.");
+        const agreed = draft.agreed.trim() === "" ? null : Number(draft.agreed.replace(/[\s',]/g, ""));
+        if (agreed !== null && (!Number.isInteger(agreed) || agreed < 0)) return setProblem("The number that may go is a whole number, like 3.");
         save.mutate({
           contractId: contract.id,
           id: cancellation?.id,
@@ -1734,6 +1859,8 @@ function CancellationEditor({
             roomType: draft.roomType,
             feeBasisPoints: fee,
             remarks: draft.remarks,
+            counts: draft.counts === "" ? null : draft.counts,
+            agreedQuantity: agreed,
           },
         });
       }}
@@ -1751,19 +1878,30 @@ function CancellationEditor({
         <Field label="Cut-off date" className="sm:col-span-3">
           <Input type="date" value={draft.cutoffOn} onChange={(e) => set("cutoffOn")(e.target.value)} />
         </Field>
-        <Field label="Share that may go, %" className="sm:col-span-2">
+        {/* What can go, and how many — the agreement's own number when it gives one (the team, 2026-12-16). */}
+        <Field label="What can be cancelled" hint="Whole rooms or units go for their whole stay; room-nights can go one by one." className="sm:col-span-6">
+          <Select value={draft.counts} onChange={(e) => setDraft((current) => ({ ...current, counts: e.target.value as "" | "UNITS" | "NIGHTS" }))}>
+            <option value="">Not said — show both</option>
+            <option value="UNITS">Whole rooms or units, for their whole stay</option>
+            <option value="NIGHTS">Room-nights</option>
+          </Select>
+        </Field>
+        <Field label="Share that may go, %" hint="Worked out from what the stock sheet holds under the contract." className="sm:col-span-2">
           <Input value={draft.share} onChange={(e) => set("share")(e.target.value)} inputMode="decimal" placeholder="10" />
         </Field>
-        <Field label="Applies to" className="sm:col-span-2">
+        <Field label={draft.counts === "NIGHTS" ? "Or the agreement's number of room-nights" : "Or the agreement's number of rooms or units"} hint="Used instead of the share, as the agreement says it." className="sm:col-span-2">
+          <Input value={draft.agreed} onChange={(e) => set("agreed")(e.target.value)} inputMode="numeric" placeholder="3" />
+        </Field>
+        <Field label="Applies to (as written)" hint="A note from the agreement — not counted." className="sm:col-span-2">
           <Input value={draft.appliesTo} onChange={(e) => set("appliesTo")(e.target.value)} placeholder="63 room-nights" />
         </Field>
-        <Field label="Fee, %" className="sm:col-span-2">
+        <Field label="Fee, %" className="sm:col-span-3">
           <Input value={draft.fee} onChange={(e) => set("fee")(e.target.value)} inputMode="decimal" placeholder="30" />
         </Field>
-        <Field label="Room type" className="sm:col-span-2">
+        <Field label="Room type" className="sm:col-span-3">
           <Input value={draft.roomType} onChange={(e) => set("roomType")(e.target.value)} placeholder="ROH (King)" />
         </Field>
-        <Field label="Remarks" className="sm:col-span-4">
+        <Field label="Remarks" className="sm:col-span-6">
           <Input value={draft.remarks} onChange={(e) => set("remarks")(e.target.value)} placeholder="630 room-nights in total" />
         </Field>
       </div>

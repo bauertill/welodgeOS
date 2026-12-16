@@ -6741,6 +6741,20 @@ to US$ 281,750.00, US$ 49,750.00 less than the contract's total of US$ 331,500.0
 contract is missing payments that add up to its total* — on its page, in the contracts lists,
 in the count of incomplete contracts and in the President's Briefing. A cent a payment either way,
 from rounding shares, is not a difference.
+- **The agreement against the stock sheet** (the team, 2026-12-16: *"if we save wrong info on
+  the inventory, automatically we will have wrong # of units/nights on the cancellation board"*).
+  Under *Contract → Edit*, **What the agreement covers** takes the rooms or units and the
+  room-nights as the signed agreement counts them — written once, optional. The contract page then
+  compares them with what the stock sheet holds under the contract (bought with a supplier, sold
+  with a client; parking spaces left out; each room or apartment one unit): a green *✓ The stock
+  sheet matches the agreement*, or a red *The stock sheet does not match the agreement* listing
+  each difference ("The agreement has 60 rooms or units; the stock sheet has 15 bought under
+  it"). A difference flags the contract — *missing a stock sheet that matches the agreement* — in
+  the same places as missing terms. Nothing is changed on its own: someone corrects the sheet, or
+  the numbers if they were written wrong. **Signing an offer fills them in** from its lines: the
+  room-nights, and per room type the most rooms on any one night. Left blank, nothing is checked.
+  The stock sheet stays the one source of the board's numbers; the check is what makes a gap with
+  the signed agreement visible. Claude's connector can set them too.
 - **A deposit** — a security deposit, a deposit covering a tax — is paid **on top of the
   total**, not as part of it: its payment is ticked *A deposit, on top of the contract's total*,
   shows as *Deposit*, and is left out of the check; the line then says *Deposits on top of it:
@@ -6858,8 +6872,19 @@ those four; everyone else sees *Finances* without a count:
   naming a room type counts only that type, or every type if the name matches none (it says
   so). Rooms bought or sold before contracts were tied to rooms are counted from the hotel's
   bought rooms at that event, or the deal's sold rooms, and marked *not tied to the contract*.
-  A cut-off with no share shows *No share set*. The numbers guide; the contract's own words,
-  under Remarks, decide.
+  A cut-off with no share or number shows *No share set*. The numbers guide; the contract's own
+  words, under Remarks, decide.
+- **What a cut-off counts** (the team, 2026-12-16: *"What if we can't cancel individual nights but
+  the whole unit?"*). Each cut-off says **what can be cancelled**: *whole rooms or units, for their
+  whole stay* — the board then shows only units ("0 of 15 units · whole units, for their whole
+  stay") — or *room-nights*, shown alone; left unsaid, both are shown as before. A cut-off can also
+  carry **the agreement's own number** ("3 rooms may go"), in what it counts: the board then shows
+  that number *as the agreement says*, with what the stock sheet holds beside it, instead of
+  working out a share — for an agreement whose share is of something the sheet does not count
+  (Moxie's 5% of its bedrooms, against 15 apartments on the sheet). **Applies to** stays a note in
+  the agreement's own words and is not counted.
+- **A supplier contract covering several of a provider's properties** is named on the board by
+  all of them — "2714 Portland St + 2909 Orchard Avenue" — not only the one it was made from.
 Each row names its event and opens the contract. The panel says how many payments are due
 within a week or overdue, how many cut-offs fall within 30 days, and how many contracts are
 missing terms — each found on its hotel's page or its sales request. Every change to a contract, its
@@ -7332,6 +7357,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §4.11 / §3.6 Parking sold on signing; real stay dates on the sheet | **Built** (2026-12-16) | Signing an offer that charges parking sells the client's held parking spaces at its hotels too. The stock sheet's labels and card give the real check-in and check-out of a stay the dates in view cut off |
 | §3.6 The room pointed at, on the stock sheet's card | **Built** (2026-12-16) | In a booking of several rooms, the card opens with the hovered room's own check-in, check-out, nights, rate and deadline |
 | §7.1 Payments checked against the total; deposits | **Built** (2026-12-16) | The payments are added up in money against the total with taxes; a mismatch flags the contract as incomplete. A payment can be ticked as a deposit on top of the total; *Fill it in* schedules what is left |
+| §7.1 The agreement checked against the stock sheet; how a cut-off counts; every covered property named | **Built** (2026-12-16) | A contract can hold the rooms or units and room-nights its signed agreement covers; they are compared with what the stock sheet holds under it (parking left out) and a difference flags the contract. Signing an offer fills them in. A cancellation cut-off says whether whole rooms or units (for their whole stay) or room-nights can go, and can carry the agreement's own number instead of a share. The board names every property a supplier contract covers |
 | §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
 | §6.15 Ops details | **Built** (2026-12-15) | What is included at each property for an event — in the rate, in each unit, shared, extras and their cost — and where it was agreed, on the property (panel and page), never on the contract; all together on Operations › Ops details with what is still to decide; unit items onto the inspection checklist; Claude reads and adds them. The guideline and ops plan from them: not yet |
 | §7.1 Checking a contract against its signed PDF | **Built** (2026-12-16), **needs the AI key on the live site** | Claude reads an uploaded signed PDF's payment and cancellation terms, lists every difference from the contract, and takes the PDF's cancellation lines or payments on a click (payments only before any is invoiced or paid); runs by itself after *✓ Client signed* with an uploaded PDF. Without ANTHROPIC_API_KEY it says so. Not yet seen reading a real PDF: there is no key on the laptop |
