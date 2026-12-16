@@ -1,4 +1,4 @@
-import { CancellationKind, ContractParty, PaymentStatus, type Prisma } from "generated/prisma";
+import { CancellationCount, CancellationKind, ContractParty, PaymentStatus, type Prisma } from "generated/prisma";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -12,6 +12,7 @@ import { moveStage } from "~/server/api/routers/sales";
 import { diffFields, logAudit } from "~/server/audit";
 import { lockContractRates } from "~/server/locked-rates";
 import { paymentsDueWhere } from "~/server/payments-due";
+import { agreementCheck, heldUnderContracts } from "~/server/contract-held";
 import { readSignedTerms } from "~/server/signed-terms";
 import { paymentsUntouched, signedTermsSchema, termDifferences } from "~/lib/signed-terms";
 import { contractorWhat } from "~/lib/contractors";
@@ -74,8 +75,9 @@ async function checkAlsoCovers(tx: Prisma.TransactionClient, propertyId: string 
 }
 
 /** Who the contract is with, as a person reads it. */
-const counterparty = (contract: { property: { name: string } | null; client: { name: string } | null; contractor?: { name: string } | null }) =>
-  contract.property?.name ?? contract.contractor?.name ?? contract.client?.name ?? "—";
+const counterparty = (contract: { property: { name: string } | null; alsoCovers?: { name: string }[]; client: { name: string } | null; contractor?: { name: string } | null }) =>
+  // A contract covering several of a provider's properties names them all (the team, 2026-12-16).
+  contract.property ? [contract.property.name, ...(contract.alsoCovers ?? []).map((property) => property.name)].join(" + ") : (contract.contractor?.name ?? contract.client?.name ?? "—");
 
 /**
  * A new contract remembers how the client (or hotel, or contractor) wanted
@@ -109,6 +111,9 @@ const contractInput = z.object({
   paymentInstructions: text.optional(),
   ownerId: z.string().nullable().optional(),
   noCancellationTerms: z.boolean().optional(),
+  /** What the signed agreement says it covers, checked against the stock sheet (doc §7.1, 2026-12-16). */
+  agreedUnits: z.number().int().min(0).max(100_000).nullable().optional(),
+  agreedNights: z.number().int().min(0).max(10_000_000).nullable().optional(),
   /** Days before each payment and cancellation deadline the account manager is emailed (doc §7.1); empty for none. */
   reminderDays: z
     .array(z.number().int().min(0, "Reminder days are 0 (on the day) or more.").max(365, "A reminder can be at most 365 days before."))
@@ -141,6 +146,10 @@ const cancellationInput = z.object({
   roomType: z.string().max(200),
   feeBasisPoints: share,
   remarks: text,
+  /** Whole rooms or units for their stay, or room-nights; null shows both (2026-12-16). */
+  counts: z.nativeEnum(CancellationCount).nullable().default(null),
+  /** The agreement's own number that may go, used instead of the share. */
+  agreedQuantity: z.number().int().min(0).max(10_000_000).nullable().default(null),
 });
 
 /** One line per field of a payment or deadline that changed, for the contract's history. */
@@ -189,7 +198,10 @@ export const financeRouter = createTRPCRouter({
         orderBy: [{ event: { startDate: "asc" } }, { name: "asc" }],
         include: contractInclude,
       });
-      return contracts.map((contract) => ({ ...contract, missing: missingTerms(contract) }));
+      // What the agreement says against the stock sheet, for those where it was written down.
+      const checked = contracts.filter((contract) => contract.agreedUnits !== null || contract.agreedNights !== null);
+      const { held } = await heldUnderContracts(ctx.db, checked);
+      return contracts.map((contract) => ({ ...contract, missing: missingTerms({ ...contract, agreement: agreementCheck(contract, held.get(contract.id)) }) }));
     }),
 
   /** One contract in full: its terms, and what is due and open. */
@@ -204,9 +216,12 @@ export const financeRouter = createTRPCRouter({
       },
     });
     if (!contract) return null;
+    const { held, untied } = await heldUnderContracts(ctx.db, [contract]);
+    const agreement = agreementCheck(contract, held.get(contract.id));
     return {
       ...contract,
-      missing: missingTerms(contract),
+      agreement: agreement && { ...agreement, untied: untied.has(contract.id) },
+      missing: missingTerms({ ...contract, agreement }),
       payments: contract.payments.map((payment) => ({ ...payment, amount: paymentAmount(payment, contract) })),
     };
   }),
@@ -300,6 +315,8 @@ export const financeRouter = createTRPCRouter({
           paymentInstructions: blank(input.paymentInstructions) ?? (await earlierInstructions(tx, input)),
           ownerId: input.ownerId ?? ctx.session.user.id,
           noCancellationTerms: input.noCancellationTerms ?? false,
+          agreedUnits: input.agreedUnits ?? null,
+          agreedNights: input.agreedNights ?? null,
           ...(also.length > 0 && { alsoCovers: { connect: also.map((property) => ({ id: property.id })) } }),
         },
       });
@@ -356,6 +373,8 @@ export const financeRouter = createTRPCRouter({
         ...(input.ownerId !== undefined && { ownerId: input.ownerId }),
         ...(input.noCancellationTerms !== undefined && { noCancellationTerms: input.noCancellationTerms }),
         ...(input.reminderDays !== undefined && { reminderDays: input.reminderDays }),
+        ...(input.agreedUnits !== undefined && { agreedUnits: input.agreedUnits }),
+        ...(input.agreedNights !== undefined && { agreedNights: input.agreedNights }),
       };
       const after = await ctx.db.contract.update({ where: { id: input.id }, data, include: { owner: person } });
       await lockContractRates(ctx.db, [input.id]);
@@ -370,6 +389,8 @@ export const financeRouter = createTRPCRouter({
         owner: c.owner?.name ?? c.owner?.email ?? null,
         noCancellationTerms: c.noCancellationTerms ? "No cancellation terms" : null,
         reminders: reminderWords(c.reminderDays) || "None",
+        agreedUnits: c.agreedUnits === null ? null : String(c.agreedUnits),
+        agreedNights: c.agreedNights === null ? null : String(c.agreedNights),
       });
       const changes = describe(readable(before), readable(after), {
         name: "Name",
@@ -382,6 +403,8 @@ export const financeRouter = createTRPCRouter({
         owner: "Account manager",
         noCancellationTerms: "Cancellation terms",
         reminders: "Reminders",
+        agreedUnits: "Rooms or units in the agreement",
+        agreedNights: "Room-nights in the agreement",
       });
       if (changes) {
         await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Contract", entityId: input.id, summary: "Contract updated", changes });
@@ -524,6 +547,8 @@ export const financeRouter = createTRPCRouter({
         roomType: blank(cancellation.roomType),
         feeBasisPoints: cancellation.feeBasisPoints,
         remarks: blank(cancellation.remarks),
+        counts: cancellation.counts,
+        agreedQuantity: cancellation.agreedQuantity,
       };
       const before = input.id ? await ctx.db.contractCancellation.findUniqueOrThrow({ where: { id: input.id } }) : null;
       if (before && before.contractId !== input.contractId) throw new TRPCError({ code: "BAD_REQUEST", message: "That deadline is on another contract." });
@@ -538,6 +563,8 @@ export const financeRouter = createTRPCRouter({
         roomType: c.roomType,
         fee: percent(c.feeBasisPoints),
         remarks: c.remarks,
+        counts: c.counts === "UNITS" ? "Whole rooms or units" : c.counts === "NIGHTS" ? "Room-nights" : null,
+        agreedQuantity: c.agreedQuantity === null ? null : String(c.agreedQuantity),
       });
       await logAudit(ctx.db, {
         actorId: ctx.session.user.id,
@@ -552,6 +579,8 @@ export const financeRouter = createTRPCRouter({
           roomType: "Room type",
           fee: "Fee",
           remarks: "Remarks",
+          counts: "What can go",
+          agreedQuantity: "Number that may go",
         }),
       });
       return saved;
@@ -746,7 +775,7 @@ export const financeRouter = createTRPCRouter({
               party: true,
               eventId: true,
               propertyId: true,
-              alsoCovers: { select: { id: true } },
+              alsoCovers: { select: { id: true, name: true }, orderBy: { name: "asc" } },
               salesRequestId: true,
               event: { select: { id: true, name: true } },
               property: { select: { id: true, name: true } },
@@ -756,58 +785,11 @@ export const financeRouter = createTRPCRouter({
           },
         },
       });
-      // What each contract holds: bought from a supplier, sold to a client.
-      const supplierIds = [...new Set(rows.filter((row) => row.contract.party === "SUPPLIER").map((row) => row.contractId))];
-      const clientIds = [...new Set(rows.filter((row) => row.contract.party === "CLIENT").map((row) => row.contractId))];
-      const slot = { select: { category: { select: { name: true } } } };
-      const [bought, sold] = await Promise.all([
-        supplierIds.length
-          ? ctx.db.roomNight.findMany({
-              where: { acquisitionContractId: { in: supplierIds }, acquisitionState: "BOUGHT" },
-              select: { acquisitionContractId: true, slotId: true, slot },
-            })
-          : [],
-        clientIds.length
-          ? ctx.db.roomNight.findMany({
-              where: { salesContractId: { in: clientIds }, salesState: "SOLD" },
-              select: { salesContractId: true, slotId: true, slot },
-            })
-          : [],
-      ]);
-      const held = new Map<string, HeldNight[]>();
-      const add = (contractId: string | null, night: { slotId: string; slot: { category: { name: string } } }) => {
-        if (!contractId) return;
-        const list = held.get(contractId) ?? [];
-        list.push({ slotId: night.slotId, roomType: night.slot.category.name });
-        held.set(contractId, list);
-      };
-      for (const night of bought) add(night.acquisitionContractId, night);
-      for (const night of sold) add(night.salesContractId, night);
-      // Rooms bought or sold before contracts were tied to them have no contract on the night:
-      // a contract with none of its own counts the untied ones of its hotel at that event
-      // (supplier), or of its sales request (client) — and the page says so.
-      const untied = new Set<string>();
-      const lone = [...new Map(rows.filter((row) => !held.has(row.contractId)).map((row) => [row.contractId, row.contract])).values()];
-      await Promise.all(
-        lone.map(async (contract) => {
-          const where =
-            contract.party === "SUPPLIER"
-              ? contract.propertyId && {
-                  eventId: contract.eventId,
-                  acquisitionState: "BOUGHT" as const,
-                  acquisitionContractId: null,
-                  slot: { category: { propertyId: { in: coveredIds(contract) } } },
-                }
-              : contract.salesRequestId && { salesRequestId: contract.salesRequestId, salesState: "SOLD" as const, salesContractId: null };
-          if (!where) return;
-          const nights = await ctx.db.roomNight.findMany({ where, select: { slotId: true, slot } });
-          if (nights.length === 0) return;
-          untied.add(contract.id);
-          for (const night of nights) add(contract.id, night);
-        }),
-      );
+      // What each contract holds: bought from a supplier, sold to a client (rooms, not parking).
+      const contracts = [...new Map(rows.map((row) => [row.contractId, row.contract])).values()];
+      const { held, untied } = await heldUnderContracts(ctx.db, contracts);
       return rows.map((row) => {
-        const amount = cancellableAmount(held.get(row.contractId) ?? [], row.percentBasisPoints, row.roomType);
+        const amount = cancellableAmount(held.get(row.contractId) ?? [], row.percentBasisPoints, row.roomType, row.agreedQuantity);
         return {
           ...row,
           counterparty: counterparty(row.contract),
@@ -824,7 +806,7 @@ export const financeRouter = createTRPCRouter({
       ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "SUPPLIER" } } }),
       ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "CLIENT" } } }),
       ctx.db.contractCancellation.count({ where: { handledOn: null, cutoffOn: { lte: addDays(today(), 30) } } }),
-      ctx.db.contract.findMany({ select: { documentUrl: true, totalCents: true, taxCents: true, noCancellationTerms: true, _count: { select: { payments: true, cancellations: true } }, payments: { select: { percentBasisPoints: true, amountCents: true, plusTaxes: true, deposit: true } } } }),
+      ctx.db.contract.findMany({ select: { id: true, party: true, eventId: true, propertyId: true, salesRequestId: true, alsoCovers: { select: { id: true } }, agreedUnits: true, agreedNights: true, documentUrl: true, totalCents: true, taxCents: true, noCancellationTerms: true, _count: { select: { payments: true, cancellations: true } }, payments: { select: { percentBasisPoints: true, amountCents: true, plusTaxes: true, deposit: true } } } }),
     ]);
     return {
       supplierDue,
@@ -832,7 +814,10 @@ export const financeRouter = createTRPCRouter({
       // Whether the menu shows the red count of them (only Ami, Brandon, Megan and Volki, the owner 2026-12-15).
       paymentAlerts: Boolean(me?.paymentAlerts),
       cutoffs,
-      incomplete: contracts.filter((contract) => missingTerms(contract).length > 0).length,
+      incomplete: await (async () => {
+        const { held } = await heldUnderContracts(ctx.db, contracts.filter((contract) => contract.agreedUnits !== null || contract.agreedNights !== null));
+        return contracts.filter((contract) => missingTerms({ ...contract, agreement: agreementCheck(contract, held.get(contract.id)) }).length > 0).length;
+      })(),
     };
   }),
 });

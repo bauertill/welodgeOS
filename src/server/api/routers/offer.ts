@@ -76,7 +76,7 @@ const offerInput = z.object({
 const include = {
   lines: {
     orderBy: { position: "asc" as const },
-    include: { category: { select: { id: true, name: true, property: { select: { id: true, name: true, address: true, city: true } } } } },
+    include: { category: { select: { id: true, name: true, kind: true, property: { select: { id: true, name: true, address: true, city: true } } } } },
   },
   extras: { orderBy: { position: "asc" as const } },
   payments: { orderBy: { position: "asc" as const } },
@@ -351,6 +351,31 @@ async function takeRooms(
   }
 }
 
+/**
+ * An offer's rooms as its agreement counts them: room-nights, and rooms — per room type the most
+ * needed on any one night, so a stay split into rate periods is not counted twice. Parking is not
+ * rooms (§3.9).
+ */
+function agreedFromLines(lines: { rooms: number; checkIn: Date; checkOut: Date; categoryId: string; category: { kind: string } }[]) {
+  const rooms = lines.filter((line) => line.category.kind !== "PARKING");
+  if (!rooms.length) return {};
+  const perNight = new Map<string, number>();
+  for (const line of rooms)
+    for (let night = line.checkIn; night < line.checkOut; night = addDays(night, 1)) {
+      const key = `${line.categoryId}|${dayKey(night)}`;
+      perNight.set(key, (perNight.get(key) ?? 0) + line.rooms);
+    }
+  const peak = new Map<string, number>();
+  for (const [key, count] of perNight) {
+    const category = key.split("|")[0]!;
+    peak.set(category, Math.max(peak.get(category) ?? 0, count));
+  }
+  return {
+    agreedUnits: [...peak.values()].reduce((sum, count) => sum + count, 0),
+    agreedNights: rooms.reduce((sum, line) => sum + line.rooms * nightsBetween(line.checkIn, line.checkOut), 0),
+  };
+}
+
 async function closeOffer(
   tx: Prisma.TransactionClient,
   actor: { id: string; name: string | null },
@@ -392,6 +417,8 @@ async function closeOffer(
         ...offer.cancellations.filter((cut) => !cut.cutoffOn && cut.remarks).map((cut) => `Cancellation: ${cut.remarks}`),
       ].join("\n\n"),
       noCancellationTerms: offer.cancellations.length === 0,
+      // What the agreement covers, to check the stock sheet against (doc §7.1, 2026-12-16).
+      ...agreedFromLines(offer.lines),
       payments: {
         create: offer.payments.map((payment, index) => ({
           description: payment.onSignature ? "On signature" : `Payment ${index + 1}`,

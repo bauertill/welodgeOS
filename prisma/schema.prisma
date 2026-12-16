@@ -1307,6 +1307,13 @@ enum AgreementParty {
   WE_LODGE
 }
 
+/// What a cancellation line lets go (2026-12-16): whole rooms or units for their whole stay,
+/// or single room-nights.
+enum CancellationCount {
+  UNITS
+  NIGHTS
+}
+
 enum CancellationKind {
   /// We may reduce the rooms or nights by an agreed share, without paying for them.
   ATTRITION
@@ -1374,6 +1381,11 @@ model Contract {
   /// Said on purpose when the contract has no cancellation deadlines at all,
   /// so it stops being flagged as missing them.
   noCancellationTerms Boolean   @default(false)
+  /// What the signed agreement says it covers — rooms or units, and room-nights — written once
+  /// from the PDF and checked against what the stock sheet holds under the contract (doc §7.1,
+  /// 2026-12-16). Filled from the offer when a client signs. Blank: not checked.
+  agreedUnits         Int?
+  agreedNights        Int?
   /// Our agreement with the hotel as changed for it; empty means as our template fills it (doc §4.11).
   agreementText       String?
   /// When our agreement went to the hotel — by DocuSign, outside the system.
@@ -1457,6 +1469,10 @@ model ContractCancellation {
   roomType           String?
   /// What cancelling costs, as a share — "with a 30% cancellation fee".
   feeBasisPoints     Int?
+  /// Whether whole rooms or units go for their whole stay, or single room-nights; blank shows both.
+  counts             CancellationCount?
+  /// The agreement's own number that may go ("3 rooms"), in what it counts — used instead of the share.
+  agreedQuantity     Int?
   remarks            String?
   /// When someone dealt with it. A cut-off is a reminder; nothing happens on its own (§2.4).
   handledOn          DateTime?        @db.Date

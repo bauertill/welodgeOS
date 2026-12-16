@@ -9,6 +9,7 @@ import { offerTotal } from "~/server/api/routers/offer";
 import { usdRates } from "~/server/exchange-rates";
 import { flatten, nightInclude } from "~/server/inventory";
 import { lockContractRates } from "~/server/locked-rates";
+import { agreementCheck, heldUnderContracts } from "~/server/contract-held";
 
 /**
  * The President's Briefing (doc §2.16, the owner 2026-12-09): the whole company on one page for
@@ -58,6 +59,7 @@ export async function presidentsBriefing(db: PrismaClient) {
         owner: { select: { name: true, email: true } },
         _count: { select: { payments: true, cancellations: true } },
         payments: { select: { percentBasisPoints: true, amountCents: true, plusTaxes: true, deposit: true } },
+        alsoCovers: { select: { id: true } },
       },
     }),
     db.contractPayment.findMany({
@@ -102,6 +104,9 @@ export async function presidentsBriefing(db: PrismaClient) {
       select: { salesRequestId: true, currency: true, supplierCurrency: true, exchangeRate: true, salesRequest: { select: { eventId: true } }, lines: { select: { quantity: true, costCents: true, priceCents: true } } },
     }),
   ]);
+
+  // The agreement's rooms and nights against the stock sheet, where they were written down (2026-12-16).
+  const { held: agreedHeld } = await heldUnderContracts(db, contracts.filter((contract) => contract.agreedUnits !== null || contract.agreedNights !== null));
 
   /**
    * Accepted services we sell, by event and by request (the owner, 2026-12-10: "no need to be so
@@ -273,7 +278,7 @@ export async function presidentsBriefing(db: PrismaClient) {
       signedOn: contract.signedOn,
       value: contract.currency ? { currency: contract.currency, cents: withTaxes(contract) ?? 0 } : null,
       document: contract.documentUrl,
-      missing: missingTerms(contract),
+      missing: missingTerms({ ...contract, agreement: agreementCheck(contract, agreedHeld.get(contract.id)) }),
     }));
 
   // --- Money in and out --------------------------------------------------------------------------
@@ -449,7 +454,7 @@ export async function presidentsBriefing(db: PrismaClient) {
     expiredOffers: clientAgreements.filter((agreement) => agreement.status === "expired"),
     trustedWithoutCopy: clientAgreements.filter((agreement) => agreement.status === "trusted"),
     incompleteContracts: contracts
-      .map((contract) => ({ id: contract.id, party: contract.party, event: contract.event, counterparty: contract.client?.name ?? contract.property?.name ?? contract.contractor?.name ?? contract.name, missing: missingTerms(contract) }))
+      .map((contract) => ({ id: contract.id, party: contract.party, event: contract.event, counterparty: contract.client?.name ?? contract.property?.name ?? contract.contractor?.name ?? contract.name, missing: missingTerms({ ...contract, agreement: agreementCheck(contract, agreedHeld.get(contract.id)) }) }))
       .filter((contract) => contract.missing.length > 0),
     clientsMissingDetails: clientRows.filter((row) => row.detailsMissing.length > 0 && row.bookings.some((booking) => ["NEGOTIATION", "CONTRACTED"].includes(booking.stageKey))),
     short: position.filter((one) => one.summary && one.summary.short > 0).map((one) => ({ event: one.event, nights: one.summary!.short })),
