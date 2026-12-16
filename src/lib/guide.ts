@@ -250,6 +250,7 @@ export const guideSections: GuideSection[] = [
       "**An uploaded PDF is read at once**, against the payment and cancellation terms copied from the offer. Any difference is listed (an agreement corrected by hand, a date changed), with **Use the PDF's cancellation terms** and **Use the PDF's payment terms**, or *Keep the contract as it is*.",
     ],
     points: [
+      "**Parking** charged in the offer: the parking spaces blocked for the client at that hotel are sold with the rooms when it is signed — block them on the stock sheet first, with the offer's dates.",
       "Signing at once makes the client's **contract** for Finance, turns the blocked rooms into **Sold**, moves the request to **Contracted**, closes the Contract task, and gives each hotel an **Acquire task**.",
       "**Any contract with an uploaded signed PDF** has *Check against the signed PDF* at the top: **Read the signed PDF** compares it with the contract the same way. Payments are only replaced while none is invoiced or paid.",
       "**Trust guarantee**: only Volki can vouch that a client will sign, so the rooms are sold before the signed copy is back. Add the signed agreement later.",

@@ -4515,7 +4515,10 @@ offer opens it as a document, as it will print.
   *Checking a contract against its signed PDF*, §7.1.
 - Either way, at once: **the client's contract is made from the offer** — its total,
   payments (one on signature falls due that day) and cancellation cut-offs, so Finances
-  tracks them (§7.1); **the blocked rooms are sold** under it; the request moves to
+  tracks them (§7.1); **the blocked rooms are sold** under it — and, when the offer charges
+  **parking** as an extra, the parking spaces held for the client at the offer's hotels too
+  (the owner, 2026-12-16: the Paramount contract had parking while the sheet still showed the
+  spaces only blocked); the request moves to
   **Contracted**; the contract task is done; the account manager and whoever made the
   offer are told. A room type whose rooms are no longer blocked stops it, with nothing
   changed.
@@ -5235,10 +5238,12 @@ out sooner and so needs attention sooner.
   visual as sold") — unless anything at all starts in that room that day. Its label stays a
   plain range ("10 Jul – 31 Jul"), as do unsecured nights; only client stays say CI and CO in
   their label.
-- **Where the dates in view cut a stay off**, the label says so — "CI before 15 Jul", "CO
-  after 25 Jul" — rather than presenting the edge of the window as the day the guest
-  arrives. This is judged from the night on either side of the window, so a stay that really
-  begins on the first day shown says so plainly.
+- **Where the dates in view cut a stay off**, the label and the card still give **the real
+  check-in and check-out** — "CI 17 Jun" on a sheet that starts on 24 Jun — read night by night
+  beyond the window (the owner, 2026-12-16: "Check-in and check-out dates info don't make
+  sense", after the sheet said "CI before 24 Jun" for stays from 17 Jun). The card then counts
+  the nights of the whole stay. Only a stay running more than a year past the window still says
+  "before" or "after" the edge.
 - **Something needing attention is marked**, with a red or amber "!" in the label, **the
   label on that colour, diagonal stripes across the whole booking and a thick outline round
   it** — amber for a warning, red for urgent or critical, so it stands out at a glance
@@ -7300,6 +7305,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
 | §7.1 / §2.9 Payments needing attention | **Built** (2026-12-15) | Red count beside *Finances* in the menu of payments not paid and due within 7 days or overdue; the same payments as a part of the morning email, with a fifth tile — both for Ami, Brandon, Megan and Volki only (a tick on their accounts, set by the migration) |
 | §2.9 Stock-sheet alerts in the morning email | **Built** (2026-12-16) | Every open event's warning, urgent and critical items from the stock sheet (§4.4), one line per hotel, room type, client and state, critical first, at the top of the morning email of Ami, Megan, Brandon and Alex (a tick on their accounts, set by the migration), with an extra tile; each opens the event's stock sheet |
+| §4.11 / §3.6 Parking sold on signing; real stay dates on the sheet | **Built** (2026-12-16) | Signing an offer that charges parking sells the client's held parking spaces at its hotels too. The stock sheet's labels and card give the real check-in and check-out of a stay the dates in view cut off |
 | §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
 | §6.15 Ops details | **Built** (2026-12-15) | What is included at each property for an event — in the rate, in each unit, shared, extras and their cost — and where it was agreed, on the property (panel and page), never on the contract; all together on Operations › Ops details with what is still to decide; unit items onto the inspection checklist; Claude reads and adds them. The guideline and ops plan from them: not yet |
 | §7.1 Checking a contract against its signed PDF | **Built** (2026-12-16), **needs the AI key on the live site** | Claude reads an uploaded signed PDF's payment and cancellation terms, lists every difference from the contract, and takes the PDF's cancellation lines or payments on a click (payments only before any is invoiced or paid); runs by itself after *✓ Client signed* with an uploaded PDF. Without ANTHROPIC_API_KEY it says so. Not yet seen reading a real PDF: there is no key on the laptop |

@@ -714,21 +714,32 @@ export function InventoryGrid({
 
   // Whether a block's stay really carries on past the window, from the night
   // either side of it — so "CI 10 Jul" is only said when it is true.
+  // Where it does, the real check-in and check-out are read from beyond the window (the owner,
+  // 2026-12-16: "Check-in and check-out dates info don't make sense"): "CI 17 Jun", not "before 24 Jun".
+  // "before" and "after" stay only for a stay running more than a year past the window.
   const continues = useMemo(
     () =>
-      blocks.map((block) => ({
-        before: block.runs.some(
-          (run) =>
-            run.from === 0 &&
-            continuesStay(block, grid.data?.edges.before[visibleRows[run.row]!.slotId]),
-        ),
-        after: block.runs.some(
-          (run) =>
-            run.to === dates.length - 1 &&
-            continuesStay(block, grid.data?.edges.after[visibleRows[run.row]!.slotId]),
-        ),
-      })),
-    [blocks, grid.data, visibleRows, dates.length],
+      blocks.map((block) => {
+        let before = false;
+        let after = false;
+        const checkIns: Date[] = [];
+        const checkOuts: Date[] = [];
+        for (const run of block.runs) {
+          const slotId = visibleRows[run.row]!.slotId;
+          const earlier = grid.data?.edges.before[slotId];
+          const later = grid.data?.edges.after[slotId];
+          if (run.from === 0 && continuesStay(block, earlier)) {
+            if (earlier?.stayFrom) checkIns.push(new Date(`${earlier.stayFrom}T00:00:00Z`));
+            else (before = true), checkIns.push(dates[run.from]!);
+          } else checkIns.push(dates[run.from]!);
+          if (run.to === dates.length - 1 && continuesStay(block, later)) {
+            if (later?.stayUntil) checkOuts.push(new Date(`${later.stayUntil}T00:00:00Z`));
+            else (after = true), checkOuts.push(addDays(dates[run.to]!, 1));
+          } else checkOuts.push(addDays(dates[run.to]!, 1));
+        }
+        return { before, after, checkIns, checkOuts };
+      }),
+    [blocks, grid.data, visibleRows, dates],
   );
 
   const [hovered, setHovered] = useState<{
@@ -1602,6 +1613,7 @@ export function InventoryGrid({
           checkOutDay={hovered.checkOutDay}
           continuesBefore={continues[hovered.block]?.before ?? false}
           continuesAfter={continues[hovered.block]?.after ?? false}
+          ends={continues[hovered.block]}
           x={hovered.x}
           y={hovered.y}
         />
@@ -1782,10 +1794,16 @@ function dayRange(days: Date[]) {
     : `${shortDay(first)} – ${shortDay(last)}`;
 }
 
-function stayDates(block: Block, dates: Date[]) {
-  const checkIn = dayRange(block.runs.map((run) => dates[run.from]!));
-  const checkOut = dayRange(block.runs.map((run) => addDays(dates[run.to]!, 1)));
-  return { checkIn, checkOut };
+type StayEnds = { before: boolean; after: boolean; checkIns: Date[]; checkOuts: Date[] };
+
+/** A block's check-in and check-out days — the real ones, when its stay carries on past the window. */
+function stayDates(block: Block, dates: Date[], ends?: StayEnds) {
+  const checkIns = ends?.checkIns ?? block.runs.map((run) => dates[run.from]!);
+  const checkOuts = ends?.checkOuts ?? block.runs.map((run) => addDays(dates[run.to]!, 1));
+  // Nights, when every room stays the same nights.
+  const lengths = new Set(checkIns.map((day, i) => Math.round((checkOuts[i]!.getTime() - day.getTime()) / 86_400_000)));
+  const sameDays = new Set(checkIns.map((day) => day.getTime())).size === 1 && new Set(checkOuts.map((day) => day.getTime())).size === 1;
+  return { checkIn: dayRange(checkIns), checkOut: dayRange(checkOuts), nights: sameDays && lengths.size === 1 ? [...lengths][0]! : null };
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -1806,9 +1824,9 @@ function BlockLabel({
   dates: Date[];
   /** The block starts on another client's check-out day: leave that cell to the "CO". */
   afterCheckOut: boolean;
-  continues?: { before: boolean; after: boolean };
+  continues?: StayEnds;
 }) {
-  const stay = stayDates(block, dates);
+  const stay = stayDates(block, dates, continues);
   const checkIn = continues?.before ? `before ${stay.checkIn}` : stay.checkIn;
   const checkOut = continues?.after ? `after ${stay.checkOut}` : stay.checkOut;
   const parts = [
@@ -1902,6 +1920,7 @@ function BlockSummary({
   checkOutDay,
   continuesBefore,
   continuesAfter,
+  ends,
   x,
   y,
 }: {
@@ -1921,10 +1940,11 @@ function BlockSummary({
   checkOutDay?: Date;
   continuesBefore: boolean;
   continuesAfter: boolean;
+  ends?: StayEnds;
   x: number;
   y: number;
 }) {
-  const { checkIn, checkOut } = stayDates(block, dates);
+  const { checkIn, checkOut, nights } = stayDates(block, dates, ends);
   const numbers = rooms.map((room) => room.slotNumber).sort((a, b) => a - b);
   const contiguous = numbers.every((n, i) => i === 0 || n === numbers[i - 1]! + 1);
   const roomList =
@@ -1933,7 +1953,6 @@ function BlockSummary({
       : contiguous
         ? `#${numbers[0]}–#${numbers.at(-1)}`
         : numbers.slice(0, 8).map((n) => `#${n}`).join(", ") + (numbers.length > 8 ? "…" : "");
-  const nights = block.uniform ? block.runs[0]!.to - block.runs[0]!.from + 1 : null;
   // Keep the card on screen near the right and bottom edges.
   const left = Math.min(x + 14, window.innerWidth - 300);
   const top = y + 16 + 220 > window.innerHeight ? y - 16 - 220 : y + 16;
