@@ -4493,11 +4493,6 @@ offer opens it as a document, as it will print.
   guarantee**: **only Volki** (the owner, 2026-10-14; greyed out for everyone else) can
   vouch that the client will sign, so the rooms are sold before the signed copy is back;
   who and when is recorded, and *Add the signed agreement* completes it later.
-- **The signed PDF is read** (the owner, 2026-12-16, after an agreement corrected by hand was
-  signed with terms the offer did not have: "build the one where it reads the PDF"). When the
-  signed agreement is an uploaded PDF, Claude reads its payment and cancellation terms as soon
-  as it is registered, and they are compared with the terms just copied from the offer. See
-  *Checking a contract against its signed PDF*, §7.1.
 - Either way, at once: **the client's contract is made from the offer** — its total,
   payments (one on signature falls due that day) and cancellation cut-offs, so Finances
   tracks them (§7.1); **the blocked rooms are sold** under it; the request moves to
@@ -6853,39 +6848,6 @@ stock sheet**:
 Nothing is bought without a person pressing the button: the contract's words are read to make a
 suggestion, never to change the stock sheet on their own.
 
-#### Checking a contract against its signed PDF (2026-12-16)
-
-A contract made from an offer copies the offer's payments and cancellation lines (§4.11), but
-the agreement is sometimes corrected by hand before it is signed. On 15 Dec 2026 the Paramount
-agreement was signed with a cut-off of 19 Dec 2026, a 10% reduction and a 15% handling fee
-after that date, while the offer, and so the contract, said 10 Dec, no share and nothing after.
-The owner asked for the system to read the signed PDF.
-
-- **Where**: at the top of every contract whose signed PDF is uploaded to the site,
-  *Check against the signed PDF* with **Read the signed PDF**. Right after *✓ Client signed*
-  (or *Add the signed agreement* after a trust guarantee) with an uploaded PDF, it runs by
-  itself under the offer. A pasted link (Drive, Dropbox) cannot be read: the card says to
-  upload the PDF.
-- **What is read**: Claude (Anthropic's Opus model) reads the PDF and returns each payment (on
-  signature or its date, its share or amount, its clause) and each cancellation rule (a share
-  that may be reduced free until a date, a fee from a date, its condition, its clause), and
-  whether no cancellation is permitted at all. A date written in the document counts, including
-  one in brackets after a relative term (*180 days prior to arrival (19 December 2026)*). A date
-  it had to work out, or could not, is listed under *Not sure of*. It never invents a term.
-- **What is shown**: every difference from what the contract holds, in plain sentences
-  (*Cancellation 1 (clause 7.1): cut-off 19 Dec 2026 in the PDF, 10 Dec 2026 on the contract*),
-  and the PDF's terms beside them. When nothing differs, a green line says the PDF matches.
-- **What can be done**: **Use the PDF's cancellation terms** replaces all the contract's
-  cancellation lines with the PDF's (a rule without a date goes in the contract's notes, as
-  when a contract is made from an offer). **Use the PDF's payment terms** replaces the payments,
-  only while none is invoiced, has an invoice or is paid; otherwise payments are changed one by
-  one as before. *Keep the contract as it is* closes the card. Nothing changes without one of
-  these clicks, and each is recorded in the contract's history.
-- **The AI key**: reading needs the site's Anthropic key (ANTHROPIC_API_KEY), which Till sets on
-  Vercel. Without it, the card says so and asks for the terms to be checked by hand.
-- **Not read**: the rates and rooms. A total the PDF states differently is listed as a
-  difference, but it is not changed from here.
-
 ### 7.2 Client invoices made in AbaNinja
 
 > **Built (2026-12-14); first invoices tested on We Lodge AG's account.** The US entity's
@@ -7286,7 +7248,6 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7.1 / §2.9 Payments needing attention | **Built** (2026-12-15) | Red count beside *Finances* in the menu of payments not paid and due within 7 days or overdue; the same payments as a part of the morning email, with a fifth tile — both for Ami, Brandon, Megan and Volki only (a tick on their accounts, set by the migration) |
 | §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
 | §6.15 Ops details | **Built** (2026-12-15) | What is included at each property for an event — in the rate, in each unit, shared, extras and their cost — and where it was agreed, on the property (panel and page), never on the contract; all together on Operations › Ops details with what is still to decide; unit items onto the inspection checklist; Claude reads and adds them. The guideline and ops plan from them: not yet |
-| §7.1 Checking a contract against its signed PDF | **Built** (2026-12-16), **needs the AI key on the live site** | Claude reads an uploaded signed PDF's payment and cancellation terms, lists every difference from the contract, and takes the PDF's cancellation lines or payments on a click (payments only before any is invoiced or paid); runs by itself after *✓ Client signed* with an uploaded PDF. Without ANTHROPIC_API_KEY it says so. Not yet seen reading a real PDF: there is no key on the laptop |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
 | §7.1 Buying and selling under a contract | **Built** | Buy offers the hotel's supplier contract and Sell the client's contract, both optional since 2026-10-02, on the stock sheet and from a sales request; new ones added on the spot; nights carry their contracts in the panel, ledger and undo |
 | §7.1 One contract, several properties | **Built** (2026-12-15) | A supplier contract can also cover the same provider's other properties — ticked when added or changed under Covers on its page, or by Claude — sharing its payments and cancellation deadlines; each keeps its own stock rows, rooms at any of them bought under it; shows on each property, puts each in Contracted, counted in cancellations |

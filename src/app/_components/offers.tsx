@@ -13,8 +13,6 @@ import { contractHref, percent } from "~/lib/finance";
 import { canTrust, extraTotal, extraUnits } from "~/lib/offers";
 import { cutSummary } from "~/lib/cancellation";
 import { formatDate, formatMoney, formatRange } from "~/lib/format";
-import { SignedPdfCheck } from "~/app/_components/signed-pdf-check";
-import { isStoredLink } from "~/lib/file-link";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { CURRENCIES } from "~/lib/currency";
 import { FileField } from "~/app/_components/file-field";
@@ -674,13 +672,9 @@ function OfferItem({ offer }: { offer: Offer }) {
   };
   const extend = api.offer.extend.useMutation({ onSuccess: () => (setExtending(null), done()) });
   const withdraw = api.offer.withdraw.useMutation({ onSuccess: () => (setWithdrawing(false), done()) });
-  // Just signed with an uploaded PDF: it is read at once against the terms copied from the offer (2026-12-16).
-  const [justSigned, setJustSigned] = useState(false);
-  const sign = api.offer.sign.useMutation({
-    onSuccess: (_, input) => (setJustSigned(isStoredLink(input.documentUrl)), setSigning(null), done(), void utils.task.invalidate()),
-  });
+  const sign = api.offer.sign.useMutation({ onSuccess: () => (setSigning(null), done(), void utils.task.invalidate()) });
   const trust = api.offer.trust.useMutation({ onSuccess: () => (setTrusting(false), done(), void utils.task.invalidate()) });
-  const signedAfterTrust = api.offer.signedAfterTrust.useMutation({ onSuccess: (_, input) => (setJustSigned(isStoredLink(input.documentUrl)), setSigning(null), done()) });
+  const signedAfterTrust = api.offer.signedAfterTrust.useMutation({ onSuccess: () => (setSigning(null), done()) });
   const share = api.offer.share.useMutation({ onSuccess: done });
   const choose = api.offer.chooseOption.useMutation({ onSuccess: done });
   const [choosing, setChoosing] = useState<{ propertyId: string; name: string } | null>(null);
@@ -933,7 +927,6 @@ function OfferItem({ offer }: { offer: Offer }) {
               onCancel={() => setSigning(null)}
             />
           )}
-          {justSigned && offer.contract.documentUrl && <SignedPdfCheck contractId={offer.contract.id} documentUrl={offer.contract.documentUrl} auto />}
           <HotelsBehind salesRequestId={offer.salesRequestId} clientSigned={Boolean(offer.contract.signedOn)} />
         </div>
       )}
