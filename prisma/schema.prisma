@@ -155,7 +155,8 @@ model Event {
   siteVisits            SiteVisit[]
   roomingListChecks     RoomingListCheck[]
 
-  opsCases OpsCase[]
+  opsCases   OpsCase[]
+  opsDetails OpsDetail[]
 
   @@index([startDate])
 }
@@ -382,7 +383,9 @@ model Property {
   checklistSuggestions ChecklistSuggestion[]
   roomingListChecks    RoomingListCheck[]
 
-  opsCases OpsCase[]
+  opsCases   OpsCase[]
+  /// What is included here for each event, for ops (doc §6.15, 2026-12-15).
+  opsDetails OpsDetail[]
 
   @@index([name])
   @@index([city])
@@ -431,7 +434,8 @@ model RoomCategory {
   propertyId String
 
   /// Phase 2 room slots numbered 1..N within this category (doc §2.1).
-  slots RoomSlot[]
+  slots      RoomSlot[]
+  opsDetails OpsDetail[]
 
   /// Apartments: this room type's inspection checklist (doc §6.10) — started from a standard
   /// checklist and adjusted (what is in this kitchen, how many of each). Empty: the standard one.
@@ -1634,6 +1638,7 @@ model User {
   opsCasesAssigned            OpsCase[]             @relation("OpsCaseAssignee")
   opsCasesLogged              OpsCase[]             @relation("OpsCaseCreatedBy")
   opsCaseNotes                OpsCaseNote[]
+  opsDetailsAdded             OpsDetail[]           @relation("OpsDetailAddedBy")
 }
 
 // --- The team: profiles and internal chat (doc §2.7) --------------------------
@@ -3976,4 +3981,68 @@ model OpsCaseNote {
   at     DateTime       @default(now())
 
   @@index([caseId])
+}
+
+/// What a line of a property's ops details is (doc §6.15, the team 2026-12-15).
+enum OpsDetailKind {
+  /// In the rate: Wi-Fi, cleaning twice weekly, linen.
+  INCLUDED
+  /// In each unit: a fridge, a microwave, a burner — what an inspection checks.
+  IN_UNIT
+  /// Shared by the units: two washing machines for the four apartments.
+  SHARED
+  /// An extra, at a cost: an extra clean, a cot.
+  EXTRA
+}
+
+/// Where a line was agreed.
+enum OpsDetailSource {
+  CONTRACT
+  COST_ANALYSIS
+  MEETING
+  EMAIL
+  OTHER
+}
+
+/// One line of what is included at a property for an event, filled in by ops (doc §6.15, the team
+/// 2026-12-15: "before and during the ops, it would be useful to see what is included … any details
+/// like frequency of cleaning, additional services and items and its costs"). Kept on the property
+/// for the event — never on the contract, which stays the sales manager's (the owner, 2026-12-15).
+model OpsDetail {
+  id          String          @id @default(cuid())
+  event       Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId     String
+  property    Property        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  propertyId  String
+  kind        OpsDetailKind
+  /// "Cleaning", "Washing machine".
+  item        String
+  /// "Twice weekly", "shared by the 4 apartments".
+  details     String?
+  /// How many — per unit for IN_UNIT, in all for SHARED.
+  quantity    Int?
+  /// An extra's cost, for information: it adds no payment.
+  costCents   Int?
+  currency    String?
+  /// "per clean", "once per unit".
+  costPer     String?
+  /// Only one room type — else every one.
+  category    RoomCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId  String?
+  source      OpsDetailSource @default(MEETING)
+  agreedOn    DateTime?       @db.Date
+  /// The email, the minutes, the CA — a link.
+  sourceUrl   String?
+  /// Not settled yet: "decided at a later stage before move-in".
+  toDecide    Boolean         @default(false)
+  /// Put on the inspection checklist (IN_UNIT and SHARED lines).
+  onChecklist Boolean         @default(false)
+  position    Int             @default(0)
+  addedBy     User?           @relation("OpsDetailAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  addedById   String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([eventId, propertyId])
+  @@index([propertyId])
 }

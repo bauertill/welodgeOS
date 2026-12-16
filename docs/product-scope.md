@@ -6076,7 +6076,8 @@ checklist*): it starts from the property's checklist, and is changed to what tho
 A room is inspected with its room type's own checklist, else its property's, else the standard
 one. An inspection keeps the checklist it was planned with — later changes do not move it, but
 for one thing: an approved suggestion is added to the inspections at that property planned and
-not started yet.
+not started yet. The same goes for an item put on the checklist from a property's ops
+details (§6.15, *Add to checklist*), in an area *Agreed for the units*.
 
 **Where it is done** (2026-11-29, the owner: "the Operations tab is not enough"). On the event — an
 Operations page in the main menu, across events, was tried and taken out the same day (the owner:
@@ -6543,6 +6544,49 @@ Claude, the team says "I had this chat" or "a guest called about…": Claude fin
 (*call_log_context*), logs it (*log_call* — an issue or a request, with when it came, who and how,
 and, if it was already sorted, its status and a note), lists what is open (*list_call_log*) and adds
 follow-ups (*update_call_log*). It never invents a charge.
+
+### 6.15 Ops details — what is included at each property
+
+> **Built** (2026-12-15). Asked by the team: "before and during the ops, it would be useful to
+> see what is included in the contract (and in the actual units) and it would help create an
+> apartment guideline or inspection sheet and a ops plan at later stage. Sometimes we have that
+> info in the CA or somewhere in the contract and sometime after signing the contract, nearer
+> the time, we agree in the meeting or email. any details like frequency of cleaning,
+> additional services and items and its costs etc."
+
+**Kept on the property, for each event, never on the contract** (the owner, 2026-12-15:
+"nothing additional needs to be added in the contract … however we need to see it on the
+system somewhere … definitely don't change the contract, anything that needs to be in the
+contract will be added by the sales manager dealing with it"). A first version on the supplier
+contract was built and taken back the same day, before reaching the live site.
+
+- **One line per item**, of one of four kinds:
+  - *Included in the rate*: Wi-Fi, cleaning twice weekly, linen.
+  - *In each unit*: a microwave, a burner, with how many in each unit.
+  - *Shared by the units*: two washing machines for the four apartments, with how many in all.
+  - *Extra, at a cost*: an extra clean, a cot, with its cost, currency and what it is per
+    (*per clean*). The cost is for information: it adds no payment and changes no contract.
+- **Where it was agreed**: in the contract, in the CA, in a meeting, by email or otherwise,
+  with the date and a link (the email, the minutes, the CA). A meeting is the default, as
+  most of these are agreed after signing.
+- **One room type**, or every one. **Still to decide**: agreed in principle, the details later
+  (*furniture replaced before move-in*). It shows in red.
+- **Where it is filled in**: the property's panel on the event (*Quick view* beside it on the
+  Properties tab), tab **Ops details**; and the property's page, tab **Ops details**, a list for each event the
+  property is on. Anyone signed in can add, change and remove lines; each change goes in the
+  property's Log.
+- **Where it is read together**: the event's Operations tab, view **Ops details** — every
+  contracted property of the event (and any other with lines), property by property, with how
+  many lines are still to decide. The count is on the view's tab, in yellow. *Only what is
+  still to decide* filters to those. *Change →* opens the property on its Ops details tab.
+- **Onto the inspection checklist** (§6.10): beside an *In each unit* or *Shared* line,
+  **Add to checklist** puts the item, with how many, on the room type's own checklist if it has
+  one, else the property's, in an area *Agreed for the units*, and on inspections there planned
+  but not started. It is added once; the line then says *On the inspection checklist*.
+- **Claude** (§2.10) can read a property's or an event's ops details and add or change lines
+  from a contract, a CA, minutes or an email, after showing the person every line.
+- **Not yet**: the apartment guideline and ops plan built from these lines. For now they're read
+  from here.
 
 ## 7. Financials
 
@@ -7203,6 +7247,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
 | §7.1 / §2.9 Payments needing attention | **Built** (2026-12-15) | Red count beside *Finances* in the menu of payments not paid and due within 7 days or overdue; the same payments as a part of the morning email, with a fifth tile — both for Ami, Brandon, Megan and Volki only (a tick on their accounts, set by the migration) |
 | §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
+| §6.15 Ops details | **Built** (2026-12-15) | What is included at each property for an event — in the rate, in each unit, shared, extras and their cost — and where it was agreed, on the property (panel and page), never on the contract; all together on Operations › Ops details with what is still to decide; unit items onto the inspection checklist; Claude reads and adds them. The guideline and ops plan from them: not yet |
 | §7.1 Contracts, payments and cancellations | **Built** | Contracts with total, PDF link, payment shares of the total with statuses, and cancellation cut-offs; the event's Contracts tab hidden since 2026-10-02 — a hotel's contracts on the property's Contracts tab, a client's on the sales request; the Finances section with Payments and Cancellations across every event; incomplete contracts flagged. *Delete this contract* for one made by mistake or twice, refused once rooms, a signed offer, a contracted request (unless another contract of the request remains, 2026-11-18) or an addendum rest on it (2026-11-05). PDF upload into Drive waits on Till; reading the PDF automatically deferred |
 | §7.1 Buying and selling under a contract | **Built** | Buy offers the hotel's supplier contract and Sell the client's contract, both optional since 2026-10-02, on the stock sheet and from a sales request; new ones added on the spot; nights carry their contracts in the panel, ledger and undo |
 | §7.1 One contract, several properties | **Built** (2026-12-15) | A supplier contract can also cover the same provider's other properties — ticked when added or changed under Covers on its page, or by Claude — sharing its payments and cancellation deadlines; each keeps its own stock rows, rooms at any of them bought under it; shows on each property, puts each in Contracted, counted in cancellations |

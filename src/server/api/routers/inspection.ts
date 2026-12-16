@@ -53,6 +53,40 @@ async function propertyChecklist(db: Db, propertyId: string): Promise<{ own: boo
 }
 
 /**
+ * Put one item on a checklist (doc §6.10): the room type's own, if it has one, else the property's
+ * — and on the inspections there planned but not started, which have not been walked yet. Used for
+ * an inspector's approved suggestion and for what ops agreed for the units (§6.15). An item
+ * already there, by its id, is not added twice.
+ */
+export async function addToChecklist(
+  tx: Db,
+  where: { propertyId: string; categoryId: string | null },
+  kind: ChecklistSection["kind"],
+  area: string,
+  item: { id: string; label: string; expected: number | null },
+) {
+  const has = (sections: ChecklistSection[]) => sections.some((section) => section.items.some((it) => it.id === item.id));
+  const category = where.categoryId ? await tx.roomCategory.findUnique({ where: { id: where.categoryId }, select: { checklist: true } }) : null;
+  const roomTypeOwn = readChecklist(category?.checklist);
+  const onRoomType = Boolean(where.categoryId && roomTypeOwn.length);
+  if (onRoomType) {
+    if (!has(roomTypeOwn)) await tx.roomCategory.update({ where: { id: where.categoryId! }, data: { checklist: withItem(roomTypeOwn, kind, area, item) } });
+  } else {
+    const current = await propertyChecklist(tx, where.propertyId);
+    if (!has(current.sections)) await tx.property.update({ where: { id: where.propertyId }, data: { checklist: withItem(current.sections, kind, area, item) } });
+  }
+  const planned = await tx.inspection.findMany({
+    where: { status: "PLANNED", slot: onRoomType ? { categoryId: where.categoryId! } : { category: { propertyId: where.propertyId } } },
+    select: { id: true, checklist: true },
+  });
+  for (const one of planned) {
+    const sections = readChecklist(one.checklist);
+    if (has(sections)) continue;
+    await tx.inspection.update({ where: { id: one.id }, data: { checklist: withItem(sections, kind, area, item) } });
+  }
+}
+
+/**
  * The checklist a room of this room type is inspected with (doc §6.10): the room type's own,
  * else its property's own copy, else the standard one.
  */
@@ -391,25 +425,8 @@ export const inspectionRouter = createTRPCRouter({
       await ctx.db.$transaction(async (tx) => {
         if (input.approve) {
           const kind = suggestion.kind === "facility" ? "facility" : "inventory";
-          const item = { id: suggestion.itemId, label, expected };
-          const category = suggestion.categoryId ? await tx.roomCategory.findUnique({ where: { id: suggestion.categoryId }, select: { checklist: true } }) : null;
-          const roomTypeOwn = readChecklist(category?.checklist);
-          if (suggestion.categoryId && roomTypeOwn.length) {
-            await tx.roomCategory.update({ where: { id: suggestion.categoryId }, data: { checklist: withItem(roomTypeOwn, kind, suggestion.area, item) } });
-          } else {
-            const current = await propertyChecklist(tx, suggestion.propertyId);
-            await tx.property.update({ where: { id: suggestion.propertyId }, data: { checklist: withItem(current.sections, kind, suggestion.area, item) } });
-          }
-          // Inspections at the property planned but not started take it too — they have not been walked yet.
-          const planned = await tx.inspection.findMany({
-            where: { status: "PLANNED", slot: suggestion.categoryId && roomTypeOwn.length ? { categoryId: suggestion.categoryId } : { category: { propertyId: suggestion.propertyId } } },
-            select: { id: true, checklist: true },
-          });
-          for (const one of planned) {
-            const sections = readChecklist(one.checklist);
-            if (sections.some((section) => section.items.some((it) => it.id === item.id))) continue;
-            await tx.inspection.update({ where: { id: one.id }, data: { checklist: withItem(sections, kind, suggestion.area, item) } });
-          }
+          // On the checklist, and on inspections at the property planned but not started — they have not been walked yet.
+          await addToChecklist(tx, { propertyId: suggestion.propertyId, categoryId: suggestion.categoryId }, kind, suggestion.area, { id: suggestion.itemId, label, expected });
         }
         await tx.checklistSuggestion.update({
           where: { id: suggestion.id },
