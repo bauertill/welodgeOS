@@ -6,6 +6,7 @@ import { openStages } from "~/lib/sales";
 import { MENTION_PATTERN } from "~/lib/updates";
 import { type EmailItem, type EmailPill, layoutEmail, layoutSections, sendEmail } from "~/server/email";
 import { paymentsDue } from "~/server/payments-due";
+import { stockAlertsAcrossEvents } from "~/server/stock-alerts";
 
 /**
  * Notifications (doc §2.9): what one person should know about, written for
@@ -122,12 +123,15 @@ export function localNow(timeZone: string, at = new Date()) {
 export async function sendSummaries(db: PrismaClient, at = new Date()) {
   const people = await db.user.findMany({
     where: { dailySummary: true, email: { not: null }, removedAt: null },
-    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true, paymentAlerts: true },
+    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true, paymentAlerts: true, stockAlerts: true },
   });
   let sent = 0;
   // The payments needing attention — not paid, due within a week or overdue — for Ami, Brandon,
   // Megan and Volki only (the owner, 2026-12-15), read once when one of their emails is due this hour.
   let allPayments: Awaited<ReturnType<typeof paymentsDue>> | null = null;
+  // And, for Ami, Megan, Brandon and Alex (the owner, 2026-12-16), every open event's stock-sheet warnings and critical items (the
+  // owner, 2026-12-16: "when we manage multiple events, we should be notified for critical and warning items").
+  let allAlerts: Awaited<ReturnType<typeof stockAlertsAcrossEvents>> | null = null;
   for (const person of people) {
     let zone = person.timeZone ?? DEFAULT_TIME_ZONE;
     try {
@@ -168,7 +172,8 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     const fresh = tasks.filter((task) => newIds.has(task.id));
     const rest = tasks.filter((task) => !newIds.has(task.id));
     const payments = person.paymentAlerts ? (allPayments ??= await paymentsDue(db)) : [];
-    if (!fresh.length && !unread.length && !rest.length && !payments.length) continue;
+    const alerts = person.stockAlerts ? (allAlerts ??= await stockAlertsAcrossEvents(db)) : [];
+    if (!fresh.length && !unread.length && !rest.length && !payments.length && !alerts.length) continue;
     // Each task as labels (the owner, 2026-12-11: "more visually appealing"): late in red, due today
     // in amber, under way in violet, the event in navy; who asked for it in small grey type.
     const asItem = (task: (typeof tasks)[number]): EmailItem => {
@@ -194,12 +199,32 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
       link: payment.link,
     });
     const paymentsLate = payments.filter((payment) => payment.due < now.day).length;
-    const subject = [fresh.length ? `${fresh.length} new ${fresh.length === 1 ? "task" : "tasks"}` : null, unread.length ? `${unread.length} unread` : null, rest.length ? `${rest.length} open ${rest.length === 1 ? "task" : "tasks"}` : null, payments.length ? `${payments.length} ${payments.length === 1 ? "payment" : "payments"} due` : null].filter(Boolean).join(", ") + " — We Lodge OS";
+    // Each stock-sheet item: its level, the event, the nights; why in the sheet's words; how many rooms.
+    const alertItem = (alert: (typeof alerts)[number]): EmailItem => ({
+      title: `${alert.propertyName} · ${alert.categoryName}${alert.client ? ` — ${alert.client}` : ""}`,
+      body: alert.reason,
+      pills: [
+        { text: alert.level, tone: alert.severity >= 3 ? "red" : "amber" },
+        { text: alert.eventName, tone: "navy" },
+        { text: `${alert.from} – ${alert.to}`, tone: "grey" },
+      ],
+      meta: `${alert.rooms} ${alert.rooms === 1 ? "room" : "rooms"} · ${alert.nights} room-${alert.nights === 1 ? "night" : "nights"}`,
+      link: `/events/${alert.eventId}/inventory`,
+    });
+    const critical = alerts.filter((alert) => alert.severity >= 3).length;
+    const subject = [fresh.length ? `${fresh.length} new ${fresh.length === 1 ? "task" : "tasks"}` : null, unread.length ? `${unread.length} unread` : null, rest.length ? `${rest.length} open ${rest.length === 1 ? "task" : "tasks"}` : null, payments.length ? `${payments.length} ${payments.length === 1 ? "payment" : "payments"} due` : null, critical ? `${critical} critical on the stock sheet` : alerts.length ? `${alerts.length} stock ${alerts.length === 1 ? "warning" : "warnings"}` : null].filter(Boolean).join(", ") + " — We Lodge OS";
     // The longest list is cut at a dozen, the soonest due first, the rest a click away on the board.
     const SHOWN = 12;
     const { text, html } = layoutSections(
       `Good morning${person.name ? `, ${person.name.split(" ")[0]}` : ""}`,
       [
+        {
+          heading: "Stock sheet: critical and warnings",
+          items: alerts.slice(0, SHOWN).map(alertItem),
+          tone: critical ? "red" : "navy",
+          count: alerts.length,
+          more: alerts.length > SHOWN ? { text: `${alerts.length - SHOWN} more on the events' stock sheets`, link: "/events" } : null,
+        },
         { heading: "New tasks for you", items: fresh.map(asItem), tone: "violet" },
         {
           heading: "Payments due within a week or overdue",
@@ -220,6 +245,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
           { label: "Overdue", value: overdue, tone: "red" },
           { label: "Open", value: tasks.length, tone: "navy" },
           ...(person.paymentAlerts ? [{ label: "Payments", value: payments.length, tone: paymentsLate ? ("red" as const) : ("navy" as const) }] : []),
+          ...(person.stockAlerts ? [{ label: "Stock alerts", value: alerts.length, tone: critical ? ("red" as const) : ("navy" as const) }] : []),
         ],
         button: { text: "Open my tasks", link: "/tasks" },
       },

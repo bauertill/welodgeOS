@@ -35,6 +35,7 @@ import { CURRENCIES } from "~/lib/currency";
 import { FileField } from "~/app/_components/file-field";
 import { InvoicePopup } from "~/app/_components/invoice-popup";
 import { ContractStock } from "~/app/_components/contract-stock";
+import { SignedPdfCheck } from "~/app/_components/signed-pdf-check";
 import { linkLabel } from "~/lib/file-link";
 
 type FullContract = NonNullable<RouterOutputs["finance"]["contract"]>;
@@ -935,6 +936,8 @@ export function ContractView({ contract }: { contract: FullContract }) {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           {contract.party === "SUPPLIER" && <ContractStock contractId={contract.id} />}
+          {/* What the signed PDF says, against what the contract holds (doc §7.1, 2026-12-16). */}
+          <SignedPdfCheck contractId={contract.id} documentUrl={contract.documentUrl} />
           <PaymentsCard contract={contract} />
           <CancellationsCard contract={contract} />
         </div>

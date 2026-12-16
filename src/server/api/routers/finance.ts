@@ -12,6 +12,8 @@ import { moveStage } from "~/server/api/routers/sales";
 import { diffFields, logAudit } from "~/server/audit";
 import { lockContractRates } from "~/server/locked-rates";
 import { paymentsDueWhere } from "~/server/payments-due";
+import { readSignedTerms } from "~/server/signed-terms";
+import { paymentsUntouched, signedTermsSchema, termDifferences } from "~/lib/signed-terms";
 import { contractorWhat } from "~/lib/contractors";
 
 /**
@@ -574,6 +576,94 @@ export const financeRouter = createTRPCRouter({
       summary: `Cancellation deadline removed: ${cancellationKindLabels[removed.kind]}, ${formatDate(removed.cutoffOn)}`,
     });
   }),
+
+  /**
+   * Read the contract's signed PDF (doc §7.1, the owner 2026-12-16): its payment and cancellation
+   * terms as signed, and how they differ from what the contract holds. Changes nothing.
+   */
+  readSignedPdf: protectedProcedure.input(z.object({ id: z.string() })).mutation(async ({ ctx, input }) => {
+    const contract = await ctx.db.contract.findUniqueOrThrow({
+      where: { id: input.id },
+      select: { documentUrl: true, signedOn: true, party: true, totalCents: true, payments: { select: { description: true, dueOn: true, percentBasisPoints: true, amountCents: true, status: true, invoiceNumber: true, invoiceUrl: true } }, cancellations: { select: { kind: true, cutoffOn: true, percentBasisPoints: true, feeBasisPoints: true } } },
+    });
+    const terms = await readSignedTerms(ctx.db, contract);
+    return { terms, differences: termDifferences(contract, terms), paymentsReplaceable: paymentsUntouched(contract.payments) };
+  }),
+
+  /**
+   * Take the terms read from the signed PDF onto the contract: its cancellation lines, its
+   * payments, or both — replacing what is there. Payments are replaced only while none is
+   * invoiced or paid. A cancellation term with no date goes in the notes.
+   */
+  useSignedTerms: protectedProcedure
+    .input(z.object({ id: z.string(), payments: z.boolean(), cancellations: z.boolean(), terms: signedTermsSchema }))
+    .mutation(async ({ ctx, input }) => {
+      const contract = await ctx.db.contract.findUniqueOrThrow({ where: { id: input.id }, include: { payments: true } });
+      const { terms } = input;
+      if (input.payments) {
+        if (!paymentsUntouched(contract.payments)) throw new TRPCError({ code: "BAD_REQUEST", message: "A payment is already invoiced or paid — change the payments one by one." });
+        const undated = terms.payments.find((payment) => !payment.onSignature && !payment.dueOn);
+        if (undated) throw new TRPCError({ code: "BAD_REQUEST", message: `"${undated.description}" has no date in the PDF — add the payments by hand.` });
+        if (!terms.payments.length) throw new TRPCError({ code: "BAD_REQUEST", message: "The PDF has no payments to take." });
+      }
+      const signedOn = contract.signedOn ?? today();
+      await ctx.db.$transaction(async (tx) => {
+        if (input.payments) {
+          await tx.contractPayment.deleteMany({ where: { contractId: contract.id } });
+          await tx.contractPayment.createMany({
+            data: terms.payments.map((payment, index) => ({
+              contractId: contract.id,
+              description: payment.onSignature ? "On signature" : payment.description.trim() || `Payment ${index + 1}`,
+              dueOn: payment.onSignature ? signedOn : parseDay(payment.dueOn!),
+              percentBasisPoints: payment.percent !== null ? Math.round(payment.percent * 100) : null,
+              amountCents: payment.percent === null && payment.amount !== null ? Math.round(payment.amount * 100) : null,
+            })),
+          });
+          await logAudit(tx, {
+            actorId: ctx.session.user.id,
+            entity: "Contract",
+            entityId: contract.id,
+            summary: "Payment terms taken from the signed PDF",
+            changes: terms.payments.map((payment) => `${payment.onSignature ? "On signature" : formatDate(parseDay(payment.dueOn!))}: ${payment.percent !== null ? `${payment.percent}%` : payment.amount}`).join(" · "),
+          });
+        }
+        if (input.cancellations) {
+          await tx.contractCancellation.deleteMany({ where: { contractId: contract.id } });
+          const dated = terms.cancellations.filter((cut) => cut.cutoffOn);
+          await tx.contractCancellation.createMany({
+            data: dated.map((cut) => ({
+              contractId: contract.id,
+              kind: cut.kind,
+              cutoffOn: parseDay(cut.cutoffOn!),
+              percentBasisPoints: cut.percent !== null ? Math.round(cut.percent * 100) : null,
+              feeBasisPoints: cut.feePercent !== null ? Math.round(cut.feePercent * 100) : null,
+              appliesTo: cut.appliesTo?.trim() || null,
+              roomType: cut.roomType?.trim() || null,
+              remarks: cut.remarks?.trim() || null,
+            })),
+          });
+          const undated = terms.cancellations.filter((cut) => !cut.cutoffOn && cut.remarks);
+          await tx.contract.update({
+            where: { id: contract.id },
+            data: {
+              noCancellationTerms: terms.noCancellation || terms.cancellations.length === 0,
+              ...(undated.length && { notes: [contract.notes, ...undated.map((cut) => `Cancellation: ${cut.remarks}`)].filter(Boolean).join("\n\n") }),
+            },
+          });
+          await logAudit(tx, {
+            actorId: ctx.session.user.id,
+            entity: "Contract",
+            entityId: contract.id,
+            summary: "Cancellation terms taken from the signed PDF",
+            changes: terms.noCancellation
+              ? "No cancellation permitted"
+              : terms.cancellations
+                  .map((cut) => `${cancellationKindLabels[cut.kind]}${cut.cutoffOn ? ` ${formatDate(parseDay(cut.cutoffOn))}` : ""}${cut.percent !== null ? `, ${cut.percent}%` : ""}${cut.feePercent !== null ? `, fee ${cut.feePercent}%` : ""}`)
+                  .join(" · "),
+          });
+        }
+      });
+    }),
 
   /**
    * The Payments page: what we owe suppliers, or what clients owe us, soonest

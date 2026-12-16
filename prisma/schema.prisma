@@ -1510,6 +1510,8 @@ model User {
   /// Sees the payments due within a week or overdue: the red count beside Finances and their part
   /// of the morning email (the owner, 2026-12-15: only Ami, Brandon, Megan and Volki).
   paymentAlerts    Boolean   @default(false)
+  /// The stock sheet's critical items and warnings on every open event in the morning email (doc §2.9): Ami, Megan, Brandon and Alex (2026-12-16).
+  stockAlerts      Boolean   @default(false)
   /// How far back their Gmail is read the first time, in days (30; Louis 365, the owner 2026-12-15).
   emailHistoryDays Int       @default(30)
   /// Whether their emails' attachments are kept in the file store too (Louis, the owner 2026-12-15).
