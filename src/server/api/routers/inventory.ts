@@ -20,7 +20,7 @@ import {
   type InventoryAction,
 } from "~/lib/inventory";
 import { positionOf } from "~/lib/position";
-import type { BlockNight } from "~/lib/stock-blocks";
+import { blockClient, blockKind, type BlockNight } from "~/lib/stock-blocks";
 import { guestName, isPlaceholderName } from "~/lib/rooming";
 import { readinessOf } from "~/lib/inspections";
 import { coveredIds } from "~/lib/finance";
@@ -172,7 +172,15 @@ function collapse(problems: Problem[]): string[] {
 }
 
 /** A night just outside the sheet's window, as much as is needed to tell whether a stay continues. */
-type EdgeNight = Omit<BlockNight, "severity">;
+type EdgeNight = Omit<BlockNight, "severity"> & {
+  /**
+   * Where the stay really begins or ends when it carries on past the window (the owner, 2026-12-16:
+   * "Check-in and check-out dates info don't make sense"): its first night, before the window, or
+   * its check-out day, after it. Null when it runs further than a year past the window.
+   */
+  stayFrom?: string | null;
+  stayUntil?: string | null;
+};
 
 /**
  * Every room of a property on the event's list is on the stock sheet from the
@@ -1294,7 +1302,7 @@ export const inventoryRouter = createTRPCRouter({
           })
         : [];
       const edges = { before: {} as Record<string, EdgeNight>, after: {} as Record<string, EdgeNight> };
-      for (const night of edgeNights) {
+      const edgeOf = (night: (typeof edgeNights)[number]): EdgeNight => {
         const record = flatten(night);
         const position = positionOf({
           acquisitionState: record.acquisitionState,
@@ -1309,13 +1317,53 @@ export const inventoryRouter = createTRPCRouter({
           sellPriceCents: record.sellPriceCents,
           sellCurrency: record.sellCurrency,
         });
-        const side = night.date < input.checkIn ? edges.before : edges.after;
-        side[night.slotId] = {
-          sales: position.sales,
-          acquisition: position.acquisition,
-          clientName: record.clientName,
-          requestedBy: record.requestedBy.map((r) => r.name),
-        };
+        return { sales: position.sales, acquisition: position.acquisition, clientName: record.clientName, requestedBy: record.requestedBy.map((r) => r.name) };
+      };
+      for (const night of edgeNights) (night.date < input.checkIn ? edges.before : edges.after)[night.slotId] = edgeOf(night);
+      // A stay carrying on past the window: follow it night by night to where it really begins or
+      // ends, so the sheet says "CI 17 Jun", not "before 24 Jun".
+      const sameStay = (a: EdgeNight, b: EdgeNight) => blockKind(a) !== null && blockKind(a) === blockKind(b) && blockClient(a) === blockClient(b) && a.acquisition === b.acquisition;
+      const outside = Object.keys(edges.before).length + Object.keys(edges.after).length
+        ? await ctx.db.roomNight.findMany({
+            where: {
+              eventId: input.eventId,
+              OR: [
+                { slotId: { in: Object.keys(edges.before) }, date: { gte: addDays(input.checkIn, -366), lt: input.checkIn } },
+                { slotId: { in: Object.keys(edges.after) }, date: { gte: input.checkOut, lt: addDays(input.checkOut, 366) } },
+              ],
+            },
+            include: nightInclude,
+          })
+        : [];
+      const bySlot = new Map<string, Map<string, EdgeNight>>();
+      for (const night of outside) {
+        const map = bySlot.get(night.slotId) ?? new Map<string, EdgeNight>();
+        map.set(dayKey(night.date), edgeOf(night));
+        bySlot.set(night.slotId, map);
+      }
+      for (const [slotId, edge] of Object.entries(edges.before)) {
+        const nightsThere = bySlot.get(slotId);
+        let day = addDays(input.checkIn, -1);
+        let first: Date | null = null;
+        for (let i = 0; i < 366; i++) {
+          const there = nightsThere?.get(dayKey(day));
+          if (!there || !sameStay(there, edge)) break;
+          first = day;
+          day = addDays(day, -1);
+        }
+        edge.stayFrom = first ? dayKey(first) : null;
+      }
+      for (const [slotId, edge] of Object.entries(edges.after)) {
+        const nightsThere = bySlot.get(slotId);
+        let day = new Date(input.checkOut);
+        let until: Date | null = null;
+        for (let i = 0; i < 366; i++) {
+          const there = nightsThere?.get(dayKey(day));
+          if (!there || !sameStay(there, edge)) break;
+          day = addDays(day, 1);
+          until = day;
+        }
+        edge.stayUntil = until ? dayKey(until) : null;
       }
 
       // The guests from the rooming lists (doc §6.9; the owner, 2026-11-26: "add the names onto

@@ -429,6 +429,17 @@ async function closeOffer(
     }
     await changeRoomsTx(tx, actor.id, { id: request.id, categoryId, state: held, action: "SELL", salesContractId: contract.id });
   }
+  // Parking charged as an extra in the offer: the parking spaces held for this client at the
+  // offer's hotels are sold under the contract too (the owner, 2026-12-16: "the contract says parking
+  // spots are included but it doesn't show in the inventory").
+  if (offer.extras.some((extra) => /park/i.test(extra.name))) {
+    const properties = [...new Set(offer.lines.map((line) => line.category.property.id))];
+    const parking = await tx.roomCategory.findMany({ where: { kind: "PARKING", propertyId: { in: properties }, id: { notIn: offer.lines.map((line) => line.categoryId) } }, select: { id: true } });
+    for (const { id: categoryId } of parking) {
+      const held = await heldAs(tx, request.id, categoryId);
+      if (held) await changeRoomsTx(tx, actor.id, { id: request.id, categoryId, state: held, action: "SELL", salesContractId: contract.id });
+    }
+  }
   await tx.offer.update({ where: { id: offer.id }, data: { status: how.signed ? "SIGNED" : "TRUSTED", contractId: contract.id, closedById: actor.id, closedAt: new Date() } });
   await tx.salesRequest.update({ where: { id: request.id }, data: { blockedUntil: null } });
   await logAudit(tx, {
