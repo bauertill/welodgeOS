@@ -742,6 +742,20 @@ Finances › Payments →*. A fifth tile counts them (theirs only; everyone else
 four with no tasks and nothing unread still gets the email on a day there are such payments. The Friday email of overdue payments to each
 contract's account manager (§7.1) carries on as before.
 
+**And, for the same four, the stock sheet's critical items and warnings on every open event** (the
+owner, 2026-12-16: "When we manage multiple events, we should be notified for critical and warning
+items"), at the top of the email: what each event's stock sheet counts under *Look out for* at
+**warning, urgent and critical** (§4.4; *watch* is left out), across every event that is not
+closed. Nights of the same hotel, room type, client and state at the same level are one item, as
+on the sheet: the hotel and room type and the client, a *Critical* (red; urgent too) or *Warning*
+(amber) label, the event, the first night and check-out day, why in the sheet's own words (*Sold to
+Paramount — exercise the option — The option deadline is in 2 days*), and how many rooms and
+room-nights. Critical first; the first twelve, then *N more on the events' stock sheets →*. Each
+opens that event's stock sheet. A sixth tile, *Stock alerts*, counts them, red when any is critical
+or urgent; the subject says *N critical on the stock sheet* (or *N stock warnings*). One of the four
+with no tasks still gets the email on a day there are such items. It is worked out each morning from
+the room-nights, like the sheet, so it says what the sheet says that day.
+
 **How it looks** (2026-12-11, the owner: "It must be more visually appealing"): in We Lodge's look —
 the logo, the day's date, a white card on a soft lilac ground with a purple band on top — *Good
 morning, Brandon* and a line saying how many tasks are overdue; **four tiles**: new, unread,
@@ -7284,6 +7298,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §7.1 Deadline reminders | **Built** (2026-11-20) | The contract's account manager is emailed 1 month, 1 week and on the day of each payment due date and cancellation deadline until paid or handled — the days changeable per contract under Edit (ticks + other days), the manager changeable; every Friday at 8:00 their time (7:00 until 2026-12-07), one email of their overdue payments. Since 2026-11-24 (staging) each carries the contract's invoice and payment instructions — where the invoice goes — which also show under each payment on the Payments sheet |
 | §7 Margin across currencies | **Built** (2026-11-19) | A night bought in one currency and sold in another (BRL bought, USD sold) has its margin in the selling currency at the European Central Bank rate locked when its contract was signed (shown on the contract), today's until then; the event report's money totals show ≈ USD in all beneath. Payments do not lock their own rate |
 | §7.1 / §2.9 Payments needing attention | **Built** (2026-12-15) | Red count beside *Finances* in the menu of payments not paid and due within 7 days or overdue; the same payments as a part of the morning email, with a fifth tile — both for Ami, Brandon, Megan and Volki only (a tick on their accounts, set by the migration) |
+| §2.9 Stock-sheet alerts in the morning email | **Built** (2026-12-16) | Every open event's warning, urgent and critical items from the stock sheet (§4.4), one line per hotel, room type, client and state, critical first, at the top of the morning email of Ami, Brandon, Megan and Volki, with a sixth tile; each opens the event's stock sheet |
 | §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
 | §6.15 Ops details | **Built** (2026-12-15) | What is included at each property for an event — in the rate, in each unit, shared, extras and their cost — and where it was agreed, on the property (panel and page), never on the contract; all together on Operations › Ops details with what is still to decide; unit items onto the inspection checklist; Claude reads and adds them. The guideline and ops plan from them: not yet |
 | §7.1 Checking a contract against its signed PDF | **Built** (2026-12-16), **needs the AI key on the live site** | Claude reads an uploaded signed PDF's payment and cancellation terms, lists every difference from the contract, and takes the PDF's cancellation lines or payments on a click (payments only before any is invoiced or paid); runs by itself after *✓ Client signed* with an uploaded PDF. Without ANTHROPIC_API_KEY it says so. Not yet seen reading a real PDF: there is no key on the laptop |
