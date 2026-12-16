@@ -1210,6 +1210,7 @@ export function welodgeServer(person: Person, headers: Headers) {
     percent: pct.optional().describe("A share of the contract total, like 20"),
     amount: money.optional().describe("Or a set amount instead of a share"),
     plusTaxes: z.boolean().default(false).describe("This payment also takes all of the contract's taxes"),
+    deposit: z.boolean().default(false).describe("Paid on top of the contract's total, not part of it — a security deposit, a deposit covering a tax"),
     status: z.enum(["TO_BE_PAID", "INVOICE_REQUESTED", "INVOICE_RECEIVED", "INVOICE_ISSUED", "PAID", "REFUND"]).default("TO_BE_PAID"),
     paidOn: day.optional(),
   });
@@ -1231,6 +1232,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         percentBasisPoints: bp(payment.percent),
         amountCents: payment.percent === undefined ? cents(payment.amount) : null,
         plusTaxes: payment.plusTaxes,
+        deposit: payment.deposit,
         status: payment.status,
         paidOn: payment.paidOn ?? "",
         invoiceUrl: "",

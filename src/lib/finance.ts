@@ -84,20 +84,46 @@ export function paymentAmount(
 export const withTaxes = (contract: { totalCents: number | null; taxCents?: number | null }) =>
   contract.totalCents === null ? null : contract.totalCents + (contract.taxCents ?? 0);
 
+type PaymentForTotal = { percentBasisPoints: number | null; amountCents: number | null; plusTaxes?: boolean; deposit?: boolean };
+
+/**
+ * Whether the payments add up to what the contract is worth (the team, 2026-12-16: "it would be
+ * better if there is another way to keep the same total contract value with the total payment
+ * amount to avoid potential mistakes"): every payment but the deposits, as amounts — shares of
+ * the total and set amounts alike — against the total and its taxes. `gap` is what is left to
+ * schedule: more than nothing is short, less is too much. Null when it cannot be told: no total.
+ */
+export function paymentsAgainstTotal(contract: { totalCents: number | null; taxCents?: number | null }, payments: PaymentForTotal[]) {
+  const payable = withTaxes(contract);
+  if (payable === null) return null;
+  const counted = payments.filter((payment) => !payment.deposit);
+  const amounts = counted.map((payment) => paymentAmount(payment, contract));
+  if (amounts.some((amount) => amount === null)) return null;
+  const scheduled = amounts.reduce<number>((sum, amount) => sum + amount!, 0);
+  const deposits = payments.filter((payment) => payment.deposit).reduce((sum, payment) => sum + (paymentAmount(payment, contract) ?? 0), 0);
+  // Each share is rounded to the cent: a cent a payment either way is not a difference.
+  const gap = payable - scheduled;
+  return { payable, scheduled, deposits, gap: Math.abs(gap) <= counted.length ? 0 : gap };
+}
+
 /**
  * What a contract is still missing: its payment terms, and its cancellation
  * terms — unless it has been said that there are none. A contract missing
- * either is flagged until it is complete (doc §7.1).
+ * either is flagged until it is complete (doc §7.1). With its payments given,
+ * also payments that do not add up to its total (2026-12-16).
  */
 export function missingTerms(contract: {
   documentUrl: string | null;
   totalCents: number | null;
+  taxCents?: number | null;
   noCancellationTerms: boolean;
   _count: { payments: number; cancellations: number };
+  payments?: PaymentForTotal[];
 }) {
   const missing: string[] = [];
   if (contract.totalCents === null) missing.push("its total");
   if (contract._count.payments === 0) missing.push("payment terms");
+  else if (contract.payments && (paymentsAgainstTotal(contract, contract.payments)?.gap ?? 0) !== 0) missing.push("payments that add up to its total");
   if (contract._count.cancellations === 0 && !contract.noCancellationTerms) missing.push("cancellation terms");
   if (!contract.documentUrl) missing.push("the signed PDF");
   return missing;

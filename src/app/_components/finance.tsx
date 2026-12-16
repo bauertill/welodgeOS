@@ -25,6 +25,7 @@ import {
   contractHref,
   newContractHref,
   paymentAmount,
+  paymentsAgainstTotal,
   percent,
   REMINDER_PRESETS,
   reminderWords,
@@ -1327,7 +1328,7 @@ function PaymentsCard({ contract }: { contract: FullContract }) {
   const client = contract.party === "CLIENT";
   const saved = useSaved();
   const setStatus = api.finance.setPaymentStatus.useMutation({ onSuccess: saved });
-  const shareTotal = contract.payments.reduce((sum, payment) => sum + (payment.percentBasisPoints ?? 0), 0);
+  const check = paymentsAgainstTotal(contract, contract.payments);
   return (
     <Card>
       <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -1375,8 +1376,9 @@ function PaymentsCard({ contract }: { contract: FullContract }) {
                     </td>
                     <td className={`${td} max-w-64`}>{payment.description}</td>
                     <td className={td}>
-                      {percent(payment.percentBasisPoints) ?? "Set amount"}
+                      {percent(payment.percentBasisPoints) ?? (payment.deposit ? "Deposit" : "Set amount")}
                       {payment.plusTaxes && <span className="text-ink-500 block text-xs">+ all taxes</span>}
+                      {payment.deposit && <span className="text-ink-500 block text-xs">on top of the total</span>}
                     </td>
                     <td className={`${td} whitespace-nowrap`}>{money(payment.amount, contract.currency)}</td>
                     <td className={td}>
@@ -1425,13 +1427,31 @@ function PaymentsCard({ contract }: { contract: FullContract }) {
         </div>
       )}
       {invoicing && <InvoicePopup paymentId={invoicing} onClose={() => setInvoicing(null)} />}
+      {/* The payments against the total, in money, set amounts included (the team, 2026-12-16). */}
       {contract.payments.length > 0 && (
-        <p className={`mt-2 text-xs font-light ${shareTotal !== 10_000 && contract.payments.every((p) => p.percentBasisPoints !== null) ? "text-[#9a6512]" : "text-ink-500"}`}>
-          Shares add up to {percent(shareTotal)} of {money(contract.totalCents, contract.currency)}
-          {shareTotal !== 10_000 && contract.payments.every((p) => p.percentBasisPoints !== null) ? " — not 100%: check the terms." : "."}
-        </p>
+        <PaymentsCheck contract={contract} check={check} />
       )}
     </Card>
+  );
+}
+
+function PaymentsCheck({ contract, check }: { contract: FullContract; check: ReturnType<typeof paymentsAgainstTotal> }) {
+  if (!check) return <p className="text-ink-500 mt-2 text-xs font-light">Give the contract its total (Contract → Edit) to check the payments against it.</p>;
+  const total = `${money(check.payable, contract.currency)}${(contract.taxCents ?? 0) > 0 ? " with taxes" : ""}`;
+  const deposits = check.deposits ? ` Deposits on top of it: ${money(check.deposits, contract.currency)}, ${money(check.payable + check.deposits, contract.currency)} in all.` : "";
+  if (check.gap === 0)
+    return (
+      <p className="mt-2 text-xs text-[#0a7a47]">
+        ✓ The payments add up to the contract&apos;s total, {total}.{deposits}
+      </p>
+    );
+  return (
+    <p className="mt-2 rounded-lg bg-[#fde8ec] px-3 py-2 text-xs text-[#8e1f36]">
+      <span className="font-semibold">
+        The payments add up to {money(check.scheduled, contract.currency)}, {money(Math.abs(check.gap), contract.currency)} {check.gap > 0 ? "less" : "more"} than the contract&apos;s total of {total}.
+      </span>{" "}
+      {check.gap > 0 ? "Add the payment that is missing, or correct one" : "Correct a payment, or the total"} — a deposit paid on top of the total is ticked as a deposit.{deposits}
+    </p>
   );
 }
 
@@ -1448,9 +1468,10 @@ function PaymentEditor({ contract, payment, onDone }: { contract: FullContract; 
     proofUrl: payment?.proofUrl ?? "",
     beneficiary: payment?.beneficiary ?? "",
     plusTaxes: payment?.plusTaxes ?? false,
+    deposit: payment?.deposit ?? false,
   });
   const [problem, setProblem] = useState<string | null>(null);
-  const set = (key: Exclude<keyof typeof draft, "plusTaxes">) => (value: string) => setDraft((current) => ({ ...current, [key]: value }));
+  const set = (key: Exclude<keyof typeof draft, "plusTaxes" | "deposit">) => (value: string) => setDraft((current) => ({ ...current, [key]: value }));
   const save = api.finance.savePayment.useMutation({ onSuccess: () => { saved(); onDone(); } });
   const remove = api.finance.removePayment.useMutation({ onSuccess: () => { saved(); onDone(); } });
   const share = parseShare(draft.share);
@@ -1458,6 +1479,11 @@ function PaymentEditor({ contract, payment, onDone }: { contract: FullContract; 
     share !== null && !Number.isNaN(share) && contract.totalCents !== null
       ? money(paymentAmount({ percentBasisPoints: share, amountCents: null, plusTaxes: draft.plusTaxes }, contract), contract.currency)
       : null;
+  // What is left of the total once the other payments are counted, to fill in in one click.
+  const others = contract.payments.filter((one) => one.id !== payment?.id);
+  const left = paymentsAgainstTotal(contract, others);
+  const leftShare =
+    left && left.gap > 0 && contract.totalCents && !(contract.taxCents ?? 0) && (left.gap * 10_000) % contract.totalCents === 0 ? (left.gap * 10_000) / contract.totalCents : null;
 
   return (
     <form
@@ -1479,6 +1505,7 @@ function PaymentEditor({ contract, payment, onDone }: { contract: FullContract; 
             percentBasisPoints: share,
             amountCents: share !== null ? null : amount,
             plusTaxes: draft.plusTaxes,
+            deposit: draft.deposit,
             status: draft.status,
             paidOn: draft.paidOn,
             invoiceUrl: draft.invoiceUrl,
@@ -1501,6 +1528,25 @@ function PaymentEditor({ contract, payment, onDone }: { contract: FullContract; 
         <Field label="Or a set amount" hint="Only where it is not a plain share, like a tax." className="sm:col-span-2">
           <Input value={draft.amount} onChange={(e) => set("amount")(e.target.value)} inputMode="decimal" placeholder="—" disabled={draft.share.trim() !== ""} />
         </Field>
+        {!draft.deposit && left && left.gap > 0 && (
+          <p className="text-ink-500 self-end pb-2 text-xs font-light sm:col-span-2">
+            Left to schedule: {money(left.gap, contract.currency)}
+            {leftShare !== null ? ` (${percent(leftShare)})` : ""}.{" "}
+            <button
+              type="button"
+              className="text-brand-700 font-medium hover:underline"
+              onClick={() =>
+                setDraft((current) => ({ ...current, share: leftShare !== null ? String(leftShare / 100) : "", amount: leftShare !== null ? "" : (left.gap / 100).toFixed(2), plusTaxes: false }))
+              }
+            >
+              Fill it in
+            </button>
+          </p>
+        )}
+        <label className="text-ink-700 flex items-center gap-2 text-[13px] font-light sm:col-span-6">
+          <input type="checkbox" className="accent-brand-400 h-4 w-4" checked={draft.deposit} onChange={(e) => setDraft((current) => ({ ...current, deposit: e.target.checked }))} />
+          A deposit, on top of the contract&apos;s total — like a security deposit or one covering a tax. Not counted against the total.
+        </label>
         {(contract.taxCents ?? 0) > 0 && (
           <label className="text-ink-700 flex items-center gap-2 text-[13px] font-light sm:col-span-6">
             <input type="checkbox" className="accent-brand-400 h-4 w-4" checked={draft.plusTaxes} onChange={(e) => setDraft((current) => ({ ...current, plusTaxes: e.target.checked }))} />

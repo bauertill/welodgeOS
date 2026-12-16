@@ -49,6 +49,8 @@ const contractInclude = {
   addenda: { select: { id: true, stage: true, waitingOn: true, createdAt: true }, orderBy: { createdAt: "asc" } },
   owner: person,
   _count: { select: { payments: true, cancellations: true, acquisitionNights: true, salesNights: true } },
+  /** Enough of each payment to tell whether they add up to the total (2026-12-16). */
+  payments: { select: { percentBasisPoints: true, amountCents: true, plusTaxes: true, deposit: true } },
 } satisfies Prisma.ContractInclude;
 
 /**
@@ -122,6 +124,8 @@ const paymentInput = z.object({
   amountCents: z.number().int().min(0).nullable(),
   /** Also takes all of the contract's taxes — "30% + tax 100%". */
   plusTaxes: z.boolean().default(false),
+  /** On top of the total, not part of it — a security or tax deposit. */
+  deposit: z.boolean().default(false),
   status: z.nativeEnum(PaymentStatus),
   paidOn: optionalDay,
   invoiceUrl: link,
@@ -151,6 +155,7 @@ const readablePayment = (payment: Prisma.ContractPaymentGetPayload<object>) => (
   share: percent(payment.percentBasisPoints),
   amount: payment.amountCents === null ? null : String(payment.amountCents / 100),
   plusTaxes: payment.plusTaxes ? "plus all taxes" : null,
+  deposit: payment.deposit ? "deposit, on top of the total" : null,
   status: paymentStatusLabels[payment.status],
   paidOn: payment.paidOn ? formatDate(payment.paidOn) : null,
 });
@@ -445,6 +450,7 @@ export const financeRouter = createTRPCRouter({
         percentBasisPoints: payment.percentBasisPoints,
         amountCents: payment.percentBasisPoints !== null ? null : payment.amountCents,
         plusTaxes: payment.plusTaxes,
+        deposit: payment.deposit,
         status: payment.status,
         paidOn: payment.status === "PAID" || payment.status === "REFUND" ? (toDay(payment.paidOn) ?? today()) : null,
         invoiceUrl: blank(payment.invoiceUrl),
@@ -467,6 +473,7 @@ export const financeRouter = createTRPCRouter({
           share: "Share",
           amount: "Amount",
           plusTaxes: "Taxes",
+          deposit: "Deposit",
           status: "Status",
           paidOn: "Paid on",
         }),
@@ -817,7 +824,7 @@ export const financeRouter = createTRPCRouter({
       ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "SUPPLIER" } } }),
       ctx.db.contractPayment.count({ where: { ...paymentsDueWhere(), contract: { party: "CLIENT" } } }),
       ctx.db.contractCancellation.count({ where: { handledOn: null, cutoffOn: { lte: addDays(today(), 30) } } }),
-      ctx.db.contract.findMany({ select: { documentUrl: true, totalCents: true, noCancellationTerms: true, _count: { select: { payments: true, cancellations: true } } } }),
+      ctx.db.contract.findMany({ select: { documentUrl: true, totalCents: true, taxCents: true, noCancellationTerms: true, _count: { select: { payments: true, cancellations: true } }, payments: { select: { percentBasisPoints: true, amountCents: true, plusTaxes: true, deposit: true } } } }),
     ]);
     return {
       supplierDue,
