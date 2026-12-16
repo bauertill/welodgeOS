@@ -6494,10 +6494,26 @@ others come into the room the same day, or the list says another guest comes in 
 arranged from here (Ami, 2026-12-11: "we see the guest change cleaning warning in the client's RL but
 not here … we mainly work on this"); a stay with nights outside what was sold says how many.
 
+**What needs doing stands out until it is done** (the team, 2026-12-16: "once we arrange it, we check
+the box and it can be less visible but make it more vivid until the needed action is taken"):
+- **A guest-change cleaning** shows in strong amber — *🧹 Guest change 10 Jul — arrange the cleaning* —
+  with a tick box, in the list, on the timeline and in the stay's panel. Ticked, it fades to *✓
+  Cleaning arranged*; it can be unticked. Who ticked it and when is in the client's list's history.
+- **Nights outside the contract** show in strong red — *📅 1 night outside the contract — to get* —
+  with **Hotel OK** and **Client OK** ticks and a link to their request (below, *Additional
+  requests*). Both ticked, the nights are booked and the box goes: the contracted dates now take them.
+- **Parking.** A stay can say **🅿 Needs a parking space** (in its panel; a car plate on the list
+  counts too) — a 🅿 on the timeline and on the line. A memo from the stock sheet that speaks of
+  parking, with no stay saying so yet, shows *🅿 The memo asks for parking — tick it on the stay*
+  (🅿? on the timeline). Above the list, for each client and property with parking sold: *🅿 Paramount
+  at Othon Palace: 7 spaces booked · 1 stay needs one*, in amber with the nights it is short when more
+  stays need a space than are booked. A stay needs a name to be saved — *TBC* will do.
+
 **The summary** (Ami, 2026-12-11: "11 no names: which client? 11 rooms? 11 nights? can we filter only
 the units needing action?"). Four cards, each a number with what it counts, a bar split by client and
 the clients' counts, and a line of detail; **a click lists only those**, again (or *show everything*)
-to go back. **Before the event**: **names missing** — rooms with no one named, and the first arrival
+to go back. Both phases also have **guest changes to arrange** — cleanings not ticked yet, from today
+on. **Before the event**: **names missing** — rooms with no one named, and the first arrival
 among them; **flights missing** — guests yet to arrive with no flight number; **outside the
 contract** — nights of stays beyond what was sold; **client notes** — stays with a note. **During the
 event**: **guest change today** — rooms to clean between out and in; **arriving today**; **leaving
@@ -6506,7 +6522,14 @@ can be chosen.
 
 **Finding what you need.** **All dates / Today / Tomorrow / Next 7 days / Pick dates**; for a day or a
 week **Check-ins & check-outs / Check-ins / Check-outs / In house**; **Pick dates** lists every booking
-with a night in the period — with a client chosen, what that client has then. A property, a client,
+with a night in the period — with a client chosen, what that client has then (so on dates in the middle
+of the event, nearly every booking). **Spare rooms** (the team, 2026-12-16: "when OBS needed one or two
+nights urgently, the client called me to check if OBS had some empty/spare rooms for that period") lists
+instead the rooms free on a night of the dates picked (or of the whole event): **a client's rooms** with
+nobody on their list those nights — *No names on their list yet* or *Nobody on their list these
+nights* — and **our own rooms bought and not sold to anyone**, *Ours — free to sell*; each with the
+free nights, property, room and type, filtered by property and client like the list. Picking dates
+offers *Rooms free in these dates →*. A property, a client,
 and a search (a guest, a flight, a room). It opens on **all dates** (Ami, 2026-12-11), in date order;
 **any column sorts** A–Z, and Z–A on a second click.
 
@@ -6558,10 +6581,25 @@ notes, the open and urgent first.
 check-in, a late check-out, a room change, a transfer, extra cleaning or linen, parking, or anything
 typed — with the same property, room, guests, who asked and how, details, who handles it and history;
 and the **dates**, **what the hotel charges us** and **what we charge the client** (in the event's
-currency unless changed), both optional. Its status: *Asked* → *Confirmed with the hotel* → *Done*, or
-*Declined*. The tab counts the open ones. Not yet: a request's charge going on an invoice or the
-client's offer (it is recorded for that, §7). Extra nights beyond a booking are not entered here: they
-come from the rooming list (§6.9).
+currency unless changed), both optional. Each request is ticked **Confirmed with the hotel** and
+**Confirmed with the client**, each on its own (the team, 2026-12-16); its status follows: *Asked* →
+*Being confirmed* (one ticked) → *Done* (both), or *Declined* by hand. The tab counts the open ones and
+each open line says *Hotel ✓ · Client —*. Not yet: a request's charge going on an invoice or the
+client's offer (it is recorded for that, §7).
+
+**Extra nights come here on their own** (the team, 2026-12-16: "once we get that request from
+clients, it can automatically go to the additional request tab and once we confirm both with the
+provider and client, we can check the box and the contracted date will be reflected
+automatically"). A stay on a rooming list asking for nights beyond its booking (§6.9) makes an
+**Extra night** request for it — *2 nights beyond the booking for Anna Keller*, with the dates, from
+*Their rooming list* — kept up to date as the stay changes, and closed as *Declined* if nothing is
+asked any more. **Both ticks given, the nights are booked**: those not yet bought are bought, then all
+are sold to the client on their sales request — at the request's cost and price spread over the
+nights when written, else at the rates and under the contracts of the room's booking next to them —
+through the stock sheet's own rules, so a night held for another client stops it and says why (nothing
+is then ticked). The request is then *Done*, the Extra nights task closes and the account manager is
+told (§6.9), and the overview's contracted dates take the nights. A request made before 2026-12-16
+for a stay already asking gets its request when the tab is next opened.
 
 **From the guests' room page and through Claude** (the owner, 2026-12-11: "the MCP needs to be able
 to add to the call log … people will also submit issues through their link, it should update here as
@@ -7358,6 +7396,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.6 The room pointed at, on the stock sheet's card | **Built** (2026-12-16) | In a booking of several rooms, the card opens with the hovered room's own check-in, check-out, nights, rate and deadline |
 | §7.1 Payments checked against the total; deposits | **Built** (2026-12-16) | The payments are added up in money against the total with taxes; a mismatch flags the contract as incomplete. A payment can be ticked as a deposit on top of the total; *Fill it in* schedules what is left |
 | §7.1 The agreement checked against the stock sheet; how a cut-off counts; every covered property named | **Built** (2026-12-16) | A contract can hold the rooms or units and room-nights its signed agreement covers; they are compared with what the stock sheet holds under it (parking left out) and a difference flags the contract. Signing an offer fills them in. A cancellation cut-off says whether whole rooms or units (for their whole stay) or room-nights can go, and can carry the agreement's own number instead of a share. The board names every property a supplier contract covers |
+| §6.13 / §6.14 Spare rooms; cleanings and extra nights ticked off; parking on the stays | **Built** (2026-12-16) | The overview lists the rooms free on the dates picked (a client's with nobody on their list, ours not sold). Guest-change cleanings are ticked once arranged, amber until then. A stay asking for extra nights makes an Extra night request on Additional requests; ticked confirmed with the hotel and the client, the nights are bought and sold to the client. A stay can need a parking space, counted against the spaces sold; a memo about parking is flagged |
 | §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
 | §6.15 Ops details | **Built** (2026-12-15) | What is included at each property for an event — in the rate, in each unit, shared, extras and their cost — and where it was agreed, on the property (panel and page), never on the contract; all together on Operations › Ops details with what is still to decide; unit items onto the inspection checklist; Claude reads and adds them. The guideline and ops plan from them: not yet |
 | §7.1 Checking a contract against its signed PDF | **Built** (2026-12-16), **needs the AI key on the live site** | Claude reads an uploaded signed PDF's payment and cancellation terms, lists every difference from the contract, and takes the PDF's cancellation lines or payments on a click (payments only before any is invoiced or paid); runs by itself after *✓ Client signed* with an uploaded PDF. Without ANTHROPIC_API_KEY it says so. Not yet seen reading a real PDF: there is no key on the laptop |

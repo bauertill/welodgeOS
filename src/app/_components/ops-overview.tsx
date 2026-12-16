@@ -14,7 +14,9 @@ type Row = RouterOutputs["rooming"]["eventOverview"]["rows"][number];
 type When = "today" | "tomorrow" | "week" | "period" | "all";
 type What = "moves" | "arrivals" | "departures" | "in-house";
 type Phase = "before" | "during";
-type Focus = "names" | "flights" | "outside" | "asks" | "turnover" | "arriving" | "leaving" | "in-house";
+type Focus = "names" | "flights" | "outside" | "asks" | "cleaning" | "turnover" | "arriving" | "leaving" | "in-house";
+type Free = RouterOutputs["rooming"]["eventOverview"]["free"][number];
+type Parking = RouterOutputs["rooming"]["eventOverview"]["parking"][number];
 type SortKey = "date" | "status" | "property" | "client" | "room" | "contracted" | "actual" | "guests";
 type Colour = { dot: string; tag: string };
 
@@ -69,6 +71,8 @@ function focusTest(focus: Focus, today: string): (row: Row) => boolean {
       return (row) => row.extraNights > 0;
     case "asks":
       return (row) => Boolean(row.notes?.trim());
+    case "cleaning":
+      return (row) => Boolean(row.changeOut && row.changeOut >= today && !row.turnoverArrangedAt);
     case "turnover":
       return (row) => row.changeOut === today || row.changeIn === today;
     case "arriving":
@@ -85,6 +89,7 @@ const focusWords: Record<Focus, string> = {
   flights: "stays with a guest's flight missing",
   outside: "stays with nights outside the contract",
   asks: "stays with a note from the client",
+  cleaning: "guest-change cleanings still to arrange",
   turnover: "guest changes today",
   arriving: "arrivals today",
   leaving: "departures today",
@@ -103,7 +108,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
   const [focus, setFocus] = useState<Focus | null>(null);
   const [phase, setPhase] = useState<Phase | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "date", desc: false });
-  const [view, setView] = useState<"list" | "timeline">("list");
+  const [view, setView] = useState<"list" | "timeline" | "spare">("list");
   const [open, setOpen] = useState<string | null>(null);
   const data = overview.data;
   const today = data?.today ?? "";
@@ -272,6 +277,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
         {pills(view, setView, [
           ["list", "List"],
           ["timeline", "Timeline"],
+          ["spare", "Spare rooms"],
         ] as const)}
         {pills(
           when,
@@ -294,8 +300,14 @@ export function OpsOverview({ eventId }: { eventId: string }) {
             <Input type="date" className="w-auto py-1 text-[12px]" value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} aria-label="To" />
           </span>
         )}
+        {when === "period" && view !== "spare" && (
+          <button type="button" onClick={() => setView("spare")} className="text-brand-700 text-[12px] hover:underline" title="The list shows every booking with a night in these dates">
+            Rooms free in these dates →
+          </button>
+        )}
         {when !== "all" &&
           when !== "period" &&
+          view !== "spare" &&
           pills(what, setWhat, [
             ["moves", "Check-ins & check-outs"],
             ["arrivals", "Check-ins"],
@@ -332,14 +344,18 @@ export function OpsOverview({ eventId }: { eventId: string }) {
         </p>
       )}
 
-      {shown.length === 0 ? (
+      <ParkingLines parking={data.parking.filter((one) => (!property || one.propertyId === property) && (!client || one.client === client))} colourOf={colourOf} />
+
+      {view === "spare" ? (
+        <SpareRooms rows={all} free={data.free} range={range} property={property} client={client} today={today} colourOf={colourOf} />
+      ) : shown.length === 0 ? (
         <p className="text-ink-500 rounded-xl bg-white px-4 py-3 text-[13px] font-light">
           {when === "all" || when === "period"
             ? "Nothing matches."
             : `No ${what === "arrivals" ? "check-ins" : what === "departures" ? "check-outs" : what === "in-house" ? "one in house" : "check-ins or check-outs"} ${when === "today" ? "today" : when === "tomorrow" ? "tomorrow" : "in the next 7 days"}.`}
         </p>
       ) : view === "timeline" ? (
-        <Timeline rows={shown} all={all} today={today} colourOf={colourOf} onOpen={setOpen} />
+        <Timeline rows={shown} all={all} today={today} colourOf={colourOf} onOpen={setOpen} eventId={eventId} />
       ) : (
         <div className="border-ink-200/60 overflow-x-auto rounded-xl border bg-white">
           <table data-row-click className="w-full min-w-[1180px] text-left text-[13px]">
@@ -406,7 +422,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
                         <span className={differs ? "font-medium text-[#8a4b00]" : "text-ink-900"}>
                           {short(row.actual.checkIn)} – {short(row.actual.checkOut)}
                           <span className="text-ink-400 block text-[11px] font-normal">{row.actual.nights} nights</span>
-                          {row.extraNights > 0 && <span className="block text-[11px] font-medium text-[#c2410c]">{plural(row.extraNights, "night")} outside the contract</span>}
+                          {row.extraNights > 0 && <ExtraNights row={row} eventId={eventId} />}
                           {row.endReason && <span className="block text-[11px] font-medium text-[#8a4b00]">{row.endReason}</span>}
                         </span>
                       ) : (
@@ -443,11 +459,13 @@ export function OpsOverview({ eventId }: { eventId: string }) {
                     </td>
                     <td className="px-3 py-2 text-[12px]">
                       {/* Guest changes, to clean (Ami, 2026-12-11: seen on the client's list, so here too). */}
-                      {row.changeOut && <span className="mb-0.5 block rounded border border-[#bcd0f5] bg-[#f1f6ff] px-1.5 py-0.5 text-[#2a4f9c]">🧹 Guest change {short(row.changeOut)} — clean before the next guest</span>}
+                      {row.changeOut && <CleaningTick row={row} />}
                       {row.changeIn && !row.changeOut && <span className="mb-0.5 block text-[#2a4f9c]">Comes in after a guest change {short(row.changeIn)}</span>}
                       {row.cleaning && <span className="text-ink-600 block">{row.cleaning}</span>}
                     </td>
                     <td className="text-ink-700 max-w-[16rem] px-3 py-2 text-[12px]">
+                      {row.parking && <span className="mb-0.5 block font-medium text-[#2a4f9c]">🅿 Needs a parking space</span>}
+                      {row.parkingInMemo && <span className="mb-0.5 block font-medium text-[#b45309]">🅿 The memo asks for parking — tick it on the stay</span>}
                       {row.notes ?? ""}
                       {row.hotelNote && <span className="mt-0.5 block rounded border border-[#bcd0f5] bg-[#f5f8ff] px-1.5 py-0.5 text-[11px] text-[#2a4f9c]">For the hotel: {row.hotelNote}</span>}
                       {row.memos.map((memo) => (
@@ -463,7 +481,7 @@ export function OpsOverview({ eventId }: { eventId: string }) {
           </table>
         </div>
       )}
-      {opened && <StayPanel key={opened.id} row={opened} colour={colourOf(opened.client)} onClose={() => setOpen(null)} />}
+      {opened && <StayPanel key={opened.id} row={opened} colour={colourOf(opened.client)} onClose={() => setOpen(null)} eventId={eventId} />}
     </div>
   );
 }
@@ -502,11 +520,24 @@ function Summary({
   const of = (focus: Focus) => rows.filter(focusTest(focus, today));
   type Card = { focus: Focus; icon: string; tone: string; n: number; unit: string; label: string; parts: [string, number][]; detail: string | null; urgent?: boolean };
   const cards: Card[] = [];
+  // Guest changes whose cleaning nobody has arranged yet (the team, 2026-12-16: "more vivid until the needed action is taken").
+  const cleaningCard = (list: Row[]): Card => ({
+    focus: "cleaning",
+    icon: "🧹",
+    tone: "bg-[#fde3c4]",
+    n: list.length,
+    unit: "cleaning",
+    label: "Guest changes to arrange",
+    parts: split(list),
+    detail: list.length ? `First ${short(list.map((row) => row.changeOut!).sort()[0]!)} — tick once arranged` : null,
+    urgent: list.length > 0,
+  });
   if (phase === "before") {
     const names = of("names");
     const flights = of("flights");
     const outside = of("outside");
     const asks = of("asks");
+    const cleaning = of("cleaning");
     const firstNames = earliest(names);
     const firstFlight = earliest(flights);
     const note = asks[0]?.notes ?? "";
@@ -524,10 +555,12 @@ function Summary({
         detail: outside[0] ? `${outside[0].unit} · ${outside[0].guests[0]?.name ?? outside[0].property}${outside.length > 1 ? ` and ${outside.length - 1} more` : ""}` : null,
       },
       { focus: "asks", icon: "💬", tone: "bg-[#ebe8fc]", n: asks.length, unit: "note", label: "Client notes", parts: split(asks), detail: note ? `“${note.slice(0, 60)}${note.length > 60 ? "…" : ""}”` : null },
+      cleaningCard(cleaning),
     );
   } else {
     const turnover = rows.filter((row) => row.changeOut === today);
     cards.push(
+      cleaningCard(of("cleaning")),
       { focus: "turnover", icon: "⇄", tone: "bg-[#fbe3d9]", n: turnover.length, unit: "room", label: "Guest change today", parts: split(turnover), detail: turnover.length ? "Clean between out and in" : null, urgent: turnover.length > 0 },
       { focus: "arriving", icon: "→", tone: "bg-[#dcf3ea]", n: of("arriving").length, unit: "room", label: "Arriving today", parts: split(of("arriving")), detail: null },
       { focus: "leaving", icon: "←", tone: "bg-[#eceef2]", n: of("leaving").length, unit: "room", label: "Leaving today", parts: split(of("leaving")), detail: null },
@@ -551,7 +584,7 @@ function Summary({
         </div>
         <p className="text-ink-500 text-[11px] font-light">Today {short(today)} · click a card to list only those</p>
       </div>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {cards.map((card) => {
           const total = card.parts.reduce((sum, [, n]) => sum + n, 0);
           return (
@@ -613,7 +646,7 @@ function Summary({
  * guests and dates, a ✈ when the flight is in and a struck one when not, 💬 for a note, 🅿 for a car
  * — today a red line, a guest change marked; on the left where the room stands and what is next.
  */
-function Timeline({ rows, all, today, colourOf, onOpen }: { rows: Row[]; all: Row[]; today: string; colourOf: (client: string) => Colour; onOpen: (id: string) => void }) {
+function Timeline({ rows, all, today, colourOf, onOpen, eventId }: { rows: Row[]; all: Row[]; today: string; colourOf: (client: string) => Colour; onOpen: (id: string) => void; eventId: string }) {
   const slots = [...new Set(rows.map((row) => `${row.slotId}|${row.client}`))];
   const span = rows.flatMap((row) => [row.contracted, row.actual]).filter((one): one is NonNullable<typeof one> => Boolean(one));
   const start = span.reduce((min, one) => (one.checkIn < min ? one.checkIn : min), span[0]!.checkIn);
@@ -693,7 +726,7 @@ function Timeline({ rows, all, today, colourOf, onOpen }: { rows: Row[]; all: Ro
                     const nobody = row.status === "no-names";
                     const tbc = nobody && row.guestRecords.some((guest) => isToBeConfirmed(`${guest.firstName} ${guest.lastName}`));
                     const flightsIn = row.guests.length > 0 && missingFlight(row) === 0;
-                    const car = row.guestRecords.some((guest) => guest.car?.trim());
+                    const car = row.parking;
                     const past = checkOut <= today;
                     return (
                       <button
@@ -708,6 +741,7 @@ function Timeline({ rows, all, today, colourOf, onOpen }: { rows: Row[]; all: Ro
                           <span className="truncate">{row.guests.map((guest) => guest.name).join(", ") || (tbc ? "Guest TBC" : "No names yet")}</span>
                           {row.guests.length > 0 && (flightsIn ? <span className="text-[#0a7a47]">✈</span> : <span className="text-[#b4233f] line-through">✈</span>)}
                           {car && <span>🅿</span>}
+                          {row.parkingInMemo && <span className="text-[#b45309]" title="The memo asks for parking — tick it on the stay">🅿?</span>}
                           {row.notes?.trim() && <span>💬</span>}
                         </span>
                         <span className="block truncate text-[11px] leading-tight opacity-80">
@@ -719,13 +753,18 @@ function Timeline({ rows, all, today, colourOf, onOpen }: { rows: Row[]; all: Ro
                   })}
                   {showToday && <div className="pointer-events-none absolute -inset-y-1 w-0.5 bg-[#d9480f]" style={{ left: `${at(today)}%` }} />}
                 </div>
-                {mine
-                  .filter((row) => row.changeOut)
-                  .map((row) => (
-                    <p key={`change-${row.id}`} className="mt-0.5 text-[11px] text-[#2a4f9c]">
-                      🧹 Guest change {short(row.changeOut!)} — clean between out and in
-                    </p>
-                  ))}
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {mine
+                    .filter((row) => row.changeOut)
+                    .map((row) => (
+                      <CleaningTick key={`change-${row.id}`} row={row} />
+                    ))}
+                  {mine
+                    .filter((row) => row.extraNights > 0)
+                    .map((row) => (
+                      <ExtraNights key={`extra-${row.id}`} row={row} eventId={eventId} />
+                    ))}
+                </div>
               </div>
             </div>
           );
@@ -740,7 +779,7 @@ function Timeline({ rows, all, today, colourOf, onOpen }: { rows: Row[]; all: Ro
  * page and it takes a few sec … ideally we can change the info directly"): the stay, its guests and
  * the rest, changed here and saved to the client's rooming list — as on that list, in its history.
  */
-function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose: () => void }) {
+function StayPanel({ row, colour, onClose, eventId }: { row: Row; colour: Colour; onClose: () => void; eventId: string }) {
   const utils = api.useUtils();
   const [saved, setSaved] = useState(false);
   const save = api.rooming.saveStay.useMutation({
@@ -757,6 +796,7 @@ function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose
     endReason: row.endReasonKey ?? "",
     notes: row.notes ?? "",
     hotelNote: row.hotelNote ?? "",
+    parking: row.parking,
   }));
   useEffect(() => {
     const close = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -797,6 +837,7 @@ function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose
       endReason: early && draft.endReason ? (draft.endReason as "NEXT_GUEST" | "GAP" | "EARLY_DEPARTURE") : null,
       notes: draft.notes,
       hotelNote: draft.hotelNote,
+      parking: draft.parking,
     });
   };
   return (
@@ -837,19 +878,18 @@ function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose
                   </dd>
                 </>
               )}
-              {row.extraNights > 0 && (
-                <>
-                  <dt>Outside the contract</dt>
-                  <dd className="text-right font-medium text-[#c2410c]">{plural(row.extraNights, "night")}</dd>
-                </>
-              )}
-              {row.changeOut && (
-                <>
-                  <dt>Guest change</dt>
-                  <dd className="text-right text-[#2a4f9c]">🧹 {short(row.changeOut)} — clean</dd>
-                </>
-              )}
             </dl>
+            <div className="mt-2 space-y-1.5">
+              {row.extraNights > 0 && <ExtraNights row={row} eventId={eventId} />}
+              {row.changeOut && <CleaningTick row={row} />}
+            </div>
+            {/* A parking space is part of the stay (the team, 2026-12-16): the 🅿 on the overview, and counted against the spaces booked. */}
+            <label className={`mt-2 flex items-center gap-2 rounded-md border px-2 py-1.5 text-[12px] ${row.parkingInMemo && !draft.parking ? "border-[#f0b46a] bg-[#fff6e8] text-[#7a4300]" : "border-ink-200 text-ink-700"}`}>
+              <input type="checkbox" className="accent-brand-400 h-4 w-4" checked={draft.parking} onChange={(e) => change({ ...draft, parking: e.target.checked })} />
+              🅿 Needs a parking space
+              {row.parkingInMemo && !draft.parking && <span className="text-[11px]">— the memo asks for one</span>}
+            </label>
+            {!row.stayId && <p className="text-ink-500 mt-1 text-[11px] font-light">No names yet: give a name (or TBC) to save it.</p>}
             {early && (
               <label className="text-ink-500 mt-2 block text-[11px]">
                 Leaves before the booking ends — why?
@@ -927,5 +967,191 @@ function StayPanel({ row, colour, onClose }: { row: Row; colour: Colour; onClose
         </div>
       </aside>
     </>
+  );
+}
+
+/**
+ * A guest-change cleaning, ticked off once arranged (the team, 2026-12-16: "once we arrange it, we
+ * check the box and it can be less visible, but make it more vivid until the needed action is taken").
+ */
+function CleaningTick({ row }: { row: Row }) {
+  const utils = api.useUtils();
+  const arrange = api.rooming.arrangeTurnover.useMutation({ onSuccess: () => void utils.rooming.eventOverview.invalidate() });
+  if (!row.changeOut) return null;
+  const done = Boolean(row.turnoverArrangedAt);
+  return (
+    <label
+      onClick={(e) => e.stopPropagation()}
+      className={`flex cursor-pointer items-start gap-1.5 rounded-md border px-1.5 py-1 text-[12px] ${done ? "border-ink-200 text-ink-500 bg-white" : "border-[#e8952a] bg-[#fff1dc] font-medium text-[#7a4300] shadow-sm"}`}
+      title={done ? "Untick if it is not arranged after all" : "Tick once the cleaning is arranged"}
+    >
+      <input
+        type="checkbox"
+        className="accent-brand-400 mt-0.5 h-4 w-4 shrink-0"
+        checked={done}
+        disabled={!row.stayId || arrange.isPending}
+        onChange={(e) => row.stayId && arrange.mutate({ stayId: row.stayId, arranged: e.target.checked })}
+      />
+      <span>{done ? `✓ Cleaning arranged — guest change ${short(row.changeOut)}` : `🧹 Guest change ${short(row.changeOut)} — arrange the cleaning`}</span>
+    </label>
+  );
+}
+
+/**
+ * Nights beyond the booking, until they are booked (the team, 2026-12-16): its Extra night request
+ * on Additional requests, confirmed with the hotel and with the client — both ticked, the nights
+ * are bought and sold to the client and the booking takes them.
+ */
+function ExtraNights({ row, eventId }: { row: Row; eventId: string }) {
+  const utils = api.useUtils();
+  const confirm = api.opsCase.confirm.useMutation({
+    onSuccess: () => {
+      void utils.rooming.invalidate();
+      void utils.opsCase.invalidate();
+    },
+  });
+  const request = row.extraRequest;
+  const tick = (side: "HOTEL" | "CLIENT", on: boolean) => {
+    if (!request) return;
+    const other = side === "HOTEL" ? request.client : request.hotel;
+    if (on && other && !window.confirm(`Confirmed with the hotel and the client: ${plural(row.extraNights, "night")} will be bought and sold to ${row.client} at the booking's rates (or the request's cost and price, if written). Go ahead?`)) return;
+    confirm.mutate({ id: request.id, side, confirmed: on });
+  };
+  return (
+    <div onClick={(e) => e.stopPropagation()} className="rounded-md border border-[#e0577a] bg-[#fff0f3] px-1.5 py-1 text-[12px] font-normal whitespace-normal text-[#8f1d35] shadow-sm">
+      <p className="font-medium">📅 {plural(row.extraNights, "night")} outside the contract — to get</p>
+      {request ? (
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+          {(
+            [
+              ["HOTEL", "Hotel OK", request.hotel],
+              ["CLIENT", "Client OK", request.client],
+            ] as const
+          ).map(([side, label, on]) => (
+            <label key={side} className="flex cursor-pointer items-center gap-1">
+              <input type="checkbox" className="accent-brand-400 h-3.5 w-3.5" checked={on} disabled={confirm.isPending} onChange={(e) => tick(side, e.target.checked)} />
+              {label}
+            </label>
+          ))}
+          <Link href={`/events/${eventId}/operations/requests?case=${request.id}`} className="text-brand-700 hover:underline">
+            Request →
+          </Link>
+        </div>
+      ) : (
+        <Link href={`/events/${eventId}/operations/requests`} className="text-brand-700 hover:underline">
+          On Additional requests →
+        </Link>
+      )}
+      {confirm.error && <p className="mt-0.5 text-[11px]">{friendlyError(confirm.error)}</p>}
+    </div>
+  );
+}
+
+/** Parking per client and property (the team, 2026-12-16): the spaces booked against the stays that need one. */
+function ParkingLines({ parking, colourOf }: { parking: Parking[]; colourOf: (client: string) => Colour }) {
+  if (!parking.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2 text-[12px]">
+      {parking.map((one) => (
+        <span
+          key={`${one.client}|${one.propertyId}`}
+          className={`rounded-md border px-2 py-1 ${one.over.length ? "border-[#e8952a] bg-[#fff1dc] text-[#7a4300]" : "border-ink-200 text-ink-700 bg-white"}`}
+          title={one.over.length ? `More stays need a space than are booked on ${one.over.map(short).join(", ")}` : undefined}
+        >
+          🅿 <span className={`rounded px-1 font-medium ${colourOf(one.client).tag}`}>{one.client}</span> at {one.property}: {plural(one.spaces, "space")} booked · {one.needed} {one.needed === 1 ? "stay needs" : "stays need"} one
+          {one.over.length > 0 && <span className="font-medium"> · short on {plural(one.over.length, "night")}</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Rooms free in the dates picked (the team, 2026-12-16: "when OBS had an urgent change and needed one
+ * or two nights, Amanda called me to check if OBS had some empty/spare rooms for that period"): each
+ * client's rooms with nobody on their list on those nights, and our own rooms bought and not sold.
+ */
+function SpareRooms({ rows, free, range, property, client, today, colourOf }: { rows: Row[]; free: Free[]; range: [string, string] | null; property: string; client: string; today: string; colourOf: (client: string) => Colour }) {
+  const [from, to] = range ?? ["0000-01-01", "9999-12-31"];
+  const nightsOf = (checkIn: string, checkOut: string) => {
+    const out: string[] = [];
+    for (let night = checkIn; night < checkOut; night = plusDays(night, 1)) if (night >= from && night <= to) out.push(night);
+    return out;
+  };
+  const spans = (nights: string[]) => {
+    const out: { checkIn: string; checkOut: string; nights: number }[] = [];
+    for (const night of [...nights].sort()) {
+      const last = out.at(-1);
+      if (last && last.checkOut === night) {
+        last.checkOut = plusDays(night, 1);
+        last.nights += 1;
+      } else out.push({ checkIn: night, checkOut: plusDays(night, 1), nights: 1 });
+    }
+    return out;
+  };
+  type Line = { key: string; property: string; propertyId: string; unit: string; roomType: string; whose: string | null; why: string; span: { checkIn: string; checkOut: string; nights: number } };
+  const lines: Line[] = [];
+  // The client's rooms: booked nights nobody named is staying.
+  const byRoom = new Map<string, Row[]>();
+  for (const row of rows) byRoom.set(`${row.slotId}|${row.client}`, [...(byRoom.get(`${row.slotId}|${row.client}`) ?? []), row]);
+  for (const [key, mine] of byRoom) {
+    const first = mine[0]!;
+    const booked = new Set(mine.flatMap((row) => (row.contracted ? nightsOf(row.contracted.checkIn, row.contracted.checkOut) : [])));
+    const named = new Set(mine.filter((row) => row.occupancy > 0 && row.actual).flatMap((row) => nightsOf(row.actual!.checkIn, row.actual!.checkOut)));
+    const empty = [...booked].filter((night) => !named.has(night));
+    const unnamed = mine.some((row) => row.status === "no-names" || (row.occupancy === 0 && row.actual));
+    for (const span of spans(empty))
+      lines.push({ key: `${key}|${span.checkIn}`, property: first.property, propertyId: first.propertyId, unit: first.unit, roomType: first.roomType, whose: first.client, why: unnamed && named.size === 0 ? "No names on their list yet" : "Nobody on their list these nights", span });
+  }
+  // Ours: bought, held for nobody.
+  for (const one of free)
+    for (const span of spans(nightsOf(one.checkIn, one.checkOut)))
+      lines.push({ key: `${one.slotId}|ours|${span.checkIn}`, property: one.property, propertyId: one.propertyId, unit: one.unit, roomType: one.roomType, whose: null, why: "Bought, not sold to anyone", span });
+  const shown = lines
+    .filter((line) => (!property || line.propertyId === property) && (!client || line.whose === client || line.whose === null))
+    .filter((line) => line.span.checkOut > today)
+    .sort((a, b) => a.span.checkIn.localeCompare(b.span.checkIn) || a.property.localeCompare(b.property) || a.unit.localeCompare(b.unit, undefined, { numeric: true }));
+  return (
+    <div className="border-ink-200/60 overflow-x-auto rounded-xl border bg-white">
+      <p className="text-ink-600 border-ink-100 border-b px-4 py-2 text-[12px]">
+        {range ? `Free on a night from ${short(from)} to ${short(to)}` : "Free on a night at any time of the event"} — a client&rsquo;s rooms with nobody on their list, and our rooms not sold. Pick dates above to narrow it.
+      </p>
+      {shown.length === 0 ? (
+        <p className="text-ink-500 px-4 py-3 text-[13px] font-light">No spare rooms in these dates.</p>
+      ) : (
+        <table className="w-full min-w-[760px] text-left text-[13px]">
+          <thead>
+            <tr className="text-ink-500 border-ink-200/60 border-b text-[10px] tracking-wider uppercase">
+              <th className="px-3 py-2 font-medium">Free</th>
+              <th className="px-3 py-2 font-medium">Property</th>
+              <th className="px-3 py-2 font-medium">Room</th>
+              <th className="px-3 py-2 font-medium">Whose</th>
+              <th className="px-3 py-2 font-medium">Why it is free</th>
+            </tr>
+          </thead>
+          <tbody className="divide-ink-100 divide-y">
+            {shown.map((line) => (
+              <tr key={line.key} className="align-top">
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <span className="text-ink-900 font-medium">
+                    {short(line.span.checkIn)} – {short(line.span.checkOut)}
+                  </span>
+                  <span className="text-ink-500 block text-[11px]">{plural(line.span.nights, "night")}</span>
+                </td>
+                <td className="text-ink-900 px-3 py-2">{line.property}</td>
+                <td className="px-3 py-2">
+                  {line.unit}
+                  <span className="text-ink-500 block text-[12px] font-light">{line.roomType}</span>
+                </td>
+                <td className="px-3 py-2">
+                  {line.whose ? <span className={`rounded px-1.5 py-0.5 text-[12px] font-medium ${colourOf(line.whose).tag}`}>{line.whose}</span> : <span className="text-[12px] font-medium text-[#0a7a47]">Ours — free to sell</span>}
+                </td>
+                <td className="text-ink-600 px-3 py-2 text-[12px]">{line.why}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

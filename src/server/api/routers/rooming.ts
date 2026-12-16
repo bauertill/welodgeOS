@@ -11,7 +11,7 @@ import { todayAt } from "~/lib/guest-room";
 import { plainEmail, sendEmail } from "~/server/email";
 import { deliverImmediate } from "~/server/notify";
 import { applyImport, markSent, masterList, previewImport, removeStay, roomingList, roomingOverview, saveStay, submissionsFor, submitList, submittedNotSent } from "~/server/rooming";
-import { eventOverview } from "~/server/ops-overview";
+import { eventOverview, overviewStock } from "~/server/ops-overview";
 import { masterWorkbook } from "~/server/rooming-excel";
 
 /** The rooming list (doc §6.9): the team on the sales request, the client by their link. */
@@ -37,6 +37,8 @@ const stayInput = z.object({
   endReason: z.enum(["NEXT_GUEST", "GAP", "EARLY_DEPARTURE"]).nullable().optional(),
   notes: z.string().max(2000).default(""),
   hotelNote: z.string().max(2000).optional(),
+  /** The guests need a parking space (the team, 2026-12-16); left out, it stays as it is. */
+  parking: z.boolean().optional(),
 });
 const token = z.string().min(20).max(100);
 const importRows = z
@@ -75,7 +77,8 @@ export const roomingRouter = createTRPCRouter({
   eventOverview: protectedProcedure.input(z.object({ eventId: z.string() })).query(async ({ ctx, input }) => {
     const event = await ctx.db.event.findUniqueOrThrow({ where: { id: input.eventId }, select: { timeZone: true, name: true } });
     const today = todayAt(event.timeZone);
-    return { today, event: event.name, rows: await eventOverview(ctx.db, input.eventId, today) };
+    const [rows, stock] = await Promise.all([eventOverview(ctx.db, input.eventId, today), overviewStock(ctx.db, input.eventId)]);
+    return { today, event: event.name, rows, ...stock };
   }),
 
   /** Rooming lists submitted since each property was last sent its master list (the owner 2026-12-01) — flagged on the event and the property. */
@@ -91,6 +94,23 @@ export const roomingRouter = createTRPCRouter({
   saveStay: protectedProcedure.input(stayInput.extend({ salesRequestId: z.string() })).mutation(({ ctx, input }) =>
     ctx.db.$transaction((tx) => saveStay(tx, input.salesRequestId, asStay(input), ctx.session.user.id)).then(() => ({ ok: true })),
   ),
+
+  /** A guest-change cleaning ticked off once arranged, or unticked (the team, 2026-12-16). */
+  arrangeTurnover: protectedProcedure.input(z.object({ stayId: z.string(), arranged: z.boolean() })).mutation(async ({ ctx, input }) => {
+    const stay = await ctx.db.roomingStay.update({
+      where: { id: input.stayId },
+      data: { turnoverArrangedAt: input.arranged ? new Date() : null },
+      select: { salesRequestId: true, checkOut: true, slot: { select: { slotNumber: true, unitNumber: true, category: { select: { name: true, property: { select: { name: true } } } } } } },
+    });
+    const room = `${stay.slot.category.property.name}, ${stay.slot.category.name} ${stay.slot.unitNumber ?? `room ${stay.slot.slotNumber}`}`;
+    await logAudit(ctx.db, {
+      actorId: ctx.session.user.id,
+      entity: "SalesRequest",
+      entityId: stay.salesRequestId,
+      summary: `Guest-change cleaning ${input.arranged ? "arranged" : "no longer arranged"}: ${room}, ${formatDate(stay.checkOut)}`,
+    });
+    return { ok: true };
+  }),
 
   removeStay: protectedProcedure.input(z.object({ salesRequestId: z.string(), stayId: z.string() })).mutation(({ ctx, input }) =>
     ctx.db.$transaction((tx) => removeStay(tx, input.salesRequestId, input.stayId, ctx.session.user.id)).then(() => ({ ok: true })),

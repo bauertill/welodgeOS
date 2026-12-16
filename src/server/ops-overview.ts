@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "generated/prisma";
 
-import { dayKey, nightsBetween, parseDay } from "~/lib/dates";
+import { dayKey, eachNight, nightsBetween, parseDay } from "~/lib/dates";
 import { isApartmentLike } from "~/lib/scouting";
 import { endReasonLabel, guestName, isNamed, type Guest } from "~/lib/rooming";
 import { guestsOf, runs } from "~/server/rooming";
@@ -51,6 +51,14 @@ export type OverviewRow = {
   changeOut: string | null;
   /** The day this stay's guests come in after others left. */
   changeIn: string | null;
+  /** When the guest-change cleaning at `changeOut` was arranged — ticked on the overview (2026-12-16). */
+  turnoverArrangedAt: Date | null;
+  /** The guests need a parking space: ticked on the stay, or a car plate on the list. */
+  parking: boolean;
+  /** A note on the stock sheet speaks of parking, and no stay here says it needs a space yet. */
+  parkingInMemo: boolean;
+  /** The Extra night request for the nights beyond the booking, as it stands (2026-12-16). */
+  extraRequest: { id: string; hotel: boolean; client: boolean; status: string } | null;
   notes: string | null;
   /** The team's note for the hotel — what goes on the hotel's list instead of the client's notes. */
   hotelNote: string | null;
@@ -73,7 +81,7 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
     actualRoomType: true,
     category: { select: { name: true, capacity: true, property: { select: { id: true, name: true, city: true, type: true, cleaning: true } } } },
   } as const;
-  const [nights, stays, requests] = await Promise.all([
+  const [nights, stays, requests, extraCases] = await Promise.all([
     db.roomNight.findMany({
       // Rooms only — parking spaces are nobody's arrival (doc §3.9).
       where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { kind: "ROOM" } } },
@@ -86,7 +94,16 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
     }),
     // A night sold without its request noted still opens the client's list: it is one list per client at an event.
     db.salesRequest.findMany({ where: { eventId }, orderBy: { createdAt: "asc" }, select: { id: true, clientId: true, roomingFields: true } }),
+    db.opsCase.findMany({
+      where: { eventId, kind: "REQUEST", requestType: "Extra night", stayId: { not: null } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, stayId: true, status: true, hotelConfirmedAt: true, clientConfirmedAt: true },
+    }),
   ]);
+  const extraOf = (stayId: string) => {
+    const one = extraCases.find((existing) => existing.stayId === stayId);
+    return one ? { id: one.id, hotel: Boolean(one.hotelConfirmedAt), client: Boolean(one.clientConfirmedAt), status: one.status } : null;
+  };
   const requestOf = new Map<string, string>();
   for (const request of requests) if (!requestOf.has(request.clientId)) requestOf.set(request.clientId, request.id);
   const fieldsOf = (id: string | null) => requests.find((request) => request.id === id)?.roomingFields ?? [];
@@ -165,6 +182,10 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
       extraNights: outside,
       changeOut: null,
       changeIn: null,
+      turnoverArrangedAt: stay.turnoverArrangedAt,
+      parking: stay.parking || guestsOf(stay.guests).some((guest) => Boolean(guest.car?.trim())),
+      parkingInMemo: false,
+      extraRequest: outside > 0 ? extraOf(stay.id) : null,
       ...base(stay.slot, stay.salesRequest.client),
       contracted: run ? span(run.checkIn, run.checkOut) : null,
       actual: span(stay.checkIn, stay.checkOut),
@@ -204,6 +225,10 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
         extraNights: 0,
         changeOut: null,
         changeIn: null,
+        turnoverArrangedAt: null,
+        parking: false,
+        parkingInMemo: false,
+        extraRequest: null,
         ...base(entry.slot, entry.client),
         contracted: span(run.checkIn, run.checkOut),
         actual: null,
@@ -234,8 +259,84 @@ export async function eventOverview(db: Db, eventId: string, today: string): Pro
     }
   }
 
+  // A memo asking for parking (Paramount, 2026-12-16: "Client: 1 parking spot") with no stay saying so yet.
+  for (const row of rows) row.parkingInMemo = !row.parking && row.memos.some((memo) => /park/i.test(memo));
+
   const startOf = (row: OverviewRow) => (row.actual ?? row.contracted)!.checkIn;
   return rows.sort((a, b) => startOf(a).localeCompare(startOf(b)) || a.property.localeCompare(b.property) || a.client.localeCompare(b.client) || a.unit.localeCompare(b.unit, undefined, { numeric: true }));
+}
+
+/**
+ * What else the overview needs beyond its stays (the team, 2026-12-16):
+ * - **Our rooms not sold** — bought and held for nobody, room by room, as runs of nights — so a
+ *   client's urgent "do you have a room for one or two nights?" is answered from the overview;
+ * - **Parking** per client and property: the spaces sold to them on each night, and how many of
+ *   their stays need one that night.
+ */
+export async function overviewStock(db: Db, eventId: string) {
+  const room = { slotNumber: true, unitNumber: true, category: { select: { name: true, property: { select: { id: true, name: true, type: true } } } } } as const;
+  const [unsold, parkingNights, parkingStays] = await Promise.all([
+    db.roomNight.findMany({
+      where: { eventId, acquisitionState: "BOUGHT", salesState: { notIn: ["SOLD", "BLOCKED"] }, slot: { category: { kind: "ROOM" } } },
+      select: { slotId: true, date: true, slot: { select: room } },
+    }),
+    db.roomNight.findMany({
+      where: { eventId, salesState: "SOLD", clientId: { not: null }, slot: { category: { kind: "PARKING" } } },
+      select: { date: true, client: { select: { name: true, shortName: true } }, slot: { select: { category: { select: { property: { select: { id: true, name: true } } } } } } },
+    }),
+    db.roomingStay.findMany({
+      where: { removedAt: null, salesRequest: { eventId } },
+      select: { checkIn: true, checkOut: true, parking: true, guests: true, slot: { select: { category: { select: { propertyId: true } } } }, salesRequest: { select: { client: { select: { name: true, shortName: true } } } } },
+    }),
+  ]);
+  const bySlot = new Map<string, { slot: (typeof unsold)[number]["slot"]; dates: Date[] }>();
+  for (const night of unsold) {
+    const entry = bySlot.get(night.slotId) ?? { slot: night.slot, dates: [] };
+    entry.dates.push(night.date);
+    bySlot.set(night.slotId, entry);
+  }
+  const free = [...bySlot].flatMap(([slotId, entry]) =>
+    runs(entry.dates).map((run) => ({
+      slotId,
+      propertyId: entry.slot.category.property.id,
+      property: entry.slot.category.property.name,
+      roomType: entry.slot.category.name,
+      unit: entry.slot.unitNumber ? `${isApartmentLike(entry.slot.category.property.type) ? "Apt" : "Room"} ${entry.slot.unitNumber}` : `#${entry.slot.slotNumber}`,
+      checkIn: dayKey(run.checkIn),
+      checkOut: dayKey(run.checkOut),
+    })),
+  );
+
+  const parking = new Map<string, { client: string; propertyId: string; property: string; spaces: Map<string, number>; needed: Map<string, number> }>();
+  const keyOf = (client: string, propertyId: string) => `${client}|${propertyId}`;
+  for (const night of parkingNights) {
+    const client = night.client!.shortName ?? night.client!.name;
+    const property = night.slot.category.property;
+    const entry = parking.get(keyOf(client, property.id)) ?? { client, propertyId: property.id, property: property.name, spaces: new Map(), needed: new Map() };
+    entry.spaces.set(dayKey(night.date), (entry.spaces.get(dayKey(night.date)) ?? 0) + 1);
+    parking.set(keyOf(client, property.id), entry);
+  }
+  for (const stay of parkingStays) {
+    if (!stay.parking && !guestsOf(stay.guests).some((guest) => Boolean(guest.car?.trim()))) continue;
+    const client = stay.salesRequest.client.shortName ?? stay.salesRequest.client.name;
+    const entry = parking.get(keyOf(client, stay.slot.category.propertyId));
+    if (!entry) continue;
+    for (const night of eachNight(stay.checkIn, stay.checkOut)) entry.needed.set(dayKey(night), (entry.needed.get(dayKey(night)) ?? 0) + 1);
+  }
+  return {
+    free,
+    parking: [...parking.values()].map((entry) => {
+      const over = [...entry.needed].filter(([night, n]) => n > (entry.spaces.get(night) ?? 0)).map(([night]) => night).sort();
+      return {
+        client: entry.client,
+        propertyId: entry.propertyId,
+        property: entry.property,
+        spaces: Math.max(0, ...entry.spaces.values()),
+        needed: Math.max(0, ...entry.needed.values()),
+        over,
+      };
+    }),
+  };
 }
 
 /** A day "2027-06-01" a number of days on. */
