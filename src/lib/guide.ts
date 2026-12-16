@@ -246,10 +246,12 @@ export const guideSections: GuideSection[] = [
       "For a draft, send it as a PDF (**Print or save as PDF**) and in Word (**Download Word**), so the client can mark their changes. When their marked-up Word file comes back, click **Upload their redlines**: untick any change you don't accept and take the rest into the agreement. Their comments are listed to answer.",
       "For signing, **Print or save as PDF** and send it by **DocuSign**.",
       "Click **Mark as sent** with the date, and set **Mark as… → Contract sent** on the request.",
-      "When it comes back signed, click **✓ Client signed**, give the date and paste the **Google Drive link** to the signed PDF.",
+      "When it comes back signed, click **✓ Client signed**, give the date and **upload the signed PDF** (or paste its link).",
+      "**An uploaded PDF is read at once**, against the payment and cancellation terms copied from the offer. Any difference is listed (an agreement corrected by hand, a date changed), with **Use the PDF's cancellation terms** and **Use the PDF's payment terms**, or *Keep the contract as it is*.",
     ],
     points: [
       "Signing at once makes the client's **contract** for Finance, turns the blocked rooms into **Sold**, moves the request to **Contracted**, closes the Contract task, and gives each hotel an **Acquire task**.",
+      "**Any contract with an uploaded signed PDF** has *Check against the signed PDF* at the top: **Read the signed PDF** compares it with the contract the same way. Payments are only replaced while none is invoiced or paid.",
       "**Trust guarantee**: only Volki can vouch that a client will sign, so the rooms are sold before the signed copy is back. Add the signed agreement later.",
       "We Lodge always signs the client's agreement as **Raphael Angelo Dornier, President of the Board** — for every event, in the United States too.",
       "**Invoicing the client**: on the client's contract, each payment has **Create invoice**. Check the invoice in the popup — the wording, the PO as reference, the due date — and click **Create invoice in AbaNinja**. AbaNinja numbers it; the PDF, with the schedule behind it, appears on the payment as **R0234 · PDF** to send to the client. The first time, choose the client's AbaNinja customer. The event needs its invoice code and AbaNinja product code on *Event details*.",

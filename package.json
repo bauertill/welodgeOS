@@ -19,6 +19,7 @@
     "db:seed:amenities": "tsx prisma/seed.ts --amenities-only"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@auth/prisma-adapter": "^2.7.2",
     "@emoji-mart/data": "^1.2.1",
     "@modelcontextprotocol/sdk": "1.32.2",
