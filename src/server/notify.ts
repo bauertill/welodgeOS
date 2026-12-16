@@ -123,13 +123,13 @@ export function localNow(timeZone: string, at = new Date()) {
 export async function sendSummaries(db: PrismaClient, at = new Date()) {
   const people = await db.user.findMany({
     where: { dailySummary: true, email: { not: null }, removedAt: null },
-    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true, paymentAlerts: true },
+    select: { id: true, email: true, name: true, timeZone: true, summaryHour: true, summarySentAt: true, paymentAlerts: true, stockAlerts: true },
   });
   let sent = 0;
   // The payments needing attention — not paid, due within a week or overdue — for Ami, Brandon,
   // Megan and Volki only (the owner, 2026-12-15), read once when one of their emails is due this hour.
   let allPayments: Awaited<ReturnType<typeof paymentsDue>> | null = null;
-  // And, for the same people, every open event's stock-sheet warnings and critical items (the
+  // And, for Ami, Megan, Brandon and Alex (the owner, 2026-12-16), every open event's stock-sheet warnings and critical items (the
   // owner, 2026-12-16: "when we manage multiple events, we should be notified for critical and warning items").
   let allAlerts: Awaited<ReturnType<typeof stockAlertsAcrossEvents>> | null = null;
   for (const person of people) {
@@ -172,7 +172,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     const fresh = tasks.filter((task) => newIds.has(task.id));
     const rest = tasks.filter((task) => !newIds.has(task.id));
     const payments = person.paymentAlerts ? (allPayments ??= await paymentsDue(db)) : [];
-    const alerts = person.paymentAlerts ? (allAlerts ??= await stockAlertsAcrossEvents(db)) : [];
+    const alerts = person.stockAlerts ? (allAlerts ??= await stockAlertsAcrossEvents(db)) : [];
     if (!fresh.length && !unread.length && !rest.length && !payments.length && !alerts.length) continue;
     // Each task as labels (the owner, 2026-12-11: "more visually appealing"): late in red, due today
     // in amber, under way in violet, the event in navy; who asked for it in small grey type.
@@ -245,7 +245,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
           { label: "Overdue", value: overdue, tone: "red" },
           { label: "Open", value: tasks.length, tone: "navy" },
           ...(person.paymentAlerts ? [{ label: "Payments", value: payments.length, tone: paymentsLate ? ("red" as const) : ("navy" as const) }] : []),
-          ...(person.paymentAlerts ? [{ label: "Stock alerts", value: alerts.length, tone: critical ? ("red" as const) : ("navy" as const) }] : []),
+          ...(person.stockAlerts ? [{ label: "Stock alerts", value: alerts.length, tone: critical ? ("red" as const) : ("navy" as const) }] : []),
         ],
         button: { text: "Open my tasks", link: "/tasks" },
       },

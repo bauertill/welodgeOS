@@ -7,7 +7,7 @@ export type EventStockAlert = StockAlert & { eventId: string; eventName: string 
 
 /**
  * Every open event's stock-sheet warnings, urgent and critical items (doc §2.9, 2026-12-16), for
- * the morning email of those who follow the whole company. Closed events are left out.
+ * the morning email of Ami, Megan, Brandon and Alex. Closed events are left out.
  */
 export async function stockAlertsAcrossEvents(db: PrismaClient): Promise<EventStockAlert[]> {
   const events = await db.event.findMany({ where: { status: { not: "CLOSED" } }, select: { id: true, name: true }, orderBy: { startDate: "asc" } });
