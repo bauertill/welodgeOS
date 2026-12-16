@@ -70,7 +70,7 @@ export function DueIn({ on, settled }: { on: Date; settled?: boolean }) {
   const tone = days < 0 ? "font-medium text-[#c03654]" : days <= 7 ? "font-medium text-[#9a6512]" : "";
   return (
     <span className={`whitespace-nowrap ${tone}`}>
-      {formatDate(on)}
+      <span className={`text-sm font-semibold ${tone ? "" : "text-ink-900"}`}>{formatDate(on)}</span>
       <span className={`block text-xs font-light ${days > 7 ? "text-ink-500" : ""}`}>{words}</span>
     </span>
   );
@@ -201,12 +201,16 @@ export function PaymentsBoard({ eventId: fixedEvent }: { eventId?: string } = {}
                     <DueIn on={row.dueOn} settled={isSettled(row.status)} />
                   </td>
                   <td className={`${td} text-ink-900`}>
-                    <Link href={contractHref(row.contract.event.id, row.contract.id)} className="hover:text-brand-700 font-medium">
+                    <Link href={contractHref(row.contract.event.id, row.contract.id)} className="hover:text-brand-700 text-sm font-semibold">
                       {row.counterparty}
                     </Link>
                     <span className="text-ink-500 block text-xs">{row.contract.name}</span>
                   </td>
-                  {!fixedEvent && <td className={`${td} whitespace-nowrap`}>{row.contract.event.name}</td>}
+                  {!fixedEvent && (
+                    <td className={`${td} whitespace-nowrap`}>
+                      <span className="bg-brand-50 text-brand-700 rounded-full px-2.5 py-0.5 text-xs font-semibold">{row.contract.event.name}</span>
+                    </td>
+                  )}
                   <td className={`${td} max-w-72`}>
                     <span className="line-clamp-2">{row.description}</span>
                     {row.beneficiary && <span className="text-ink-500 block text-xs">To {row.beneficiary}</span>}
@@ -495,12 +499,16 @@ function CancellationSide({
                       <DueIn on={row.cutoffOn} settled={done} />
                     </td>
                     <td className={`${td} text-ink-900`}>
-                      <Link href={contractHref(row.contract.event.id, row.contract.id)} className="hover:text-brand-700 font-medium">
+                      <Link href={contractHref(row.contract.event.id, row.contract.id)} className="hover:text-brand-700 text-sm font-semibold">
                         {row.counterparty}
                       </Link>
                       <span className="text-ink-500 block text-xs">{row.contract.name}</span>
                     </td>
-                    {withEvent && <td className={`${td} whitespace-nowrap`}>{row.contract.event.name}</td>}
+                    {withEvent && (
+                    <td className={`${td} whitespace-nowrap`}>
+                      <span className="bg-brand-50 text-brand-700 rounded-full px-2.5 py-0.5 text-xs font-semibold">{row.contract.event.name}</span>
+                    </td>
+                  )}
                     <td className={td} title={cancellationKindHints[row.kind]}>
                       {cancellationKindLabels[row.kind]}
                     </td>
