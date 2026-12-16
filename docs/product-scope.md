@@ -6727,8 +6727,27 @@ plain share — a tax charged on top, say — it can be a set amount instead. Ea
 moves through a status: for a supplier *To be paid → Invoice requested → Invoice received →
 Paid*, for a client *To be paid → Invoice issued → Paid*, and *Refund* on either; marking it
 paid records the date. It can carry links to the invoice and the proof of payment, and, on
-a supplier payment, the beneficiary's name. The contract's page says what the shares add
-up to, and warns when they are not 100%.
+a supplier payment, the beneficiary's name.
+
+**The payments must add up to the total** (the team, 2026-12-16, after the Moxie contract:
+its last payment is 30% plus a US$ 50,000 deposit covering the occupancy tax and a security
+deposit, and was entered as the US$ 50,000 alone — "it would be better if there is another way
+to keep the same total contract value with the total payment amount to avoid potential
+mistakes"). The contract's page adds the payments up **in money** — shares of the total and set
+amounts alike, the taxes a payment takes included — and sets them against the total with its
+taxes: a green *✓ The payments add up to the contract's total*, or a red *The payments add up
+to US$ 281,750.00, US$ 49,750.00 less than the contract's total of US$ 331,500.00* (or more).
+**A contract whose payments do not add up is flagged** like one missing its terms — *This
+contract is missing payments that add up to its total* — on its page, in the contracts lists,
+in the count of incomplete contracts and in the President's Briefing. A cent a payment either way,
+from rounding shares, is not a difference.
+- **A deposit** — a security deposit, a deposit covering a tax — is paid **on top of the
+  total**, not as part of it: its payment is ticked *A deposit, on top of the contract's total*,
+  shows as *Deposit*, and is left out of the check; the line then says *Deposits on top of it:
+  US$ 50,000.00, US$ 381,500.00 in all*. Claude's connector can add one too.
+- **Adding or editing a payment** shows *Left to schedule: US$ 99,450.00 (30%)* — what the total
+  still lacks once the other payments are counted — and **Fill it in** puts it in the payment, as
+  a share when it is a whole share of a total without taxes, else as a set amount.
 
 **Cancellation terms** are the contract's cut-offs, each with its date and kind —
 *Attrition* (we may reduce the rooms or nights by an agreed share without paying for them)
@@ -7312,6 +7331,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.9 Stock-sheet alerts in the morning email | **Built** (2026-12-16) | Every open event's warning, urgent and critical items from the stock sheet (§4.4), one line per hotel, room type, client and state, critical first, at the top of the morning email of Ami, Megan, Brandon and Alex (a tick on their accounts, set by the migration), with an extra tile; each opens the event's stock sheet |
 | §4.11 / §3.6 Parking sold on signing; real stay dates on the sheet | **Built** (2026-12-16) | Signing an offer that charges parking sells the client's held parking spaces at its hotels too. The stock sheet's labels and card give the real check-in and check-out of a stay the dates in view cut off |
 | §3.6 The room pointed at, on the stock sheet's card | **Built** (2026-12-16) | In a booking of several rooms, the card opens with the hovered room's own check-in, check-out, nights, rate and deadline |
+| §7.1 Payments checked against the total; deposits | **Built** (2026-12-16) | The payments are added up in money against the total with taxes; a mismatch flags the contract as incomplete. A payment can be ticked as a deposit on top of the total; *Fill it in* schedules what is left |
 | §4.10 One mailbox further back, with attachments | **Built** (2026-12-15) | Each person has their own Gmail span (a month by default) and an attachments tick. Louis: a year back, attachments put in the file store and opened from the email by anyone signed in. Small pictures in the body and files over 25 MB stay in Gmail. Set by the migration |
 | §6.15 Ops details | **Built** (2026-12-15) | What is included at each property for an event — in the rate, in each unit, shared, extras and their cost — and where it was agreed, on the property (panel and page), never on the contract; all together on Operations › Ops details with what is still to decide; unit items onto the inspection checklist; Claude reads and adds them. The guideline and ops plan from them: not yet |
 | §7.1 Checking a contract against its signed PDF | **Built** (2026-12-16), **needs the AI key on the live site** | Claude reads an uploaded signed PDF's payment and cancellation terms, lists every difference from the contract, and takes the PDF's cancellation lines or payments on a click (payments only before any is invoiced or paid); runs by itself after *✓ Client signed* with an uploaded PDF. Without ANTHROPIC_API_KEY it says so. Not yet seen reading a real PDF: there is no key on the laptop |

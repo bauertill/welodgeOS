@@ -256,6 +256,7 @@ export const guideSections: GuideSection[] = [
       "**Any contract with an uploaded signed PDF** has *Check against the signed PDF* at the top: **Read the signed PDF** compares it with the contract the same way. Payments are only replaced while none is invoiced or paid.",
       "**Trust guarantee**: only Volki can vouch that a client will sign, so the rooms are sold before the signed copy is back. Add the signed agreement later.",
       "We Lodge always signs the client's agreement as **Raphael Angelo Dornier, President of the Board** — for every event, in the United States too.",
+      "**Payments must add up to the contract's total.** Under the payments it says in green when they do, in red by how much they don't — and the contract is flagged until they do. A **deposit** paid on top of the total (security, a tax deposit) is ticked as a deposit so it isn't counted. Adding a payment shows *Left to schedule* with **Fill it in**.",
       "**Invoicing the client**: on the client's contract, each payment has **Create invoice**. Check the invoice in the popup — the wording, the PO as reference, the due date — and click **Create invoice in AbaNinja**. AbaNinja numbers it; the PDF, with the schedule behind it, appears on the payment as **R0234 · PDF** to send to the client. The first time, choose the client's AbaNinja customer. The event needs its invoice code and AbaNinja product code on *Event details*.",
     ],
     shots: [

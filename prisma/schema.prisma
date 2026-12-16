@@ -1421,6 +1421,9 @@ model ContractPayment {
   amountCents         Int?
   /// This payment also takes all of the contract's taxes (doc §7.1).
   plusTaxes           Boolean       @default(false)
+  /// Paid on top of the contract's total, not part of it: a security deposit, a deposit
+  /// covering a tax (2026-12-16). Left out when the payments are checked against the total.
+  deposit             Boolean       @default(false)
   status              PaymentStatus @default(TO_BE_PAID)
   paidOn              DateTime?     @db.Date
   invoiceUrl          String?

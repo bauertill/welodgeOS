@@ -57,6 +57,7 @@ export async function presidentsBriefing(db: PrismaClient) {
         offer: { select: { id: true } },
         owner: { select: { name: true, email: true } },
         _count: { select: { payments: true, cancellations: true } },
+        payments: { select: { percentBasisPoints: true, amountCents: true, plusTaxes: true, deposit: true } },
       },
     }),
     db.contractPayment.findMany({
