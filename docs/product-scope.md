@@ -1530,6 +1530,11 @@ position** keeps it and *Cancel* puts it back. It is the property's own position
 every event's map and in every distance measured from it; the address stays as written. On the
 property's own page the location's pin can be dragged too, as before.
 
+**Right-click on the map** (the owner, 2026-12-17). On a property's pin it opens a menu: *Show
+details* (its panel), **✥ Move on the map** (as above, straight into moving it) and *Open the
+property →*. Anywhere else on an event's map it offers **＋ Add to the map here** — the add form
+opened with its pin already on that spot. A click elsewhere or Escape closes the menu.
+
 **Moving points between layers** (the owner, 2026-11-24: "I need to move things between
 layers"). On a point's panel, **Layer** is a dropdown of the map's layers — choosing another moves
 it there at once — with *+ A new layer…* to name one and move it into it. Several at once: a
