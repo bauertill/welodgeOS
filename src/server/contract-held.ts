@@ -2,7 +2,7 @@ import type { PrismaClient } from "generated/prisma";
 
 import { coveredIds, type HeldNight } from "~/lib/finance";
 
-type Db = Pick<PrismaClient, "roomNight">;
+type Db = Pick<PrismaClient, "roomNight" | "contract">;
 
 export type HeldContract = {
   id: string;
@@ -16,9 +16,9 @@ export type HeldContract = {
 /**
  * What each contract holds on the stock sheet (doc §7.1): the nights bought under a supplier
  * contract, sold under a client one. Parking spaces are not rooms (§3.9) and are left out. Rooms
- * bought or sold before contracts were tied to them have no contract on the night: a contract
- * with none of its own counts the untied ones of its hotels at that event (supplier), or of its
- * sales request (client) — `untied` says which, so a page can say so.
+ * bought or sold with no contract chosen have none on the night: a supplier contract counts, with
+ * its own, the untied ones of the hotels only it covers at that event; a client contract with none
+ * of its own counts its sales request's — `untied` says which, so a page can say so.
  */
 export async function heldUnderContracts(db: Db, contracts: HeldContract[]) {
   const held = new Map<string, HeldNight[]>();
@@ -42,17 +42,29 @@ export async function heldUnderContracts(db: Db, contracts: HeldContract[]) {
   };
   for (const night of bought) add(night.acquisitionContractId, night);
   for (const night of sold) add(night.salesContractId, night);
+  // One agreement for several properties shares its terms (the team, 2026-12-17: "We signed one
+  // agreement for 2 properties and therefore they share cancellation terms"): a property's rooms
+  // bought with no contract chosen count under the one supplier contract covering it at the
+  // event — even when the contract's other property has its rooms tied. A property two supplier
+  // contracts cover is left alone: which one its untied rooms are under cannot be told.
+  const events = [...new Set(contracts.filter((contract) => contract.party === "SUPPLIER").map((contract) => contract.eventId))];
+  const coverers = new Map<string, number>();
+  if (events.length) {
+    const all = await db.contract.findMany({ where: { eventId: { in: events }, party: "SUPPLIER" }, select: { eventId: true, propertyId: true, alsoCovers: { select: { id: true } } } });
+    for (const one of all) for (const id of coveredIds(one)) coverers.set(`${one.eventId}|${id}`, (coverers.get(`${one.eventId}|${id}`) ?? 0) + 1);
+  }
   await Promise.all(
     contracts
-      .filter((contract) => !held.has(contract.id))
+      .filter((contract) => contract.party === "SUPPLIER" || !held.has(contract.id))
       .map(async (contract) => {
+        const onlyHere = coveredIds(contract).filter((id) => (coverers.get(`${contract.eventId}|${id}`) ?? 1) === 1);
         const where =
           contract.party === "SUPPLIER"
-            ? contract.propertyId && {
+            ? onlyHere.length > 0 && {
                 eventId: contract.eventId,
                 acquisitionState: "BOUGHT" as const,
                 acquisitionContractId: null,
-                slot: { category: { propertyId: { in: coveredIds(contract) }, kind: { not: "PARKING" as const } } },
+                slot: { category: { propertyId: { in: onlyHere }, kind: { not: "PARKING" as const } } },
               }
             : contract.salesRequestId && { salesRequestId: contract.salesRequestId, salesState: "SOLD" as const, salesContractId: null, slot: rooms };
         if (!where) return;
