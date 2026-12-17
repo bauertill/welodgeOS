@@ -23,6 +23,7 @@ export function ClientEmails({
   propertyId,
   providerId,
   contractorId,
+  partnerId,
   contacts,
 }: {
   salesRequestId?: string;
@@ -33,6 +34,8 @@ export function ClientEmails({
   providerId?: string;
   /** A contractor's emails — its contacts', general and contracts email (§3.11, 2026-12-14). */
   contractorId?: string;
+  /** A partner's emails — its people's and its general email (§3.15, 2026-12-17). */
+  partnerId?: string;
   contacts?: { id: string; name: string; email: string | null }[];
 }) {
   const utils = api.useUtils();
@@ -42,9 +45,18 @@ export function ClientEmails({
   const byProperty = api.email.forProperty.useQuery({ propertyId: propertyId ?? "", contactId: contactId || undefined }, { enabled: Boolean(propertyId) });
   const byProvider = api.email.forProvider.useQuery({ providerId: providerId ?? "" }, { enabled: Boolean(providerId) });
   const byContractor = api.email.forContractor.useQuery({ contractorId: contractorId ?? "", contactId: contactId || undefined }, { enabled: Boolean(contractorId) });
-  const emails = salesRequestId ? byRequest : propertyId ? byProperty : providerId ? byProvider : contractorId ? byContractor : byClient;
-  const whose = propertyId ? "the property's contacts" : providerId ? "the provider's and its properties' contacts" : contractorId ? "the contractor's contacts" : "the client's contacts";
-  const choosing = Boolean(clientId ?? propertyId ?? contractorId);
+  const byPartner = api.email.forPartner.useQuery({ partnerId: partnerId ?? "", contactId: contactId || undefined }, { enabled: Boolean(partnerId) });
+  const emails = salesRequestId ? byRequest : propertyId ? byProperty : providerId ? byProvider : contractorId ? byContractor : partnerId ? byPartner : byClient;
+  const whose = propertyId
+    ? "the property's contacts"
+    : providerId
+      ? "the provider's and its properties' contacts"
+      : contractorId
+        ? "the contractor's contacts"
+        : partnerId
+          ? "the partner's people"
+          : "the client's contacts";
+  const choosing = Boolean(clientId ?? propertyId ?? contractorId ?? partnerId);
   const connected = api.email.connectedCount.useQuery();
   const refresh = api.email.refresh.useMutation({ onSettled: () => void utils.email.invalidate() });
   // Once per opening: fetch what is new since the last sync.

@@ -41,6 +41,7 @@ import {
 import { renderUpdateBody } from "~/lib/updates";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { contractorHref, contractorWhat } from "~/lib/contractors";
+import { partnerHref, partnerKindLabels } from "~/lib/partners";
 
 /**
  * Tasks (doc §2.8): one board everyone sees, as a list or as Kanban columns
@@ -97,6 +98,7 @@ function About({ task }: { task: Task }) {
       ? { href: `/sales/${task.salesRequest.id}`, label: `${task.salesRequest.client.name} · request` }
       : task.client && { href: `/clients/${task.client.id}`, label: task.client.shortName ?? task.client.name },
     task.contractor && { href: contractorHref(task.contractor.eventId, task.contractor.id), label: task.contractor.name },
+    task.partner && { href: partnerHref(task.partner.eventId, task.partner.id), label: task.partner.name },
   ].filter(Boolean) as { href: string; label: string }[];
   if (items.length === 0) return null;
   return (
@@ -577,7 +579,7 @@ function shortTitle(task: Task) {
 
 /** What the task is about, in words — for the card's hover. */
 function aboutText(task: Task) {
-  return [task.event?.name, task.property?.name, task.salesRequest ? `${task.salesRequest.client.name} · request` : (task.client?.shortName ?? task.client?.name), task.contractor?.name]
+  return [task.event?.name, task.property?.name, task.salesRequest ? `${task.salesRequest.client.name} · request` : (task.client?.shortName ?? task.client?.name), task.contractor?.name, task.partner?.name]
     .filter(Boolean)
     .join(" · ");
 }
@@ -735,6 +737,7 @@ export type TaskPreset = {
   clientId?: string;
   salesRequestId?: string;
   contractorId?: string;
+  partnerId?: string;
   status?: TaskStatus;
   assigneeIds?: string[];
   /** A private task, seen only by whoever adds it (doc §2.8). */
@@ -765,6 +768,7 @@ type Draft = {
   clientId: string;
   salesRequestId: string;
   contractorId: string;
+  partnerId: string;
   private: boolean;
 };
 
@@ -779,6 +783,7 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
   const properties = api.property.list.useQuery({});
   const requests = api.sales.list.useQuery({ show: "all" });
   const contractors = api.contractor.list.useQuery();
+  const partners = api.partner.list.useQuery();
 
   const [draft, setDraft] = useState<Draft>({
     title: task?.title ?? "",
@@ -795,6 +800,7 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
     clientId: task?.client?.id ?? preset?.clientId ?? "",
     salesRequestId: task?.salesRequest?.id ?? preset?.salesRequestId ?? "",
     contractorId: task?.contractor?.id ?? preset?.contractorId ?? "",
+    partnerId: task?.partner?.id ?? preset?.partnerId ?? "",
     private: task?.private ?? preset?.private ?? false,
   });
   // Whoever adds a task asked for it, unless someone else is chosen.
@@ -862,6 +868,7 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
           clientId: draft.clientId || null,
           salesRequestId: draft.salesRequestId || null,
           contractorId: draft.contractorId || null,
+          partnerId: draft.partnerId || null,
         };
         if (task) update.mutate({ id: task.id, ...input });
         else create.mutate({ ...input, private: draft.private });
@@ -956,6 +963,19 @@ export function TaskForm({ task, preset, onDone }: { task?: NonNullable<RouterOu
             options={(contractors.data ?? [])
               .filter((contractor) => !draft.eventId || contractor.eventId === draft.eventId)
               .map((contractor) => ({ id: contractor.id, label: contractor.name, detail: `${contractorWhat(contractor)} · ${contractor.event.name}` }))}
+          />
+          <Combobox
+            value={draft.partnerId}
+            onChange={(value) => {
+              set("partnerId", value);
+              // A partner belongs to one event too (doc §3.15).
+              const event = partners.data?.find((partner) => partner.id === value)?.eventId;
+              if (event && !draft.eventId) set("eventId", event);
+            }}
+            placeholder="No partner"
+            options={(partners.data ?? [])
+              .filter((partner) => !draft.eventId || partner.eventId === draft.eventId)
+              .map((partner) => ({ id: partner.id, label: partner.name, detail: `${partnerKindLabels[partner.kind]} · ${partner.event.name}` }))}
           />
         </div>
       </div>
@@ -2372,11 +2392,16 @@ function MyWorkTable({ tasks }: { tasks: Task[] }) {
 }
 
 /**
- * The tasks about one thing, on its page — a contractor's (doc §3.11) — with
+ * The tasks about one thing, on its page — a contractor's (doc §3.11) or a partner's (§3.15) — with
  * + Add task already about it; each opens in a popup.
  */
 export function RelatedTasks({ preset, empty = "No tasks yet." }: { preset: TaskPreset; empty?: string }) {
-  const tasks = api.task.list.useQuery({ contractorId: preset.contractorId, eventId: preset.contractorId ? undefined : preset.eventId, doneWithinDays: 30 });
+  const tasks = api.task.list.useQuery({
+    contractorId: preset.contractorId,
+    partnerId: preset.partnerId,
+    eventId: preset.contractorId ?? preset.partnerId ? undefined : preset.eventId,
+    doneWithinDays: 30,
+  });
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const rows = tasks.data ?? [];

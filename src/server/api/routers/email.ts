@@ -163,6 +163,18 @@ export const emailRouter = createTRPCRouter({
     return emailsWith(ctx.db, cleanAddresses([contractor.email, contractor.contractEmail, ...contractor.contacts.map((one) => one.email)]), ctx.session.user.id);
   }),
 
+  /** A partner's emails (doc §3.15): with its people and its general email — or one person's. */
+  forPartner: protectedProcedure.input(z.object({ partnerId: z.string(), contactId: z.string().optional() })).query(async ({ ctx, input }) => {
+    const partner = await ctx.db.partner.findUnique({ where: { id: input.partnerId }, select: { email: true, contacts: { select: { id: true, email: true } } } });
+    if (!partner) throw new TRPCError({ code: "NOT_FOUND", message: "This partner no longer exists." });
+    if (input.contactId) {
+      const contact = partner.contacts.find((one) => one.id === input.contactId);
+      if (!contact) throw new TRPCError({ code: "NOT_FOUND", message: "That person is not this partner's." });
+      return emailsWith(ctx.db, cleanAddresses([contact.email]), ctx.session.user.id);
+    }
+    return emailsWith(ctx.db, cleanAddresses([partner.email, ...partner.contacts.map((one) => one.email)]), ctx.session.user.id);
+  }),
+
   /** How many people have Gmail connected — said beside the emails, so an empty list is understood. */
   connectedCount: protectedProcedure.query(({ ctx }) => ctx.db.gmailConnection.count()),
 });

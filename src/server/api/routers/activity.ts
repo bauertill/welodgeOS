@@ -35,6 +35,7 @@ const AREA_OF: Record<string, Area> = {
   Event: "Events",
   StaggerScenario: "Events",
   Contractor: "Events",
+  Partner: "Events",
   Artifact: "Events",
   ChecklistTemplate: "Events",
   User: "Team",
@@ -98,6 +99,8 @@ async function thingsOf(db: Db, rows: { entity: string; entityId: string }[]) {
   for (const v of visits) put("SiteVisit", v.id, v.title, `/site-visits/${v.id}`);
   for (const a of artifacts) put("Artifact", a.id, a.title, `/artifacts/${a.id}`);
   for (const s of scenarios) put("StaggerScenario", s.id, s.name, `/stagger/${s.id}`);
+  const partners = await db.partner.findMany({ where: { id: { in: ids("Partner") } }, select: { id: true, name: true } });
+  for (const p of partners) put("Partner", p.id, p.name, `/partners/${p.id}`);
   for (const u of users) put("User", u.id, u.name ?? u.email ?? "a team member", null);
   for (const id of ids("Update")) put("Update", id, "Team updates", "/updates");
   for (const id of ids("AgreementTemplate")) put("AgreementTemplate", id, id === "framework" ? "Framework agreement (clients)" : "Agreement for US hotels", id === "framework" ? "/agreement-template" : "/agreement-template?kind=hotel-us");

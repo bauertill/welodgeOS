@@ -20,7 +20,7 @@ import { RememberFilters } from "~/app/_components/remember-filters";
 const TABS = [
   { key: "CLIENT", label: "Client", hint: "Updates on clients and their requests." },
   { key: "ACCOMMODATION", label: "Accommodation", hint: "Updates on properties and hotel chains." },
-  { key: "OTHER", label: "Other providers", hint: "Housekeeping, furniture rental and the rest — by name." },
+  { key: "OTHER", label: "Other providers", hint: "Housekeeping, furniture rental and the rest — by name — and the city, tourism and other partners." },
   { key: "TEAM", label: "For the team", hint: "For everyone, about nothing in particular." },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];

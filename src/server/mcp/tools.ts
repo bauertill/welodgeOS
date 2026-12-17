@@ -53,6 +53,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
+        "Partners — city, tourism, permit and other offices we work with on an event (not properties, providers or clients) — are on each event's Partners tab (the owner, 2026-12-17). When the person writes to or meets an official, find the partner with list_partners (add it with create_partner, the person with add_partner_contact), post the email's gist, a meeting or a call on it with post_update partnerId, keep what we are working on with them with save_partner_topic (a temporary housing exemption…, and where it stands), and tie next steps as tasks with partnerId and `from`.",
         "Services for a client besides the rooms — airport transfers, a meeting room, parking, catering — go on their sales request's Services tab, never into an artifact (the owner, 2026-12-10). The usual flow: record the contractor's quote on the event (add_contractor_quote, from their PDF), then make the client's service from it on the sales request (save_service with contractorId and quoteId, and the markup). The tools: list_services to see them, save_service to add or change one (from a contractor's quote, a property or a named supplier; sold by us with a markup, or paid by the client to the supplier directly; optionally in the agreement), set_service_status when it is proposed, accepted or declined, and save_services_page for what applies to all of them (an opening, and notes like Vehicles, Included, To book). Show the person the lines, both prices and the markup before saving. A proposal for the client never shows our costs or margin.",
         "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. An offer of SERVICES to a client — transfers, a meeting room, parking, catering — is never an artifact: make it on the client's sales request with save_service (from the contractor's quote, with the markup), and the Services tab's proposal page is what is sent. Rooms are offered with make_offer. Only an offer that fits neither starts from offer_page_template, keeping its look exactly, so every offer looks the same. Other pages, in We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
         "Call log and additional requests (Operations): when the person says they had a call, a chat or a message about a problem during a stay, or a guest asked for something extra, find the event, the room and the guests (call_log_context — by the guest's name or room), and add it with log_call (kind ISSUE, or REQUEST for an extra bed, late check-out, transfer…): who and how, in a few words, the details, urgency, and status DONE with a note when it was already sorted. Never invent a charge. Say what you logged, with the link. Follow-ups go on the entry's history with update_call_log (list_call_log finds it). Problems the guests send from their room page are logged by themselves.",
@@ -347,13 +348,14 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "post_update",
-    "Post an update — a note, meeting feedback or call summary — on a sales request, a client, a property, a provider (a hotel chain, group or landlord, from list_providers) or a contractor (exactly one). An update on a sales request shows on its client's feed too; one on a provider shows on the provider's page and on each of its properties. News about a whole chain or landlord — a call with their head office, a portfolio-wide offer — goes on the provider, not on one of its properties.",
+    "Post an update — a note, meeting feedback or call summary — on a sales request, a client, a property, a provider (a hotel chain, group or landlord, from list_providers), a contractor or a partner (a city or tourism office, from list_partners) — exactly one. An update on a sales request shows on its client's feed too; one on a provider shows on the provider's page and on each of its properties. News about a whole chain or landlord — a call with their head office, a portfolio-wide offer — goes on the provider, not on one of its properties.",
     {
       salesRequestId: z.string().optional(),
       clientId: z.string().optional(),
       propertyId: z.string().optional(),
       providerId: z.string().optional(),
       contractorId: z.string().optional(),
+      partnerId: z.string().optional(),
       body: z.string().min(1).max(20_000),
       kind: z
         .enum(["NOTE", "MEETING", "CALL"])
@@ -365,8 +367,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     },
     write,
     async (input) => {
-      const on = [input.salesRequestId, input.clientId, input.propertyId, input.providerId, input.contractorId].filter(Boolean);
-      if (on.length !== 1) return "Give exactly one of salesRequestId, clientId, propertyId, providerId or contractorId.";
+      const on = [input.salesRequestId, input.clientId, input.propertyId, input.providerId, input.contractorId, input.partnerId].filter(Boolean);
+      if (on.length !== 1) return "Give exactly one of salesRequestId, clientId, propertyId, providerId, contractorId or partnerId.";
       await caller.update.post(input as never);
       return "Posted.";
     },
@@ -374,7 +376,7 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "create_task",
-    "Put a task on the team's board, optionally assigned and tied to an event, property, client, sales request or contractor.",
+    "Put a task on the team's board, optionally assigned and tied to an event, property, client, sales request, contractor or partner.",
     {
       title: z.string().min(1).max(300),
       details: z.string().max(10_000).optional(),
@@ -387,6 +389,7 @@ export function welodgeServer(person: Person, headers: Headers) {
       clientId: z.string().optional(),
       salesRequestId: z.string().optional(),
       contractorId: z.string().optional(),
+      partnerId: z.string().optional().describe("A partner — a city or tourism office, from list_partners — it is about."),
       links: z
         .array(z.object({ url: z.string().min(1).max(2000), title: z.string().max(200).optional() }))
         .max(20)
@@ -456,6 +459,7 @@ export function welodgeServer(person: Person, headers: Headers) {
       clientId: z.string().nullable().optional(),
       salesRequestId: z.string().nullable().optional(),
       contractorId: z.string().nullable().optional(),
+      partnerId: z.string().nullable().optional(),
     },
     write,
     async ({ ids, ...changes }) => {
@@ -789,6 +793,78 @@ export function welodgeServer(person: Person, headers: Headers) {
         contracts: c._count.contracts,
         tasks: c._count.tasks,
       })),
+  );
+
+  tool(
+    "list_partners",
+    "An event's partners — city, tourism, permit, police, organising-committee and other offices we work with on it (not properties, providers or clients) — with their ids, people and what is open with them.",
+    { eventId: z.string() },
+    read,
+    async ({ eventId }) =>
+      (await caller.partner.list({ eventId })).map((p) => ({
+        id: p.id,
+        name: p.name,
+        kind: p.kind,
+        about: p.about,
+        people: p.contacts.map((c) => `${c.name}${c.role ? `, ${c.role}` : ""}${c.email ? ` <${c.email}>` : ""}`),
+        workingOn: p.topics.map((t) => ({ id: t.id, title: t.title, status: t.status })),
+        openTasks: p._count.tasks,
+        link: `/events/${eventId}/partners/${p.id}`,
+      })),
+  );
+
+  tool("get_partner", "One partner in full: details, people and everything we are working on with them.", { id: z.string() }, read, async ({ id }) => {
+    const partner = await caller.partner.byId({ id });
+    if (!partner) throw new TRPCError({ code: "NOT_FOUND", message: "That partner no longer exists." });
+    return { ...partner, link: `/events/${partner.eventId}/partners/${partner.id}` };
+  });
+
+  tool(
+    "create_partner",
+    "Add a partner to an event's Partners tab — a city, tourism or other office we work with on it (it belongs to that event). List the event's partners first — a name already there is refused. Its people can be given here.",
+    {
+      eventId: z.string(),
+      name: z.string().min(1).max(200).describe("The office as they name it — 'City of Santa Monica — Tourism Bureau'."),
+      kind: z.enum(["CITY", "TOURISM", "PERMITS", "POLICE", "ORGANISING_COMMITTEE", "GOVERNMENT", "VENUE", "COMMUNITY", "OTHER"]),
+      about: z.string().max(2000).optional().describe("What they are to us, in a few words."),
+      contacts: z
+        .array(z.object({ name: z.string().min(1), role: z.string().optional(), email: z.string().optional(), phone: z.string().optional() }))
+        .max(30)
+        .optional(),
+    },
+    write,
+    async ({ contacts, ...input }) => {
+      const made = await caller.partner.create({ ...input, contacts: contacts ?? [] } as never);
+      return { id: made.id, link: `/events/${made.eventId}/partners/${made.id}` };
+    },
+  );
+
+  tool(
+    "add_partner_contact",
+    "Add one person to a partner — the official we write to or met — keeping the others.",
+    { partnerId: z.string(), name: z.string().min(1).max(200), role: z.string().max(200).optional(), email: z.string().max(200).optional(), phone: z.string().max(100).optional() },
+    write,
+    async (input) => {
+      const made = await caller.partner.addContact(input as never);
+      return { contactId: made.id };
+    },
+  );
+
+  tool(
+    "save_partner_topic",
+    "Keep something we are working on with a partner — 'Temporary housing exemption for the Games' — and where it stands: OPEN (to start), IN_PROGRESS (in discussion), AGREED, STALLED or CLOSED, with notes in words. Give its id (from get_partner) to change one.",
+    {
+      partnerId: z.string(),
+      id: z.string().optional(),
+      title: z.string().min(1).max(300),
+      status: z.enum(["OPEN", "IN_PROGRESS", "AGREED", "STALLED", "CLOSED"]),
+      notes: z.string().max(5000).optional(),
+    },
+    write,
+    async (input) => {
+      const topic = await caller.partner.saveTopic(input as never);
+      return { topicId: topic.id };
+    },
   );
 
   tool("get_contractor", "One contractor in full: details, contacts, contracting details and the properties it serves.", { id: z.string() }, read, async ({ id }) => {
