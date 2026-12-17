@@ -10,9 +10,12 @@ import { notify } from "~/server/notify";
  * a client on the inventory sheet this should create a blocking task for the
  * supplier"): rooms blocked for a client on the stock sheet have to be held at
  * the hotel too. One open task per hotel, client and event — a later block
- * there is added to it as a comment. It goes to whoever has these rooms with
- * the hotel (their acquisition rep), else whoever handled the hotel's contact
- * task, else the event's accommodation managers, else the person who blocked.
+ * there is added to it as a comment. It goes to the hotel's account manager on
+ * the event (its Contracting tab — the owner, 2026-12-17: "assigned to the
+ * appropriate account manager"), else whoever has these rooms with the hotel
+ * (their acquisition rep), else whoever handled the hotel's contact task, else
+ * the event's accommodation managers, else the person who blocked. However the
+ * rooms were blocked: the stock sheet, a sales request, an offer or Claude.
  */
 export const BLOCKING = "Blocking";
 
@@ -77,7 +80,8 @@ export async function ensureBlockTasks(
     const owners = [...new Set(nights.filter((night) => entry.slotIds.has(night.slotId)).map((night) => night.acquisitionOwnerId))].filter(
       (id): id is string => Boolean(id),
     );
-    let assignees = owners;
+    const entryOfHotel = await tx.scoutingEntry.findFirst({ where: { propertyId, eventId: input.eventId }, select: { accountManagerId: true } });
+    let assignees = entryOfHotel?.accountManagerId ? [entryOfHotel.accountManagerId] : owners;
     if (!assignees.length) {
       const contact = await tx.task.findFirst({
         where: { propertyId, eventId: input.eventId, type: { name: HOTEL_CONTACT } },
