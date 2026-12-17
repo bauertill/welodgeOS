@@ -1058,6 +1058,14 @@ not recorded and not counted; neither are chat messages or emails.
   ▸ details with the before → after. Filter by person, by area, or search a word. *Everyone in
   the team* leaves out what was done by no one in the team — a client answering a rate card,
   an import — which has its own choice, *Clients and OS*. *Show older* goes further back.
+- **The time in the person's own time zone** (the owner, 2026-12-17: "show the activity as it was
+  completed in the local timezone. Also show the timezone"): each change shows the clock where the
+  person who made it is, with the place and the zone under it — *16:21 · Johannesburg · GMT+2*,
+  *09:05 · Los Angeles · PST* — and the date too when that is not the same day as yours; hovering
+  shows the time in your own zone. The zone is the one their browser last reported when they used
+  OS (the same one their morning email goes by), so a change made while travelling shows in the
+  zone they were last seen in. Someone with no zone known — a client, an import — shows in yours.
+  The day headings and *last active* stay in your time.
 - **Done through Claude** (the owner, 2026-12-17): the *who* is **Claude**, with the meeting, call or
   email it came from underneath when there was one (§2.10) — not the name of whoever was talking to
   Claude, which shows on hover; choosing that person still lists them, and *Through Claude* still

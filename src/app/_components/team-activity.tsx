@@ -30,7 +30,22 @@ const AREA_STYLE: Record<Area, string> = {
 };
 
 const dayKeyUtc = (date: Date) => date.toISOString().slice(0, 10);
-const time = (date: Date) => date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const time = (date: Date, timeZone?: string) => date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
+/** Where a time zone is, as people say it: "America/Los_Angeles" → "Los Angeles". */
+const place = (timeZone: string) => (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " ");
+/** Its short name on that day: "PST", "CET", "GMT+2". */
+const zoneName = (date: Date, timeZone: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(date).find((part) => part.type === "timeZoneName")?.value ?? "";
+/** Whether a time zone is one this browser knows — a bad one would break the whole page. */
+const knownZone = (timeZone: string | null | undefined): timeZone is string => {
+  if (!timeZone) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+};
 const nameOf = (person: { name: string | null; email: string | null } | null) => (person ? (person.name ?? person.email ?? "Someone") : "Clients and OS");
 
 /**
@@ -203,7 +218,7 @@ function ActivityLine({ line }: { line: Line }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-[13px]">
-      <span className="text-ink-500 w-11 shrink-0 font-light tabular-nums">{time(line.at)}</span>
+      <LocalTime at={line.at} timeZone={line.actor?.timeZone} />
       {line.viaClaude ? (
         // Done through Claude (the owner, 2026-12-17): "Claude" and the meeting it came from, not the
         // name of whoever was talking to it — that stays on hover, and in the person filter.
@@ -234,5 +249,30 @@ function ActivityLine({ line }: { line: Line }) {
         {open && line.details && <span className="text-ink-500 mt-1 block text-xs font-light whitespace-pre-line">{line.details}</span>}
       </span>
     </li>
+  );
+}
+
+/**
+ * The time a change was made where the person who made it was (the owner, 2026-12-17: "show the
+ * activity as it was completed in the local timezone. Also show the timezone"): their clock and
+ * their zone, with the viewer's own time on hover. Someone OS knows no zone for — a client, an
+ * import, a person not signed in since zones were recorded — shows in the viewer's time.
+ */
+function LocalTime({ at, timeZone }: { at: Date; timeZone: string | null | undefined }) {
+  if (!knownZone(timeZone)) {
+    return <span className="text-ink-500 w-32 shrink-0 font-light tabular-nums">{time(at)}</span>;
+  }
+  const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const otherDay = at.toLocaleDateString("en-CA", { timeZone }) !== at.toLocaleDateString("en-CA", { timeZone: mine });
+  return (
+    <span className="w-32 shrink-0" title={`${time(at)} your time${mine === timeZone ? "" : ` (${place(mine)})`}`}>
+      <span className="text-ink-700 block font-light tabular-nums">
+        {time(at, timeZone)}
+        {otherDay && <span className="text-ink-500 ml-1 text-[11px]">{at.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone })}</span>}
+      </span>
+      <span className="text-ink-500 block text-[11px] font-light whitespace-nowrap">
+        {place(timeZone)} · {zoneName(at, timeZone)}
+      </span>
+    </span>
   );
 }
