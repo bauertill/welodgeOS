@@ -15,7 +15,7 @@ import type { PlaceCategory, PropertyType, ScoutingStatus } from "generated/pris
 import { env } from "~/env";
 import { formatDay } from "~/lib/format";
 import { placeIcon } from "~/lib/place-icons";
-import { isApartmentLike, placeCategoryLabels, scoutingStatusLabels } from "~/lib/scouting";
+import { isApartmentLike, isResort, placeCategoryLabels, scoutingStatusLabels } from "~/lib/scouting";
 import { AddPropertyForm } from "~/app/_components/add-property-on-map";
 import { AddressSearch } from "~/app/_components/address-search";
 import { LayersPanel } from "~/app/_components/map-layers";
@@ -111,7 +111,7 @@ function useShown(eventId: string | undefined, layers: MapLayer[]) {
       // As above.
     }
   };
-  const ids = [...layers.map((layer) => layer.id), "contracted", "hotels", "apartments"];
+  const ids = [...layers.map((layer) => layer.id), "contracted", "hotels", "resorts", "apartments"];
   return {
     isShown: (id: string) => (id === "transit" ? hidden.includes("transit:on") : !hidden.includes(id)),
     toggle: (id: string) =>
@@ -830,10 +830,12 @@ export function ScoutingMap({
   const contractedPins = pins.filter((pin) => pin.status === "CONTRACTED");
   const otherPins = pins.filter((pin) => pin.status !== "CONTRACTED");
   const apartmentPins = otherPins.filter((pin) => pin.type && isApartmentLike(pin.type));
-  const hotelPins = otherPins.filter((pin) => !(pin.type && isApartmentLike(pin.type)));
+  const resortPins = otherPins.filter((pin) => pin.type && isResort(pin.type));
+  const hotelPins = otherPins.filter((pin) => !(pin.type && (isApartmentLike(pin.type) || isResort(pin.type))));
   const shownPins = [
     ...(shown.isShown("contracted") ? contractedPins : []),
     ...(shown.isShown("hotels") ? hotelPins : []),
+    ...(shown.isShown("resorts") ? resortPins : []),
     ...(shown.isShown("apartments") ? apartmentPins : []),
   ];
   // A place being added from the Layers panel: its spot, and whether the next map click sets it.
@@ -913,7 +915,7 @@ export function ScoutingMap({
     if (!hit) return null;
     if (kind === "pin") {
       const pin = hit as MapPin;
-      const layer = pin.status === "CONTRACTED" ? "contracted" : pin.type && isApartmentLike(pin.type) ? "apartments" : "hotels";
+      const layer = pin.status === "CONTRACTED" ? "contracted" : pin.type && isApartmentLike(pin.type) ? "apartments" : pin.type && isResort(pin.type) ? "resorts" : "hotels";
       if (!shown.isShown(layer)) shown.toggle(layer);
     } else {
       const place = hit as MapPlace;
@@ -1071,12 +1073,12 @@ export function ScoutingMap({
             layers={layers}
             places={places}
             shown={shown}
-            propertyCounts={{ contracted: contractedPins.length, hotels: hotelPins.length, apartments: apartmentPins.length }}
+            propertyCounts={{ contracted: contractedPins.length, hotels: hotelPins.length, resorts: resortPins.length, apartments: apartmentPins.length }}
             draftPoint={draftPoint}
             setDraftPoint={setDraftPoint}
             picking={picking}
             setPicking={setPicking}
-            pinsIn={{ contracted: contractedPins, hotels: hotelPins, apartments: apartmentPins }}
+            pinsIn={{ contracted: contractedPins, hotels: hotelPins, resorts: resortPins, apartments: apartmentPins }}
             onGoTo={goTo}
           />
         )}
@@ -1198,7 +1200,7 @@ export function ScoutingMap({
                     className={`flex h-7 w-7 items-center justify-center rounded-md border-2 text-[14px] leading-none shadow-md transition-transform group-hover:scale-110 ${pin.status === "CONTRACTED" ? "border-[#0a7a47]" : "border-white"} ${openId === pin.id ? "ring-brand-300 scale-110 ring-4" : ""}`}
                     style={{ background: propertyColor(pin) }}
                   >
-                    {pin.type && isApartmentLike(pin.type) ? "🏠" : "🛏️"}
+                    {pin.type && isApartmentLike(pin.type) ? "🏠" : pin.type && isResort(pin.type) ? "🏔️" : "🛏️"}
                   </span>
                   <span className="bg-ink-900 pointer-events-none absolute bottom-full left-1/2 mb-1.5 hidden -translate-x-1/2 rounded-full px-2.5 py-1 text-[12px] font-medium whitespace-nowrap text-white shadow-lg group-hover:block">
                     {pin.name}

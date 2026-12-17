@@ -1549,6 +1549,12 @@ make it one item"), its count the board's and the layer's together (pointing at 
 many of each), its ⋯ opening that layer to change or take out from under — and is ticked on and
 off with it; the same for Apartments. The panel lists **Contracted, Hotels and Apartments first**, then the map's layers and Google public transport (the owner, 2026-11-25).
 
+**Resorts** (the owner, 2026-12-17, for Alpes 2030: "add a property type called Resorts"). The
+type once called *Resort / lodge* is now **Resort**. On the map resorts are **a layer of their
+own**, *Resorts* (🏔️), between Hotels and Apartments, ticked on and off like them; it is listed
+only on a map that has resorts. A contracted resort is under *Contracted*, like every
+contracted property. Elsewhere a resort still counts as a hotel (rooms, not apartments' units).
+
 **Research hotels by their stars** (the owner, 2026-11-25: "categorise them, 2* 3* etc. and then
 remove the star rating in the beginning of the name"). A point keeps a hotel's **stars**: read off
 "3\* …" in front of its name on import, the name kept without them; the points already on the map
@@ -7447,7 +7453,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.3 Event team | **Built** | Project lead and accommodation managers per event, in its settings; shown on its page. They receive each new sales request's Sourcing task and its notice |
 | §3.1 Property | **Built** | Name, type, address, city, country, coordinates, stars, website, phone, notes, stated total |
 | §3.1 More property types | **Built** (2026-11-11) | Motel, extended stay, student housing, hostel, bed & breakfast and other, beside hotel, apartment and aparthotel — for the LA28 move from monday.com (the owner). Each behaves as a hotel (rooms with beds, stars), an apartment (units with bedrooms, no stars: student housing) or both (extended stay, like an aparthotel). monday's furnished, luxury and complex apartments come in as Apartment, budget hotels as Hotel. Rating is stars only — monday's review scores (4.3/5) are not brought over (the owner) |
-| §3.1 Types from the team | **Built** (2026-11-17) | Added *Furnished apartment*, *Unfurnished apartment*, *Guest house*, *Individual home* and *Resort / lodge* (the team). Guest houses and resorts behave as hotels; both apartments and individual homes as apartments (units with bedrooms and bathrooms). The apartments already on the system are not guessed: they show as **Apartment (to sort)** until someone sorts each into furnished or unfurnished (the owner asked Ami to, 2026-11-17); the type stays last in every list for that |
+| §3.1 Types from the team | **Built** (2026-11-17) | Added *Furnished apartment*, *Unfurnished apartment*, *Guest house*, *Individual home* and *Resort / lodge* (the team) — renamed *Resort* on 2026-12-17, with its own *Resorts* layer on the map (§3.7). Guest houses and resorts behave as hotels; both apartments and individual homes as apartments (units with bedrooms and bathrooms). The apartments already on the system are not guessed: they show as **Apartment (to sort)** until someone sorts each into furnished or unfurnished (the owner asked Ami to, 2026-11-17); the type stays last in every list for that |
 | §3.1 Address search on Google Maps | **Built** | On the property form (new and edit). *Places API (New)* switched on and allowed on `GOOGLE_MAPS_SERVER_KEY` (Till, 2026-10-05) — the same switch moved the sourcing task's search for properties not in the system, and its contact lookup, from OpenStreetMap to Google |
 | §3.1 Scouting form in tabs | **Built** (2026-11-17) | The whole property form, grouped into tabs, as a pop-up over the event's Properties tab and as a page; save from any tab, the problem's tab opened and marked red, *Save and scout another*. Replaces the quick scouting screen (2026-10-03) |
 | §3.1 Duplicate properties | **Built** | Compared by distinctive name words, street address and 150 m on the map, on the scouting form and the server; shown with why, to open or add instead; saving anyway needs *It is a different property* |
