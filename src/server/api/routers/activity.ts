@@ -213,7 +213,7 @@ export const activityRouter = createTRPCRouter({
               where: auditWhere,
               orderBy: { createdAt: "desc" },
               take: PAGE,
-              select: { id: true, createdAt: true, entity: true, entityId: true, summary: true, changes: true, actor: { select: { id: true, name: true, email: true } } },
+              select: { id: true, createdAt: true, entity: true, entityId: true, summary: true, changes: true, actor: { select: { id: true, name: true, email: true, timeZone: true } } },
             })
           : [],
         wantLedger
@@ -230,7 +230,7 @@ export const activityRouter = createTRPCRouter({
                 nightCount: true,
                 undoneAt: true,
                 event: { select: { id: true, name: true } },
-                actor: { select: { id: true, name: true, email: true } },
+                actor: { select: { id: true, name: true, email: true, timeZone: true } },
               },
             })
           : [],
