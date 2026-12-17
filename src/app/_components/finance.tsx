@@ -112,6 +112,26 @@ function EventFilter({ value, onChange }: { value: string; onChange: (id: string
   );
 }
 
+/**
+ * Who a row is with — the property, provider or client (the team, 2026-12-17: "Can we have a filter
+ * here for provider/property name?") — chosen from those on the board.
+ */
+function NameFilter({ names, value, onChange, every }: { names: string[]; value: string; onChange: (name: string) => void; every: string }) {
+  const options = [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  return (
+    <div className="w-64">
+      <Select value={options.includes(value) ? value : ""} onChange={(e) => onChange(e.target.value)} aria-label={every}>
+        <option value="">{every}</option>
+        {options.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
 /** Per currency, never converted (doc §7). */
 function Totals({ rows }: { rows: { cents: number | null; currency: string | null }[] }) {
   const sums = new Map<string, number>();
@@ -131,7 +151,10 @@ export function PaymentsBoard({ eventId: fixedEvent }: { eventId?: string } = {}
   const utils = api.useUtils();
   const payments = api.finance.payments.useQuery({ party, show, eventId: eventId || undefined }, { placeholderData: keepPreviousData });
   const setStatus = api.finance.setPaymentStatus.useMutation({ onSuccess: () => void utils.finance.invalidate() });
-  const rows = payments.data ?? [];
+  const [name, setName] = useState("");
+  const all = payments.data ?? [];
+  // A name not on this side (switched to clients, another event) filters nothing.
+  const rows = name && all.some((row) => row.counterparty === name) ? all.filter((row) => row.counterparty === name) : all;
   const overdue = rows.filter((row) => !isSettled(row.status) && daysUntil(row.dueOn) < 0);
   const soon = rows.filter((row) => !isSettled(row.status) && daysUntil(row.dueOn) >= 0 && daysUntil(row.dueOn) <= 7);
 
@@ -154,6 +177,7 @@ export function PaymentsBoard({ eventId: fixedEvent }: { eventId?: string } = {}
           </Select>
         </div>
         {!fixedEvent && <EventFilter value={eventId} onChange={setEventId} />}
+        <NameFilter names={all.map((row) => row.counterparty)} value={name} onChange={setName} every={party === "SUPPLIER" ? "Every property or provider" : "Every client"} />
       </div>
 
       {(overdue.length > 0 || soon.length > 0) && (
@@ -356,7 +380,9 @@ export function CancellationsBoard({ eventId: fixedEvent }: { eventId?: string }
   const [chosenEvent, setEventId] = useState("");
   const eventId = fixedEvent ?? chosenEvent;
   const rows = api.finance.cancellations.useQuery({ show, eventId: eventId || undefined }, { placeholderData: keepPreviousData });
-  const data = rows.data ?? [];
+  const [name, setName] = useState("");
+  const named = name && (rows.data ?? []).some((row) => row.counterparty === name);
+  const data = (rows.data ?? []).filter((row) => !named || row.counterparty === name);
 
   return (
     <div className="space-y-6">
@@ -369,6 +395,7 @@ export function CancellationsBoard({ eventId: fixedEvent }: { eventId?: string }
           </Select>
         </div>
         {!fixedEvent && <EventFilter value={eventId} onChange={setEventId} />}
+        <NameFilter names={(rows.data ?? []).map((row) => row.counterparty)} value={name} onChange={setName} every="Every property, provider or client" />
       </div>
 
       {(["SUPPLIER", "CLIENT"] as const).map((party) => (
