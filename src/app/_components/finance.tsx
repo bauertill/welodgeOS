@@ -556,11 +556,11 @@ function CancellationSide({
                                 className="block"
                                 title={
                                   party === "SUPPLIER"
-                                    ? "These rooms were bought before contracts were tied to rooms: counted from the hotel's bought rooms at this event."
+                                    ? "Some rooms were bought with no contract chosen: those at the hotels this contract covers count under it, as one agreement shares its terms."
                                     : "These rooms were sold before contracts were tied to rooms: counted from the deal's sold rooms."
                                 }
                               >
-                                {party === "SUPPLIER" ? "at this hotel" : "on this deal"}, not tied to the contract
+                                {party === "SUPPLIER" ? "some at its hotels" : "on this deal"}, not tied to the contract
                               </span>
                             )}
                           </span>

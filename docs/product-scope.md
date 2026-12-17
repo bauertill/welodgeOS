@@ -6746,6 +6746,18 @@ deadlines count the rooms of them all (Finances › Cancellations). Claude can d
 (*alsoPropertyIds* on registering or correcting a contract). Every change is in the contract's
 history ("now also covers …", "no longer covers …").
 
+**Rooms bought with no contract chosen still count** (the team, 2026-12-17: "We signed one agreement
+for 2 properties and therefore they share cancellation terms"). Moxie's agreement covers two
+buildings; the rooms at the first were bought under it, those at the second with none, so its
+cancellation share and its agreement check counted only the first. Now a supplier contract counts,
+with its own rooms, the rooms bought with no contract at every property **only it covers** at that
+event — so one agreement's cancellation terms apply to all its properties' rooms. Where two supplier
+contracts cover the same property, which one such rooms are under cannot be told and they are not
+counted. On the stock sheet, **a hotel with one supplier contract has it chosen for you** in the
+side panel ("Chosen for you — the only supplier contract for this hotel"), so the rooms bought
+there are tied to it; *None* can still be picked. Properties whose terms differ have their own
+contract.
+
 **Where the invoice goes** (the owner, 2026-11-24: "sometimes they have specific instructions like
 send to this email address or upload to this system, we need to remember this. It needs to be on
 the reminder and on the payment sheet"). Each contract has **invoice and payment instructions** —

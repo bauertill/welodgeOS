@@ -1325,6 +1325,15 @@ function ContractPicker({
   );
   const label = party === "SUPPLIER" ? "Supplier contract" : "Client contract";
   const chosen = options.find((contract) => contract.id === value);
+  // The hotel's one supplier contract is chosen for you (the team, 2026-12-17: one agreement for
+  // two properties, rooms at the second bought with none) — once, so "None" can still be picked.
+  const suggested = useRef(false);
+  const only = party === "SUPPLIER" && options.length === 1 ? options[0]!.id : null;
+  useEffect(() => {
+    if (suggested.current || !only || value || varies) return;
+    suggested.current = true;
+    onChange(only);
+  }, [only, value, varies, onChange]);
 
   if (!owner) {
     return (
@@ -1343,7 +1352,9 @@ function ContractPicker({
           ? `This contract is still missing ${chosen.missing.join(", ")}.`
           : varies
             ? "These nights are under different contracts — leave it to keep each night's own."
-            : undefined
+            : suggested.current && value === only
+              ? "Chosen for you — the only supplier contract for this hotel."
+              : undefined
       }
     >
       {adding ? (
