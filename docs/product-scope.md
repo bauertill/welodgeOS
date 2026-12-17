@@ -1537,6 +1537,11 @@ map, **🔗 Copy link to this map** copies it, to save as a bookmark or send to 
 browser's own address also changes to the map's while it is open, so bookmarking the page works
 too. Signed out, the link goes through signing in and then to the map.
 
+**The map stays where it is put** (the owner, 2026-12-17: "every so often the map zooms you
+out, it's quite annoying"). It frames every point when it opens, and again only when what is
+being looked at changes — searching around a place, places found nearby, an address searched.
+The board refreshing, a filter changed or a pin moved no longer zooms it back out.
+
 **Right-click on the map** (the owner, 2026-12-17). On a property's pin it opens a menu: *Show
 details* (its panel), **✥ Move on the map** (as above, straight into moving it) and *Open the
 property →*. Anywhere else on an event's map it offers **＋ Add to the map here** — the add form
@@ -1679,6 +1684,11 @@ getting there:
 | **Bike** | Google's cycling route. |
 | **Car** | Google's driving route, **without live traffic**: a typical journey, not a rush-hour one. |
 | **Public transport** | Google's public transport route: trains, metro, trams, buses and the walking between them. |
+
+**Bike can be switched off per event** (the owner, 2026-12-17: "remove by Bike on the Alpes 2030
+map"): *Travel times by bike on the map*, on the event's Edit, ticked unless said otherwise.
+Unticked, the property panels show only car and public transport, and Google is not asked for
+the cycling routes. **Alpes 2030 has it off**; every other event keeps it.
 
 **To which places** (the team, 2026-12-15: "this list is simply too long" — every point of an
 imported map was listed, and Google answered none of them): the places distances are measured

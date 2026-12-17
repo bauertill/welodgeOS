@@ -143,6 +143,10 @@ model Event {
   /// (doc §7.2, the owner 2026-12-14). No invoice is made without both.
   invoiceCode           String?
   abaninjaProductCode   String?
+  /// Travel times by bike on the map's property panels (doc §3.8); off where nobody cycles —
+  /// Alpes 2030 (the owner, 2026-12-17: "remove by Bike on the Alpes 2030 map"), and Google is
+  /// then not asked for them.
+  travelByBike          Boolean   @default(true)
   /// The local emergency numbers, on every guest's room page (doc §6.11): "Fire, ambulance, police: 911".
   emergencyNumbers      String?
   /// Where the event is, for the guests' pages: their room's details show from the arrival morning

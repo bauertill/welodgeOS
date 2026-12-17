@@ -27,6 +27,8 @@ export type EventFormValues = {
   /** What invoices call it, and its AbaNinja product (doc §7.2). */
   invoiceCode?: string;
   abaninjaProductCode?: string;
+  /** Travel times by bike on the map (doc §3.8). */
+  travelByBike?: boolean;
 };
 
 export const emptyEvent: EventFormValues = {
@@ -75,7 +77,7 @@ export function EventForm({
 
   const saving = create.isPending || update.isPending;
 
-  const set = (key: keyof typeof values, value: string) =>
+  const set = (key: keyof typeof values, value: string | boolean) =>
     setValues((current) => ({ ...current, [key]: value }));
 
   const submit = (event: React.FormEvent) => {
@@ -99,7 +101,7 @@ export function EventForm({
       endDate,
       status: values.status,
       currency: values.currency,
-      ...(initial.id ? { invoiceCode: values.invoiceCode ?? "", abaninjaProductCode: values.abaninjaProductCode ?? "" } : {}),
+      ...(initial.id ? { invoiceCode: values.invoiceCode ?? "", abaninjaProductCode: values.abaninjaProductCode ?? "", travelByBike: values.travelByBike ?? true } : {}),
     };
 
     if (initial.id) update.mutate({ ...payload, id: initial.id });
@@ -190,6 +192,10 @@ export function EventForm({
               <Field label="AbaNinja product code" hint="The product its client invoices are booked on — how the accountant links them. D0008 for LA28.">
                 <Input value={values.abaninjaProductCode ?? ""} onChange={(e) => set("abaninjaProductCode", e.target.value)} placeholder="D0008" />
               </Field>
+              <label className="text-ink-700 flex items-center gap-2 self-end pb-2 text-[13px]">
+                <input type="checkbox" checked={values.travelByBike ?? true} onChange={(e) => set("travelByBike", e.target.checked)} className="accent-brand-500 h-4 w-4" />
+                Travel times by bike on the map
+              </label>
             </>
           )}
         </div>

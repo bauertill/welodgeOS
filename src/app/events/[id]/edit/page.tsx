@@ -43,6 +43,7 @@ export default async function EditEventPage({
           currency: event.currency,
           invoiceCode: event.invoiceCode ?? "",
           abaninjaProductCode: event.abaninjaProductCode ?? "",
+                  travelByBike: event.travelByBike,
         }}
       />
 
