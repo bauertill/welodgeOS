@@ -17,7 +17,7 @@ export default async function BriefingPage() {
     <>
       <PageHeader
         title="President's Briefing"
-        subtitle="The company at a glance: every agreement and where it stands, every client and their bookings, what we sold against what we bought, the money in and out, and what needs attention. Seen only by Volki, Raphael and Brandon."
+        subtitle="The company at a glance: every agreement and where it stands, every client and their bookings, what we sold against what we bought, the money in and out, what needs attention, and the risks. Seen only by Volki, Raphael and Brandon."
       />
       <PresidentsBriefingView />
     </>

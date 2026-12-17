@@ -135,14 +135,16 @@ export function Th({ children, className = "" }: { children: React.ReactNode; cl
 export function Td({
   children,
   colSpan,
+  className = "",
 }: {
   children: React.ReactNode;
   colSpan?: number;
+  className?: string;
 }) {
   return (
     <td
       colSpan={colSpan}
-      className="border-ink-200/40 border-b px-5 py-3.5 align-top"
+      className={`border-ink-200/40 border-b px-5 py-3.5 align-top ${className}`}
     >
       {children}
     </td>

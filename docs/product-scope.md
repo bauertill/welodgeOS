@@ -1101,7 +1101,7 @@ sales vs acquisitions").
   built. It is last in their menu (the owner, 2026-12-14) as *President's Briefing*; for anyone else it is not in the menu,
   and its address shows nothing. There is no screen yet to give it to someone else: that is a
   change to the system.
-- **It changes nothing.** Every figure is worked out on opening, from the same room-nights,
+- **It changes nothing** — except the risk register on *Risks*, below. Every figure is worked out on opening, from the same room-nights,
   contracts, offers and payments the rest of the system shows (§5, §7) — *Refresh* reads them
   again, *Print* prints the open tab.
 - **Overview** — the money across every event: contracted revenue, committed cost, the margin
@@ -1146,6 +1146,63 @@ sales vs acquisitions").
 - **Money in several currencies:** the business figures, the money by event and the margins are
   in US dollars at the day's rate; a client's contracted, pipeline, received and outstanding
   amounts stay in their contracts' own currencies.
+- **Risks** (the president, 2026-12-17: "a risk analysis dashboard … mapping out all potential
+  risks … COVID … a big hotel breaks their agreement … clients don't pay … natural disasters …
+  if we lose a customer, or a whole hotel … if an event is cancelled what is the effect"). Four
+  parts, top to bottom:
+  - **Risk map** — every open risk on a 5×5 grid: how likely (1 rare … 5 almost certain) against
+    how bad (1 minor … 5 severe). The score is the two multiplied: 1–4 low, 5–9 medium, 10–14
+    high, 15–25 critical, with a count of each beside the map. *Before controls* shows the risk as
+    it is; *after controls* uses the second pair of scores, what is left once the controls work
+    (the same as before where that pair is not scored). Each risk has a number, kept on both
+    maps; a click opens it.
+  - **Risk register** — every risk, highest first: area (event, health & safety, suppliers,
+    clients, money, legal & compliance, operations, reputation), both scores, owner and status
+    (*Open*, *Watching*, *Closed*; a closed risk stays listed, greyed, and leaves the map). A
+    click opens it in a popup to read in full and change: what could happen, the scores, the
+    owner, the controls (what we do about it) and the legal side. **Twenty starting risks** come
+    with the system, each with its controls and legal note: pandemic (COVID, Tokyo 2020), event
+    cancelled, event postponed or moved (Tokyo 2020, Qatar 2022 moved to winter), a hotel not
+    honouring its agreement, hotels pulling out or repricing over local costs (the 2025 Los
+    Angeles hotel wage), a hotel going bankrupt or being sold, a client not paying, a client
+    cancelling beyond what the hotel lets us cut, rooms bought and not sold, natural disasters
+    (the January 2025 Los Angeles wildfires), new housing and short-let rules (Qatar's state
+    accommodation agency; Santa Monica and Los Angeles short-let rules), terrorism and unrest,
+    visas and travel, currency, paying hotels before clients pay us, too much with one hotel or
+    client, a guest-data leak, payment fraud, a supplier's conduct, and key people. Their
+    wording lives in the code; once changed, the board's own copy is kept and shown instead. *Take
+    off the register* hides a starting risk (*Taken off the register* lists them, with *Put
+    back*); *Add a risk* adds one of their own, which can be deleted. Who changed a risk last and
+    when is kept on it. **Changes do not go into the team's activity**, as the rest of the
+    system's do: the register is for those let into the briefing only.
+  - Findings from reading our own agreements go in as **the board's own risks** in the register,
+    not into the system's code: client and supplier terms stay in the database, where only those
+    let into the briefing see them.
+  - **The money if it happens**, in US dollars at the day's rate, from the same contracts,
+    payments and room-nights as the rest of the briefing:
+    - *If we lose a client* — each client with a contract or sold rooms, biggest first: their
+      share of all sales (a quarter or more is marked), contracted, paid so far, still owed,
+      what their rooms cost us, the margin we lose, and **our loss**: what their rooms cost us,
+      less what we resell, less what they already paid (never below nothing). A slider sets how
+      much of their rooms we manage to resell at cost — none, to begin with.
+    - *If we lose a hotel* — each property with rooms bought, per event: whose guests are in it,
+      room-nights sold of those bought, paid to them so far (an agreement covering several
+      properties shared between them by what their rooms cost), the extra to rehouse the guests
+      sold there, **our loss if rehoused** (what we paid them, taken as lost, plus that extra),
+      and the client money at stake if we cannot rehouse (what those rooms sold for). A slider
+      sets how much more rehousing costs than we paid — 50% to begin with, up to 300%.
+    - *If an event is cancelled* — each event with contracts: committed to hotels (the
+      agreements' totals, or the bought rooms' cost where that is more), paid out, contracted
+      with clients, received, the next hotel cancellation date not yet handled, and two
+      outcomes: **everyone keeps what's paid** (client money received less money paid out) and
+      the worst, **hotels hold us, clients are let off** (we owe everything committed and give
+      clients their money back). The best — force majeure working on both sides — loses only
+      our own costs and is said in words.
+  - **The legal side** — what Qatar 2022 and COVID taught about accommodation and event
+    contracts, which law decides (Swiss, California, Brazilian, Qatari) and what it says, and the
+    controls the board can ask for (back-to-back terms, pandemic and government-action wording,
+    clients paying before we pay hotels, insurance, sanctions checks, guest data, local rules).
+    Drawn from public sources on 17 Dec 2026 to discuss with our lawyers: not legal advice.
 
 ### 3.1 Property
 
@@ -7499,7 +7556,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.10 Factsheet for guests | **Built** (2026-12-04; several per property 2026-12-07) | From the Media tab or Marketing: an editor with a live preview, then a shareable link (no sign-in) to a factsheet in our own design — cover, your stay, a page per room type with photos, getting around — that prints as a PDF, one 16:9 page each. Never a rate. Title, words, what's included, last line, every photo, each room type's page and the places listed editable; empty boxes follow the property. Several per property, each general or for a client, one can start as a copy of another. Not built: a factsheet in another language |
 | §2.14 Marketing | **Built** (2026-12-07) | A menu panel with two pages: every factsheet (search, make, edit, copy link, switch off, delete) and every property video (search, play, open). Not built: videos made or edited here |
 | §2.15 Activity | **Built** (2026-12-08; every action in OS writes history since 2026-12-14 — inspections, defects, guest links, photos, map, groups, comments, updates, agreement templates, profile; agreement edits say what was taken out and put in) | Team › Activity, admins only: per person over today / 7 / 30 / 90 days — changes, areas, room-nights moved, through Claude, a bar per day, last active — and every change, by day, named and linked, with details; filter by person, area, word. Counts what the history and the room-night ledger record; page views, chat and emails are not tracked |
-| §2.16 President's Briefing | **Built** (2026-12-09) | One page for Volki, Raphael and Brandon only: Overview (money in US$ at the day's rate, agreements, pipeline opening to its requests, position, money by event), Agreements (client and supplier, with status and signed copy), Clients & bookings with the margin per contract, Sales vs acquisitions per event, Needs attention. Read only, worked out on opening. No screen to give someone else access yet |
+| §2.16 President's Briefing | **Built** (2026-12-09) | One page for Volki, Raphael and Brandon only: Overview (money in US$ at the day's rate, agreements, pipeline opening to its requests, position, money by event), Agreements (client and supplier, with status and signed copy), Clients & bookings with the margin per contract, Sales vs acquisitions per event, Needs attention. Read only, worked out on opening. No screen to give someone else access yet. **Risks** (2026-12-17): risk map and register (twenty starting risks the board can rescore, own, close, hide or add to; findings from our agreements added as their own risks), the money if we lose a client, a hotel or an event, and the legal side — the register is the one thing the briefing stores |
 | §3.10 Media uploads and dragging | **Built** (2026-12-01) | Photos and videos for clients dropped onto the Media tab or chosen with *Upload from computer*, kept in the private file store under the property and served to rate cards and guests' pages from the site; removing one deletes it from the store; photos reordered by dragging |
 | §6.10 Inspections and defects | **Built** (2026-11-26; live with the rest of Operations 2026-12-02) | Standard apartment checklists (facility yes/no, inventory counts, area by area) kept and edited under Inspection checklists, the first from the EXPO Osaka sheets; each room type can adjust its own; the event's Operations tab with every apartment held, and the rooms of any hotel the team adds (2026-11-29), where it stands (not inspected → planned → under way → defects to fix → fixed, to check → Ready for check-in); planning with an Inspection task for the inspector; the inspection walked on a phone — photo dump, ✓/✗, counts, defects pre-written for missing items, severity chosen on site or Not sure; the defect inbox: decide Not sure, make Cleaning / Maintenance / Other tasks, Done → fixed, then checked; a celebration on Ready for check-in. Built 2026-11-29: every property with bookings by default (*No inspections needed*), planning before each arrival, the calendar, notes and problems on any item, N/A, the Wi-Fi speed test, suggested items approved by the office, each property's own checklist, the US standard checklist, the defect inbox by property and room, the property report, the event's Operations views. Built 2026-12-11 (Ami's feedback): Pre-Inspections opens on this week's and next week's check-ins, the first on top, with how soon and the rooms with defects marked; the hotel confirmation on each room's row; each room's inspection day shown before planning; Remove on a suggestion that waits; words to describe a defect; how to check the safety items; Power outlets out of the standard list; the defect inbox soonest check-in first; the Reports view folded into Pre-Inspections; arrival days to jump to on Check-in. Not yet: the check-out inspection, a printable sheet |
 | §6.12 Check-out | **Built** (2026-11-30; live 2026-12-02) | The check-out inspection of each stay, compared with the room as the guests found it (what worked, how many were there), the previous answer shown beside each item; the Check-out view per property on a phone — inspect, key returned, checked out; departures on the calendar; the check-out report with every difference, its photos and the office's call (charge, wear and tear, was there before), and what the guests reported |
