@@ -456,6 +456,57 @@ function SidePanel({
 }
 
 /** A point taken off the map, from its panel — after asking. */
+/** The right-click menu on the map: a property's options, or adding something where it was clicked. */
+function MapMenu({
+  menu,
+  pin,
+  canAdd,
+  onDetails,
+  onMove,
+  onAdd,
+  onClose,
+}: {
+  menu: { x: number; y: number; point?: { latitude: number; longitude: number } };
+  pin?: MapPin;
+  canAdd: boolean;
+  onDetails: (pin: MapPin) => void;
+  onMove: (pin: MapPin) => void;
+  onAdd: (point: { latitude: number; longitude: number }) => void;
+  onClose: () => void;
+}) {
+  const item = "hover:bg-ink-50 text-ink-900 block w-full px-3.5 py-2 text-left text-[13px]";
+  const run = (action: () => void) => () => {
+    action();
+    onClose();
+  };
+  const point = menu.point;
+  if (!pin && !(point && canAdd)) return null;
+  return (
+    <div id="map-menu" role="menu" className="border-ink-200/60 absolute z-30 w-48 overflow-hidden rounded-lg border bg-white py-1 shadow-xl" style={{ left: menu.x, top: menu.y }} onContextMenu={(event) => event.preventDefault()}>
+      {pin ? (
+        <>
+          <p className="text-ink-500 truncate px-3.5 pt-1 pb-1.5 text-[11px] font-medium tracking-wider uppercase">{pin.name}</p>
+          <button type="button" role="menuitem" className={item} onClick={run(() => onDetails(pin))}>
+            Show details
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={run(() => onMove(pin))}>
+            ✥ Move on the map
+          </button>
+          <Link href={pin.href} role="menuitem" className={item} onClick={onClose}>
+            Open the property →
+          </Link>
+        </>
+      ) : (
+        point && (
+          <button type="button" role="menuitem" className={item} onClick={run(() => onAdd(point))}>
+            ＋ Add to the map here
+          </button>
+        )
+      )}
+    </div>
+  );
+}
+
 /** Moving a property on the map: drag its pin (or click where it is), then save — the property's own position, on every map. */
 function MoveProperty({ pin, moving, onStart, onEnd }: { pin: MapPin; moving: { latitude: number; longitude: number } | null; onStart: () => void; onEnd: () => void }) {
   const utils = api.useUtils();
@@ -824,6 +875,31 @@ export function ScoutingMap({
    * to move it on the map"): its pin follows a drag or a click on the map until saved or cancelled.
    */
   const [moving, setMoving] = useState<{ pinId: string; latitude: number; longitude: number } | null>(null);
+  /**
+   * The right-click menu (the owner, 2026-12-17: "enable right clicking on the map, and add move on
+   * map as one of the options"): on a property — its details, move it, its page; on the map — add
+   * to the map there. Where it opens, inside the map.
+   */
+  const mapBox = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; pinId?: string; point?: { latitude: number; longitude: number } } | null>(null);
+  const menuAt = (clientX: number, clientY: number) => {
+    const box = mapBox.current?.getBoundingClientRect();
+    return box ? { x: Math.min(clientX - box.left, box.width - 200), y: Math.min(clientY - box.top, box.height - 130) } : { x: clientX, y: clientY };
+  };
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      if (event.target instanceof Node && document.getElementById("map-menu")?.contains(event.target)) return;
+      setMenu(null);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [menu]);
   const openPin = (id: string) => {
     pinClickedAt.current = Date.now();
     setOpenId(id);
@@ -904,7 +980,26 @@ export function ScoutingMap({
 
   return (
     <div ref={frame} className="border-ink-200/60 flex flex-col overflow-hidden rounded-xl border bg-white md:flex-row">
-      <div className="relative min-w-0 flex-1">
+      <div ref={mapBox} className="relative min-w-0 flex-1">
+        {menu && (
+          <MapMenu
+            menu={menu}
+            pin={menu.pinId ? pins.find((pin) => pin.id === menu.pinId) : undefined}
+            canAdd={Boolean(eventId)}
+            onDetails={(pin) => openPin(pin.id)}
+            onMove={(pin) => {
+              openPin(pin.id);
+              setMoving({ pinId: pin.id, latitude: pin.latitude, longitude: pin.longitude });
+            }}
+            onAdd={(point) => {
+              setOpenId(null);
+              setAddingProperty(true);
+              setPropertyPoint(point);
+              setPickingProperty(false);
+            }}
+            onClose={() => setMenu(null)}
+          />
+        )}
         {pickingProperty && (
           <p className="bg-ink-900 absolute top-16 left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1.5 text-xs text-white shadow-md">Click the spot on the map</p>
         )}
@@ -992,6 +1087,12 @@ export function ScoutingMap({
             defaultZoom={points.length ? 12 : 6}
             gestureHandling="greedy"
             clickableIcons={false}
+            onContextmenu={(event) => {
+              const dom = event.domEvent;
+              const latLng = event.detail.latLng;
+              if (!latLng || !(dom instanceof MouseEvent) || Date.now() - pinClickedAt.current < 300) return;
+              setMenu({ ...menuAt(dom.clientX, dom.clientY), point: { latitude: latLng.lat, longitude: latLng.lng } });
+            }}
             onClick={(event) => {
               // While moving a property, a click on the map puts it there.
               if (moving && event.detail.latLng) {
@@ -1084,7 +1185,15 @@ export function ScoutingMap({
                 onClick={() => openPin(pin.id)}
               >
                 {/* Our property (2026-10-13): a bed for a hotel, a house for an apartment, coloured by its stars. */}
-                <span className="group relative block translate-y-1/2">
+                <span
+                  className="group relative block translate-y-1/2"
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    pinClickedAt.current = Date.now();
+                    setMenu({ ...menuAt(event.clientX, event.clientY), pinId: pin.id });
+                  }}
+                >
                   <span
                     className={`flex h-7 w-7 items-center justify-center rounded-md border-2 text-[14px] leading-none shadow-md transition-transform group-hover:scale-110 ${pin.status === "CONTRACTED" ? "border-[#0a7a47]" : "border-white"} ${openId === pin.id ? "ring-brand-300 scale-110 ring-4" : ""}`}
                     style={{ background: propertyColor(pin) }}
