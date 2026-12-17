@@ -1530,6 +1530,12 @@ position** keeps it and *Cancel* puts it back. It is the property's own position
 every event's map and in every distance measured from it; the address stays as written. On the
 property's own page the location's pin can be dragged too, as before.
 
+**Venues and other places move the same way** (the owner, 2026-12-17: "allow us to move venues,
+just like we do with properties"). A venue's, station's, airport's or any map point's panel has
+**✥ Move on the map** too, and its right-click menu *Show details* and *✥ Move on the map*: drag
+or click, then **Save position**. A place belongs to its event, so it moves on that event's map;
+every property's distance and travel time to it follow. The event's history says it was moved.
+
 **A link straight to the map** (the owner, 2026-12-17: the team keeps a bookmark straight to
 its Google map, "could we do something similar"). Every event's map has its own address,
 **os.welodge.net/events/…/map**, which opens the event's Properties tab already on *Map*. On the
@@ -1542,7 +1548,7 @@ out, it's quite annoying"). It frames every point when it opens, and again only 
 being looked at changes — searching around a place, places found nearby, an address searched.
 The board refreshing, a filter changed or a pin moved no longer zooms it back out.
 
-**Right-click on the map** (the owner, 2026-12-17). On a property's pin it opens a menu: *Show
+**Right-click on the map** (the owner, 2026-12-17). On a property's pin (and, the same day, on a venue or other place, without *Open the property*) it opens a menu: *Show
 details* (its panel), **✥ Move on the map** (as above, straight into moving it) and *Open the
 property →*. Anywhere else on an event's map it offers **＋ Add to the map here** — the add form
 opened with its pin already on that spot. A click elsewhere or Escape closes the menu.

@@ -409,7 +409,9 @@ function SidePanel({
             Open →
           </Link>
 
-          {onMoveStart && onMoveEnd && <MoveProperty key={`move-${pin.id}`} pin={pin} moving={moving} onStart={onMoveStart} onEnd={onMoveEnd} />}
+          {onMoveStart && onMoveEnd && (
+            <MovePoint key={`move-${pin.id}`} point={{ kind: "property", id: pin.propertyId, latitude: pin.latitude, longitude: pin.longitude }} moving={moving} onStart={onMoveStart} onEnd={onMoveEnd} />
+          )}
           {eventId && <ContactTaskBox key={pin.propertyId} propertyId={pin.propertyId} eventId={eventId} />}
           {eventId && <RemoveProperty key={`remove-${pin.id}`} pin={pin} layers={layers} onDone={onClose} />}
 
@@ -444,6 +446,11 @@ function SidePanel({
         <div className="mt-4">
           {eventId && layers.length > 0 ? <MoveToLayer key={`layer-${place.id}`} place={place} layers={layers} /> : place.layerName && <p className="text-ink-500 -mt-3 mb-2 text-xs font-light">On the {place.layerName} layer</p>}
           {place.notes && <p className="text-ink-700 mb-3 text-[13px] font-light whitespace-pre-line">{place.notes}</p>}
+          {eventId && onMoveStart && onMoveEnd && (
+            <div className="-mt-1 mb-3">
+              <MovePoint key={`move-${place.id}`} point={{ kind: "place", id: place.id, latitude: place.latitude, longitude: place.longitude }} moving={moving} onStart={onMoveStart} onEnd={onMoveEnd} />
+            </div>
+          )}
           {eventId && <PlaceToBoard key={`board-${place.id}`} place={place} onDone={onClose} />}
           {eventId && <RemovePoint key={`remove-${place.id}`} place={place} onDone={onClose} />}
           {place.lines ? (
@@ -469,6 +476,7 @@ function SidePanel({
 function MapMenu({
   menu,
   pin,
+  place,
   canAdd,
   onDetails,
   onMove,
@@ -477,9 +485,10 @@ function MapMenu({
 }: {
   menu: { x: number; y: number; point?: { latitude: number; longitude: number } };
   pin?: MapPin;
+  place?: MapPlace;
   canAdd: boolean;
-  onDetails: (pin: MapPin) => void;
-  onMove: (pin: MapPin) => void;
+  onDetails: (point: MapPin | MapPlace) => void;
+  onMove: (point: MapPin | MapPlace) => void;
   onAdd: (point: { latitude: number; longitude: number }) => void;
   onClose: () => void;
 }) {
@@ -489,7 +498,7 @@ function MapMenu({
     onClose();
   };
   const point = menu.point;
-  if (!pin && !(point && canAdd)) return null;
+  if (!pin && !place && !(point && canAdd)) return null;
   return (
     <div id="map-menu" role="menu" className="border-ink-200/60 absolute z-30 w-48 overflow-hidden rounded-lg border bg-white py-1 shadow-xl" style={{ left: menu.x, top: menu.y }} onContextMenu={(event) => event.preventDefault()}>
       {pin ? (
@@ -505,6 +514,16 @@ function MapMenu({
             Open the property →
           </Link>
         </>
+      ) : place ? (
+        <>
+          <p className="text-ink-500 truncate px-3.5 pt-1 pb-1.5 text-[11px] font-medium tracking-wider uppercase">{place.name}</p>
+          <button type="button" role="menuitem" className={item} onClick={run(() => onDetails(place))}>
+            Show details
+          </button>
+          <button type="button" role="menuitem" className={item} onClick={run(() => onMove(place))}>
+            ✥ Move on the map
+          </button>
+        </>
       ) : (
         point && (
           <button type="button" role="menuitem" className={item} onClick={run(() => onAdd(point))}>
@@ -516,32 +535,51 @@ function MapMenu({
   );
 }
 
-/** Moving a property on the map: drag its pin (or click where it is), then save — the property's own position, on every map. */
-function MoveProperty({ pin, moving, onStart, onEnd }: { pin: MapPin; moving: { latitude: number; longitude: number } | null; onStart: () => void; onEnd: () => void }) {
+/**
+ * Moving a property or a place (a venue, a station…) on the map: drag its pin, or click where it
+ * is, then save. A property's is its own position, on every map; a place is this event's.
+ */
+function MovePoint({
+  point,
+  moving,
+  onStart,
+  onEnd,
+}: {
+  point: { kind: "property"; id: string; latitude: number; longitude: number } | { kind: "place"; id: string; latitude: number; longitude: number };
+  moving: { latitude: number; longitude: number } | null;
+  onStart: () => void;
+  onEnd: () => void;
+}) {
   const utils = api.useUtils();
-  const save = api.property.patch.useMutation({
+  const router = useRouter();
+  const done = {
     onSuccess: async () => {
       await utils.invalidate();
+      // Places come with the page (the event's places of interest), so it is read again.
+      router.refresh();
       onEnd();
     },
-  });
+  };
+  const saveProperty = api.property.patch.useMutation(done);
+  const savePlace = api.place.setPosition.useMutation(done);
+  const save = point.kind === "property" ? saveProperty : savePlace;
   if (!moving)
     return (
       <button type="button" onClick={onStart} className="text-brand-700 mt-3 self-start text-[13px] font-medium hover:underline">
         ✥ Move on the map
       </button>
     );
-  const moved = Math.abs(moving.latitude - pin.latitude) > 1e-7 || Math.abs(moving.longitude - pin.longitude) > 1e-7;
+  const moved = Math.abs(moving.latitude - point.latitude) > 1e-7 || Math.abs(moving.longitude - point.longitude) > 1e-7;
   return (
     <div className="bg-brand-50 mt-3 rounded-lg p-3 text-[13px]">
-      <p className="text-ink-900 font-medium">Drag the pin to where the property is, or click on the map there.</p>
+      <p className="text-ink-900 font-medium">Drag the pin to where the {point.kind === "property" ? "property" : "place"} is, or click on the map there.</p>
       <p className="text-ink-500 mt-0.5 text-xs font-light">Zoom in for precision. The address stays as it is.</p>
       {save.error && <p className="mt-1 text-xs text-[#c03654]">{save.error.message}</p>}
       <div className="mt-2 flex items-center gap-3">
         <button
           type="button"
           disabled={!moved || save.isPending}
-          onClick={() => save.mutate({ id: pin.propertyId, latitude: moving.latitude, longitude: moving.longitude })}
+          onClick={() => save.mutate({ id: point.id, latitude: moving.latitude, longitude: moving.longitude })}
           className="bg-brand-400 hover:bg-brand-500 rounded-full px-3 py-1 font-medium text-white disabled:opacity-50"
         >
           {save.isPending ? "Saving…" : "Save position"}
@@ -885,14 +923,14 @@ export function ScoutingMap({
    * A property being moved (the owner, 2026-12-17: "I should be able to click and drag a property
    * to move it on the map"): its pin follows a drag or a click on the map until saved or cancelled.
    */
-  const [moving, setMoving] = useState<{ pinId: string; latitude: number; longitude: number } | null>(null);
+  const [moving, setMoving] = useState<{ pointId: string; latitude: number; longitude: number } | null>(null);
   /**
    * The right-click menu (the owner, 2026-12-17: "enable right clicking on the map, and add move on
    * map as one of the options"): on a property — its details, move it, its page; on the map — add
    * to the map there. Where it opens, inside the map.
    */
   const mapBox = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; pinId?: string; point?: { latitude: number; longitude: number } } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; pointId?: string; point?: { latitude: number; longitude: number } } | null>(null);
   const menuAt = (clientX: number, clientY: number) => {
     const box = mapBox.current?.getBoundingClientRect();
     return box ? { x: Math.min(clientX - box.left, box.width - 200), y: Math.min(clientY - box.top, box.height - 130) } : { x: clientX, y: clientY };
@@ -995,12 +1033,13 @@ export function ScoutingMap({
         {menu && (
           <MapMenu
             menu={menu}
-            pin={menu.pinId ? pins.find((pin) => pin.id === menu.pinId) : undefined}
+            pin={menu.pointId ? pins.find((pin) => pin.id === menu.pointId) : undefined}
+            place={menu.pointId ? places.find((place) => place.id === menu.pointId) : undefined}
             canAdd={Boolean(eventId)}
-            onDetails={(pin) => openPin(pin.id)}
-            onMove={(pin) => {
-              openPin(pin.id);
-              setMoving({ pinId: pin.id, latitude: pin.latitude, longitude: pin.longitude });
+            onDetails={(point) => openPin(point.id)}
+            onMove={(point) => {
+              openPin(point.id);
+              setMoving({ pointId: point.id, latitude: point.latitude, longitude: point.longitude });
             }}
             onAdd={(point) => {
               setOpenId(null);
@@ -1166,14 +1205,28 @@ export function ScoutingMap({
             {visiblePlaces.map((place) => (
               <AdvancedMarker
                 key={place.id}
-                position={{ lat: place.latitude, lng: place.longitude }}
-                title={place.name}
-                zIndex={10}
+                position={moving?.pointId === place.id ? { lat: moving.latitude, lng: moving.longitude } : { lat: place.latitude, lng: place.longitude }}
+                title={moving?.pointId === place.id ? `${place.name} — drag to move` : place.name}
+                zIndex={moving?.pointId === place.id ? 1000 : 10}
                 clickable
+                draggable={moving?.pointId === place.id}
+                onDragEnd={(event) => {
+                  const to = event.latLng;
+                  if (to && moving?.pointId === place.id) setMoving({ pointId: place.id, latitude: to.lat(), longitude: to.lng() });
+                }}
                 onClick={() => openPin(place.id)}
               >
                 {/* An icon in its layer's colour — its sport where it has one — named on pointing at it (2026-10-13). */}
-                <span className="group relative block translate-y-1/2">
+                <span
+                  className="group relative block translate-y-1/2"
+                  onContextMenu={(event) => {
+                    if (!eventId) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    pinClickedAt.current = Date.now();
+                    setMenu({ ...menuAt(event.clientX, event.clientY), pointId: place.id });
+                  }}
+                >
                   <span
                     className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[14px] leading-none shadow-md transition-transform group-hover:scale-110 ${openId === place.id ? "ring-brand-300 scale-110 ring-4" : ""}`}
                     style={{ background: place.stars ? propertyColor({ stars: place.stars }) : (place.color ?? "#9b1c31") }}
@@ -1191,15 +1244,15 @@ export function ScoutingMap({
             {shownPins.map((pin) => (
               <AdvancedMarker
                 key={pin.id}
-                position={moving?.pinId === pin.id ? { lat: moving.latitude, lng: moving.longitude } : { lat: pin.latitude, lng: pin.longitude }}
-                title={moving?.pinId === pin.id ? `${pin.name} — drag to move` : pin.name}
+                position={moving?.pointId === pin.id ? { lat: moving.latitude, lng: moving.longitude } : { lat: pin.latitude, lng: pin.longitude }}
+                title={moving?.pointId === pin.id ? `${pin.name} — drag to move` : pin.name}
                 // Properties sit above the places they are measured against.
                 zIndex={openId === pin.id ? 1000 : 100}
                 clickable
-                draggable={moving?.pinId === pin.id}
+                draggable={moving?.pointId === pin.id}
                 onDragEnd={(event) => {
                   const to = event.latLng;
-                  if (to && moving?.pinId === pin.id) setMoving({ pinId: pin.id, latitude: to.lat(), longitude: to.lng() });
+                  if (to && moving?.pointId === pin.id) setMoving({ pointId: pin.id, latitude: to.lat(), longitude: to.lng() });
                 }}
                 onClick={() => openPin(pin.id)}
               >
@@ -1210,7 +1263,7 @@ export function ScoutingMap({
                     event.preventDefault();
                     event.stopPropagation();
                     pinClickedAt.current = Date.now();
-                    setMenu({ ...menuAt(event.clientX, event.clientY), pinId: pin.id });
+                    setMenu({ ...menuAt(event.clientX, event.clientY), pointId: pin.id });
                   }}
                 >
                   <span
@@ -1293,8 +1346,11 @@ export function ScoutingMap({
 
       {(openProperty ?? openPlace) && (
         <SidePanel
-          moving={moving && openProperty && moving.pinId === openProperty.id ? moving : null}
-          onMoveStart={() => openProperty && setMoving({ pinId: openProperty.id, latitude: openProperty.latitude, longitude: openProperty.longitude })}
+          moving={moving && moving.pointId === (openProperty ?? openPlace)?.id ? moving : null}
+          onMoveStart={() => {
+            const open = openProperty ?? openPlace;
+            if (open) setMoving({ pointId: open.id, latitude: open.latitude, longitude: open.longitude });
+          }}
           onMoveEnd={() => setMoving(null)}
           pin={openProperty}
           place={openPlace}
