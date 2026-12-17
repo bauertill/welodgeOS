@@ -6962,6 +6962,9 @@ those four; everyone else sees *Finances* without a count:
   soonest first, with what it is for, its share and amount, its status (changed right in
   the list), and its documents. Overdue ones are red and those due within 7 days amber, and
   a line above sums each per currency. Paid ones are under *Paid*.
+- **Both boards filter by name** (the team, 2026-12-17: "Can we have a filter here for
+  provider/property name?"), besides by event: a list of the properties, providers and clients
+  on the board, each shown once.
 - **Cancellations**: *With suppliers* (green, like our stock on the stock sheet — what we may
   give back) and *With clients* (purple, like sold — what clients may give back to us), **both on
   the one page**, soonest first, ticked off as they are dealt with; it opens on **All**, dealt
