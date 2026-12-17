@@ -14,13 +14,17 @@ import { api } from "~/trpc/server";
 
 export default async function EventPropertiesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  /** ?view=map opens the map straight away — the link the team bookmarks (2026-12-17). */
+  searchParams: Promise<{ view?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/signin");
-
   const { id } = await params;
+  const view = (await searchParams).view === "map" ? "map" : "list";
+  // Signed out, a bookmark to the map comes back to the map after signing in.
+  if (!session?.user) redirect(`/signin?callbackUrl=${encodeURIComponent(`/events/${id}${view === "map" ? "?view=map" : ""}`)}`);
   const event = await api.event.byId({ id });
 
   if (!event) notFound();
@@ -63,7 +67,7 @@ export default async function EventPropertiesPage({
 
       <RoomingSubmittedNotice eventId={event.id} />
 
-      <ScoutingList eventId={event.id} places={places} layers={event.mapLayers} />
+      <ScoutingList eventId={event.id} places={places} layers={event.mapLayers} initialView={view} />
 
       <Card className="mt-8">
         <h2 className="text-ink-900 mb-3 text-[15px] font-medium">
