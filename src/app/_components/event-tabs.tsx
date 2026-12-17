@@ -26,6 +26,8 @@ const tabs = [
   { slug: "position", label: "Position", hint: "Where we are exposed, the money and each client's margin" },
   // Furniture, cleaning and other companies working on it (the owner, 2026-11-19).
   { slug: "contractors", label: "Contractors", hint: "The furniture, cleaning and other companies working on it" },
+  // City, tourism and other offices we work with on it (doc §3.15, the owner 2026-12-17).
+  { slug: "partners", label: "Partners", hint: "The city, tourism and other offices we work with on it" },
   // Getting apartments ready for check-in: inspections and defects (doc §6.10, 2026-11-26).
   { slug: "operations", label: "Operations", hint: "Apartments to get ready: inspections and defects" },
   // Feedback from exploring the event's areas (doc §3.13, the owner 2026-12-07).
@@ -90,8 +92,8 @@ export function EventTabs({ eventId }: { eventId: string }) {
     <nav className="border-ink-200/60 mb-6 flex flex-wrap gap-1 border-b">
       {tabs.filter((tab) => tab.slug !== "position" || me.data?.seesPosition).map((tab) => {
         const href = tab.slug ? `${base}/${tab.slug}` : base;
-        // A contractor's page sits under its event's Contractors tab (doc §3.11).
-        const active = pathname === href || (tab.slug === "contractors" && pathname.startsWith(`${href}/`));
+        // A contractor's or partner's page sits under its event's tab (doc §3.11, §3.15).
+        const active = pathname === href || ((tab.slug === "contractors" || tab.slug === "partners") && pathname.startsWith(`${href}/`));
         return (
           <Link
             key={tab.slug}

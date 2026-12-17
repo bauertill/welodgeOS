@@ -228,7 +228,7 @@ const places = [
     title: "Events",
     href: "/events",
     who: "Acquisitions, operations",
-    text: "Each event with its Properties and map, Inventory, Deadlines, Position, Event details, and Contractors: the furniture, cleaning and other companies working on it.",
+    text: "Each event with its Properties and map, Inventory, Deadlines, Position, Event details, Contractors: the furniture, cleaning and other companies working on it, and Partners: the city, tourism and other offices we work with.",
   },
   { title: "Sales", href: "/sales", who: "Sales", text: "Sales requests from first interest to signed, Clients and their contacts, and Rate cards." },
   { title: "Tasks", href: "/tasks", who: "Everyone", text: "The team's shared task board, as a Kanban or a list. Filter by person, event, status or priority." },

@@ -31,9 +31,10 @@ const scope = z
     salesRequestId: z.string().optional(),
     providerId: z.string().optional(),
     contractorId: z.string().optional(),
+    partnerId: z.string().optional(),
   })
-  .refine((value) => [value.propertyId, value.clientId, value.salesRequestId, value.providerId, value.contractorId].filter(Boolean).length === 1, {
-    message: "A feed is for exactly one property, chain, contractor, client or sales request.",
+  .refine((value) => [value.propertyId, value.clientId, value.salesRequestId, value.providerId, value.contractorId, value.partnerId].filter(Boolean).length === 1, {
+    message: "A feed is for exactly one property, chain, contractor, partner, client or sales request.",
   });
 
 const person = { select: { id: true, name: true, email: true, image: true } } as const;
@@ -42,6 +43,7 @@ const about = {
   property: { select: { id: true, name: true } },
   provider: { select: { id: true, name: true } },
   contractor: { select: { id: true, name: true } },
+  partner: { select: { id: true, name: true } },
   client: { select: { id: true, name: true } },
   salesRequest: { select: { id: true, client: { select: { id: true, name: true } }, event: { select: { name: true } } } },
 } as const;
@@ -62,21 +64,23 @@ function tabWhere(tab: BoardTab): Prisma.UpdateWhereInput {
       return { OR: [{ clientId: { not: null } }, { salesRequestId: { not: null } }] };
     case "ACCOMMODATION":
       return { OR: [{ propertyId: { not: null } }, { providerId: { not: null } }] };
-    // Other providers: those kept by name, and the contractors (doc §3.11).
+    // Other providers: those kept by name, the contractors (doc §3.11) and the partners — city,
+    // tourism and other offices (§3.15).
     case "OTHER":
-      return { OR: [{ otherProvider: { not: null } }, { contractorId: { not: null } }] };
+      return { OR: [{ otherProvider: { not: null } }, { contractorId: { not: null } }, { partnerId: { not: null } }] };
     case "TEAM":
-      return { propertyId: null, providerId: null, clientId: null, salesRequestId: null, otherProvider: null, contractorId: null };
+      return { propertyId: null, providerId: null, clientId: null, salesRequestId: null, otherProvider: null, contractorId: null, partnerId: null };
   }
 }
 
-type Tags = { propertyId?: string | null; providerId?: string | null; contractorId?: string | null; clientId?: string | null; salesRequestId?: string | null; otherProvider?: string | null };
+type Tags = { propertyId?: string | null; providerId?: string | null; contractorId?: string | null; partnerId?: string | null; clientId?: string | null; salesRequestId?: string | null; otherProvider?: string | null };
 
 /** Where an update is read in full: its property, chain, client or request — or the board. */
 function linkFor(tags: Tags) {
   if (tags.propertyId) return `/properties/${tags.propertyId}`;
   if (tags.providerId) return `/providers/${tags.providerId}`;
   if (tags.contractorId) return `/contractors/${tags.contractorId}`;
+  if (tags.partnerId) return `/partners/${tags.partnerId}`;
   if (tags.clientId) return `/clients/${tags.clientId}`;
   if (tags.salesRequestId) return `/sales/${tags.salesRequestId}`;
   return `/updates?tab=${tags.otherProvider ? "OTHER" : "TEAM"}`;
@@ -87,11 +91,12 @@ function whereFor(update: {
   property?: { name: string } | null;
   provider?: { name: string } | null;
   contractor?: { name: string } | null;
+  partner?: { name: string } | null;
   client?: { name: string } | null;
   salesRequest?: { client: { name: string } } | null;
   otherProvider?: string | null;
 }) {
-  return update.property?.name ?? update.provider?.name ?? update.contractor?.name ?? update.client?.name ?? update.salesRequest?.client.name ?? update.otherProvider ?? "the team's updates";
+  return update.property?.name ?? update.provider?.name ?? update.contractor?.name ?? update.partner?.name ?? update.client?.name ?? update.salesRequest?.client.name ?? update.otherProvider ?? "the team's updates";
 }
 
 const fileUrl = z
@@ -105,12 +110,13 @@ const fileUrl = z
  * Where an update's history line goes (doc §2.15): on what it is about — the property, the deal,
  * the client, the chain or the contractor — else the team's own updates.
  */
-function historyOf(update: { id: string; propertyId: string | null; salesRequestId: string | null; clientId: string | null; providerId: string | null; contractorId: string | null }) {
+function historyOf(update: { id: string; propertyId: string | null; salesRequestId: string | null; clientId: string | null; providerId: string | null; contractorId: string | null; partnerId: string | null }) {
   if (update.propertyId) return { entity: "Property", entityId: update.propertyId };
   if (update.salesRequestId) return { entity: "SalesRequest", entityId: update.salesRequestId };
   if (update.clientId) return { entity: "Client", entityId: update.clientId };
   if (update.providerId) return { entity: "Provider", entityId: update.providerId };
   if (update.contractorId) return { entity: "Contractor", entityId: update.contractorId };
+  if (update.partnerId) return { entity: "Partner", entityId: update.partnerId };
   return { entity: "Update", entityId: update.id };
 }
 const gist = (body: string) => (body.length > 120 ? `${body.slice(0, 117)}…` : body).replace(/\s+/g, " ");
@@ -130,6 +136,8 @@ export const updateRouter = createTRPCRouter({
       where = { OR: [{ providerId: input.providerId }, { property: { providerId: input.providerId } }] };
     } else if (input.contractorId) {
       where = { contractorId: input.contractorId };
+    } else if (input.partnerId) {
+      where = { partnerId: input.partnerId };
     } else {
       where = { salesRequestId: input.salesRequestId };
     }
@@ -236,6 +244,7 @@ export const updateRouter = createTRPCRouter({
         salesRequestId: z.string().optional(),
         providerId: z.string().optional(),
         contractorId: z.string().optional(),
+        partnerId: z.string().optional(),
         otherProvider: z.string().trim().max(200).optional(),
         body: z.string().min(1),
         kind: z.nativeEnum(UpdateKind).default("NOTE"),
@@ -268,6 +277,7 @@ export const updateRouter = createTRPCRouter({
           salesRequestId: input.salesRequestId || null,
           providerId: input.providerId || null,
           contractorId: input.contractorId || null,
+          partnerId: input.partnerId || null,
           otherProvider: input.otherProvider || null,
           fileUrl: input.fileUrl || null,
           authorId: ctx.session.user.id,
@@ -324,6 +334,7 @@ export const updateRouter = createTRPCRouter({
           salesRequestId: true,
           providerId: true,
           contractorId: true,
+          partnerId: true,
           otherProvider: true,
           replies: { select: { authorId: true } },
           ...about,
@@ -340,6 +351,7 @@ export const updateRouter = createTRPCRouter({
           salesRequestId: parent.salesRequestId,
           providerId: parent.providerId,
           contractorId: parent.contractorId,
+          partnerId: parent.partnerId,
           otherProvider: parent.otherProvider,
           authorId: ctx.session.user.id,
         },

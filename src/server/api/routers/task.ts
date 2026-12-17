@@ -49,6 +49,7 @@ const include = {
   client: { select: { id: true, name: true, shortName: true } },
   salesRequest: { select: { id: true, client: { select: { name: true } } } },
   contractor: { select: { id: true, name: true, eventId: true } },
+  partner: { select: { id: true, name: true, eventId: true } },
   /** The inspection it is for, or the defect it fixes (doc §6.10) — opened from the task. */
   inspection: { select: { id: true, status: true } },
   defect: { select: { inspectionId: true } },
@@ -75,6 +76,8 @@ const taskInput = z.object({
   salesRequestId: z.string().nullable().optional(),
   /** A furniture, cleaning… contractor it is about (doc §3.11). */
   contractorId: z.string().nullable().optional(),
+  /** A city, tourism or other partner office it is about (doc §3.15). */
+  partnerId: z.string().nullable().optional(),
   /** Only its maker sees it (doc §2.8). A private task can be moved to the team board, not back. */
   private: z.boolean().optional(),
 });
@@ -97,6 +100,7 @@ const readable = (task: Loaded) => ({
   client: task.client?.name ?? null,
   salesRequest: task.salesRequest ? `${task.salesRequest.client.name}'s request` : null,
   contractor: task.contractor?.name ?? null,
+  partner: task.partner?.name ?? null,
 });
 const historyFields = [
   { key: "title", label: "Task" },
@@ -113,6 +117,7 @@ const historyFields = [
   { key: "client", label: "Client" },
   { key: "salesRequest", label: "Sales request" },
   { key: "contractor", label: "Contractor" },
+  { key: "partner", label: "Partner" },
 ] as const;
 
 /** A sales request ties the task to its client and event as well, unless they were said. */
@@ -140,6 +145,7 @@ function dataFrom(input: z.infer<typeof taskInput>) {
     ...(input.clientId !== undefined && { clientId: input.clientId }),
     ...(input.salesRequestId !== undefined && { salesRequestId: input.salesRequestId }),
     ...(input.contractorId !== undefined && { contractorId: input.contractorId }),
+    ...(input.partnerId !== undefined && { partnerId: input.partnerId }),
   };
 }
 
@@ -163,6 +169,7 @@ export const taskRouter = createTRPCRouter({
           clientId: z.string().optional(),
           salesRequestId: z.string().optional(),
           contractorId: z.string().optional(),
+          partnerId: z.string().optional(),
           /** Leave out what was finished more than this many days ago. */
           doneWithinDays: z.number().int().min(1).max(3650).optional(),
           /** The team board (no private tasks), or your private board. Left out: everything you may see. */
@@ -183,6 +190,7 @@ export const taskRouter = createTRPCRouter({
           clientId: input.clientId,
           salesRequestId: input.salesRequestId,
           contractorId: input.contractorId,
+          partnerId: input.partnerId,
           requestedById: input.requestedById,
           ...(input.assigneeId && { assignees: { some: { id: input.assigneeId } } }),
           AND: [

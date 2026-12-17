@@ -118,6 +118,8 @@ model Event {
   /// Furniture, cleaning and other contractors working on it — each belongs
   /// to this event alone (doc §3.11, the owner 2026-11-19).
   contractors           Contractor[]
+  /// City, tourism and other officials and organisations we work with on it (doc §3.15, 2026-12-17).
+  partners              Partner[]
   propertyDocuments     PropertyDocument[]
   /// The event's team (doc §2.3): who leads it, and who sources its
   /// accommodation — given each new sales request's sourcing task (§4.11).
@@ -601,6 +603,85 @@ model Contractor {
 
   @@unique([eventId, name])
   @@index([eventId])
+}
+
+enum PartnerKind {
+  CITY
+  TOURISM
+  PERMITS
+  POLICE
+  ORGANISING_COMMITTEE
+  GOVERNMENT
+  VENUE
+  COMMUNITY
+  OTHER
+}
+
+/// A city, tourism or other office we work with on an event (doc §3.15, the owner 2026-12-17: "I am
+/// engaging with City and tourism officials in Los Angeles… They are not properties or providers or
+/// clients" — "it should be linked to the event please. Make a partners tab"): its people, what we
+/// are working on with it, and its emails, notes and tasks.
+model Partner {
+  id      String      @id @default(cuid())
+  event   Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId String
+  /// Unique within its event — "City of Santa Monica — Tourism Bureau".
+  name    String
+  kind    PartnerKind @default(OTHER)
+  /// What they are to us, in words — "Temporary housing rules in Santa Monica".
+  about   String?
+  website String?
+  email   String?
+  phone   String?
+  notes   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contacts PartnerContact[]
+  topics   PartnerTopic[]
+  updates  Update[]
+  tasks    Task[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model PartnerContact {
+  id    String  @id @default(cuid())
+  name  String
+  role  String?
+  email String?
+  phone String?
+
+  partner   Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId String
+
+  @@index([partnerId])
+}
+
+enum PartnerTopicStatus {
+  OPEN
+  IN_PROGRESS
+  AGREED
+  STALLED
+  CLOSED
+}
+
+/// Something we are working on with a partner — "Temporary housing exemption for the Games" — and
+/// where it stands.
+model PartnerTopic {
+  id        String             @id @default(cuid())
+  partner   Partner            @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId String
+  title     String
+  status    PartnerTopicStatus @default(OPEN)
+  /// Where it stands and what comes next, in words.
+  notes     String?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([partnerId])
 }
 
 /// A contractor's quote (doc §3.11, the owner 2026-11-26: "on the contractors
@@ -2265,6 +2346,9 @@ model Update {
   /// On a contractor (doc §3.11): on its page and the board's Other providers tab.
   contractor    Contractor? @relation(fields: [contractorId], references: [id], onDelete: Cascade)
   contractorId  String?
+  /// On a partner — a city or tourism office… (doc §3.15): on its page.
+  partner       Partner?    @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  partnerId     String?
   /// A file that goes with it — a Google Drive link for now (doc §2.6).
   fileUrl       String?
 
@@ -2278,6 +2362,7 @@ model Update {
   @@index([salesRequestId])
   @@index([parentId])
   @@index([providerId])
+  @@index([partnerId])
   @@index([createdAt])
 }
 
@@ -2618,6 +2703,9 @@ model Task {
   /// A contractor it is about (doc §3.11).
   contractor      Contractor?           @relation(fields: [contractorId], references: [id], onDelete: SetNull)
   contractorId    String?
+  /// A partner — a city or tourism office… — it is about (doc §3.15).
+  partner         Partner?              @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  partnerId       String?
 
   comments   TaskComment[]
   /// Files put on the task (doc §2.8, 2026-11-18).
@@ -2637,6 +2725,7 @@ model Task {
   @@index([propertyId])
   @@index([clientId])
   @@index([salesRequestId])
+  @@index([partnerId])
   @@index([private, createdById])
 }
 

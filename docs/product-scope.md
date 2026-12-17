@@ -2642,6 +2642,48 @@ that are not a quotation (§3.10) or a contract (§7) but are worth keeping with
 - **Not built.** Claude does not yet read a document. A proposal or offer saved here is not
   turned into a quotation: a hotel's prices still go in as a quotation (§3.10).
 
+### 3.15 Partners — city, tourism and other offices (2026-12-17)
+
+The owner (2026-12-17): "I am engaging with City and tourism officials in Los Angeles. Where do
+those contacts live in OS. They are not properties or providers or clients" — the example, an email
+with the City of Santa Monica's tourism bureau about a temporary housing regulations exemption for
+the Olympics — and: "it should be linked to the event please. Make a partners tab".
+
+**Where.** Each event has a **Partners** tab, after Contractors. A partner belongs to that event, as a
+contractor does (§3.11): the same office on another event is added there again.
+
+**A partner** is an office or organisation we work with but neither buy from nor sell to: a city, a
+tourism office, permits and licensing, police and safety, an organising committee, government, a
+venue, a community or business group, or other. *+ New partner* asks its name (unique on the event),
+its kind, what it is to us in a few words, and the person we speak to; its page opens next.
+
+**Its page**, laid out as a contractor's:
+
+- **What we are working on** — each topic ("Temporary housing exemption for the Games") with where it
+  stands — *To start, In discussion, Agreed, Stalled, Closed* — and notes in words; added and changed
+  in a popup. A closed one stays, faded.
+- **Meeting notes and updates** (§2.6) — notes, meeting feedback, call summaries, replies. They show
+  on the Updates board under *Other providers* too.
+- **Emails** — those with its people and its general email in the connected mailboxes, as on a
+  contractor's page.
+- **Tasks** (§2.8) — a task can be about a partner (*No partner* in the task form, filtered to the
+  event); its next steps with a date go here.
+- **People** and **Details** on the right — name, role, email, phone of each person; kind, what it is
+  to us, website, notes — edited in a popup. Every change is in its history (§2.15), people added and
+  taken off by name.
+
+**The tab** lists the event's partners — name and what they are to us, kind, people, what is open
+with them (closed topics left out) and open tasks — with a search over names, people and topics and a
+filter by kind.
+
+**Through Claude.** *list_partners*, *get_partner*, *create_partner*, *add_partner_contact* and
+*save_partner_topic*; *post_update* and *create_task* / *update_task* take a *partnerId*. Writing to or
+meeting an official, Claude files the email's gist or the meeting on the partner, keeps the topic and
+where it stands, and makes the next steps tasks — "from" the email or meeting (§2.10).
+
+**Not built:** files on a partner (a link goes in a note or a task); a partner shared across events;
+tying a topic to the properties it affects.
+
 ## 4. Phase 2 — Acquisition & Sales
 
 ### 4.1 The acquisition axis (supply)
@@ -7298,6 +7340,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §3.11 Contractors | **Built** (2026-11-19) | A Contractors tab per event — each contractor belongs to one event (no menu item since the same day); each with what it does, contacts, contracting details, properties it serves among the event's (shown on the property too), supplier contracts and payments, tasks and updates (board's Other providers tab); laid out like a provider's page with meeting notes, updates and its emails from connected Gmail first, details on the right edited in a popup (2026-12-14); quotes (accepted → its contract) and files and links (2026-11-26); Claude can add and fill in contractors, their quotes and links (2026-11-26) |
 | §3.13 Reports | **Built** (2026-12-07) | A Reports tab per event: feedback reports from exploring an area, and the event's site visit reports, meeting feedback, call summaries and site inspection feedback shown with them (filter buttons) — title, day, area, who went, the report, files uploaded and links; listed in the order they were put on OS, the last one first (not by the day they are about, 2026-12-08), with a search, read in a popup, added and edited in a popup, in the event's Log; posted and corrected through Claude too, a link opening the report (`?report=`) |
 | §3.14 Documents on a property | **Built** (2026-12-10) | A Documents tab on each property: upload files (up to 100 MB each) or paste links, filed as Our proposals / Their proposals & offers / Property information / Other, with an optional event and note; edit or remove (removing deletes the uploaded file). Claude does not read them yet |
+| §3.15 Partners | **Built** (2026-12-17) | A Partners tab per event: the city, tourism, permit and other offices we work with — kind, what they are to us, people; what we are working on with each and where it stands; notes and meetings, emails, tasks and history on its page; in the task form and on the Updates board; added and kept up through Claude |
 | §3.12 Site visit reports | **Built** (2026-11-26) | One visit to one or several properties: verdict per place, at a glance, room by room, issues and needs with video times, videos; a Site visits tab on each property and the provider, full-size report in Alex's layout, printable; verdict badge on the properties board; written on the site or posted by Claude. In-OS Claude writer waits on the AI key |
 | §2.6 Updates board | **Built** (2026-11-17) | Menu item with a red count; tabs Client · Accommodation · Other providers · For the team; one update shown on the board and on each page it is about, as links; several at once; hotel-chain updates (also on its properties, *via*); other providers by name; filters from existing records and text search, kept; *New* since last looked; *Notify* (emailed); Google Drive link as the file. File uploads **not built** |
 | §2.6 Update kinds and templates | **Built** | Note, Meeting feedback, Call summary, Site inspection feedback (properties only); date it took place; template headings drafted — to be replaced by the monday.com ones. Emails from contacts in the feed not built (needs the Gmail link) |
