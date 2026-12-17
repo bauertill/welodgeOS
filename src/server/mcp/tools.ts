@@ -7,6 +7,7 @@ import { unitInput, visitInput } from "~/lib/site-visits";
 import { createCaller } from "~/server/api/root";
 import { actingVia } from "~/server/audit";
 import { db } from "~/server/db";
+import { geocode } from "~/server/places";
 import { OFFER_PAGE_TEMPLATE } from "~/lib/offer-page-template";
 import { rateOf, serviceTotals, withMarkup } from "~/lib/client-services";
 
@@ -559,13 +560,24 @@ export function welodgeServer(person: Person, headers: Headers) {
     },
     write,
     async ({ eventId, roomTypes, contacts, ...property }) => {
+      // Placed on the map from its address, as the form does (doc §3.9): the full address first,
+      // else the town — a property with no position is on no map (2026-12-17, Alpes 2030).
+      const exact = property.address ? await geocode([property.address, property.city, property.country]) : null;
+      const town = exact ? null : await geocode([property.city, property.country]);
+      const at = exact ?? town;
       const created = await caller.property.create({
         ...property,
+        ...(at && { latitude: at.latitude, longitude: at.longitude }),
         categories: roomTypes.map((room) => ({ name: room.name, unitCount: room.rooms, capacity: room.sleeps, bedConfiguration: room.bedConfiguration, size: room.size, currency: "USD" })),
         contacts,
       });
       if (eventId) await caller.scouting.add({ eventId, propertyId: created.id });
-      return { propertyId: created.id, name: created.name, onEvent: eventId ?? null };
+      return {
+        propertyId: created.id,
+        name: created.name,
+        onEvent: eventId ?? null,
+        onMap: exact ? "at its address" : town ? "at the town's centre only — tell the person to drag the pin to the right place on the property" : "not placed: the address was not found — tell the person to set it on the property",
+      };
     },
   );
 
