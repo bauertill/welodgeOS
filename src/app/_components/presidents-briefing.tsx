@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { RisksTab } from "~/app/_components/briefing-risks";
 import { Card, MoneyTotal, SectionHeading, StatCard, Table, Td, Th } from "~/app/_components/ui";
 import { cancellationKindLabels, contractHref } from "~/lib/finance";
 import { formatDate, formatMoney } from "~/lib/format";
@@ -21,6 +22,7 @@ const tabs = [
   { key: "clients", label: "Clients & bookings" },
   { key: "position", label: "Sales vs acquisitions" },
   { key: "attention", label: "Needs attention" },
+  { key: "risks", label: "Risks" },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
 
@@ -97,6 +99,7 @@ export function PresidentsBriefingView() {
       {tab === "clients" && <Clients data={data} />}
       {tab === "position" && <Position data={data} />}
       {tab === "attention" && <Attention data={data} />}
+      {tab === "risks" && <RisksTab />}
     </div>
   );
 }

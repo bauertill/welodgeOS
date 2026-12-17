@@ -339,7 +339,13 @@ function SidePanel({
   eventId,
   layers = [],
   onClose,
+  moving = null,
+  onMoveStart,
+  onMoveEnd,
 }: {
+  moving?: { latitude: number; longitude: number } | null;
+  onMoveStart?: () => void;
+  onMoveEnd?: () => void;
   pin?: MapPin;
   place?: MapPlace;
   places: MapPlace[];
@@ -394,6 +400,7 @@ function SidePanel({
             Open →
           </Link>
 
+          {onMoveStart && onMoveEnd && <MoveProperty key={`move-${pin.id}`} pin={pin} moving={moving} onStart={onMoveStart} onEnd={onMoveEnd} />}
           {eventId && <ContactTaskBox key={pin.propertyId} propertyId={pin.propertyId} eventId={eventId} />}
           {eventId && <RemoveProperty key={`remove-${pin.id}`} pin={pin} layers={layers} onDone={onClose} />}
 
@@ -449,6 +456,44 @@ function SidePanel({
 }
 
 /** A point taken off the map, from its panel — after asking. */
+/** Moving a property on the map: drag its pin (or click where it is), then save — the property's own position, on every map. */
+function MoveProperty({ pin, moving, onStart, onEnd }: { pin: MapPin; moving: { latitude: number; longitude: number } | null; onStart: () => void; onEnd: () => void }) {
+  const utils = api.useUtils();
+  const save = api.property.patch.useMutation({
+    onSuccess: async () => {
+      await utils.invalidate();
+      onEnd();
+    },
+  });
+  if (!moving)
+    return (
+      <button type="button" onClick={onStart} className="text-brand-700 mt-3 self-start text-[13px] font-medium hover:underline">
+        ✥ Move on the map
+      </button>
+    );
+  const moved = Math.abs(moving.latitude - pin.latitude) > 1e-7 || Math.abs(moving.longitude - pin.longitude) > 1e-7;
+  return (
+    <div className="bg-brand-50 mt-3 rounded-lg p-3 text-[13px]">
+      <p className="text-ink-900 font-medium">Drag the pin to where the property is, or click on the map there.</p>
+      <p className="text-ink-500 mt-0.5 text-xs font-light">Zoom in for precision. The address stays as it is.</p>
+      {save.error && <p className="mt-1 text-xs text-[#c03654]">{save.error.message}</p>}
+      <div className="mt-2 flex items-center gap-3">
+        <button
+          type="button"
+          disabled={!moved || save.isPending}
+          onClick={() => save.mutate({ id: pin.propertyId, latitude: moving.latitude, longitude: moving.longitude })}
+          className="bg-brand-400 hover:bg-brand-500 rounded-full px-3 py-1 font-medium text-white disabled:opacity-50"
+        >
+          {save.isPending ? "Saving…" : "Save position"}
+        </button>
+        <button type="button" onClick={onEnd} className="text-ink-500 hover:underline">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function RemovePoint({ place, onDone }: { place: MapPlace; onDone: () => void }) {
   const router = useRouter();
   const utils = api.useUtils();
@@ -774,6 +819,11 @@ export function ScoutingMap({
    * map ignores a click that lands immediately after one on a pin.
    */
   const pinClickedAt = useRef(0);
+  /**
+   * A property being moved (the owner, 2026-12-17: "I should be able to click and drag a property
+   * to move it on the map"): its pin follows a drag or a click on the map until saved or cancelled.
+   */
+  const [moving, setMoving] = useState<{ pinId: string; latitude: number; longitude: number } | null>(null);
   const openPin = (id: string) => {
     pinClickedAt.current = Date.now();
     setOpenId(id);
@@ -943,6 +993,11 @@ export function ScoutingMap({
             gestureHandling="greedy"
             clickableIcons={false}
             onClick={(event) => {
+              // While moving a property, a click on the map puts it there.
+              if (moving && event.detail.latLng) {
+                setMoving({ ...moving, latitude: event.detail.latLng.lat, longitude: event.detail.latLng.lng });
+                return;
+              }
               // While adding, every click (not on a pin) puts the new pin there — a wrong spot is fixed by clicking again (the owner, 2026-11-23).
               if ((pickingProperty || addingProperty) && event.detail.latLng && Date.now() - pinClickedAt.current >= 300) {
                 setPropertyPoint({ latitude: event.detail.latLng.lat, longitude: event.detail.latLng.lng });
@@ -957,7 +1012,7 @@ export function ScoutingMap({
               if (Date.now() - pinClickedAt.current < 300) return;
               setOpenId(null);
             }}
-            draggableCursor={picking || pickingProperty || addingProperty ? "crosshair" : undefined}
+            draggableCursor={picking || pickingProperty || addingProperty || moving ? "crosshair" : undefined}
             fullscreenControl={false}
             style={{ height: fullScreen ? "100vh" : MAP_HEIGHT, width: "100%" }}
           >
@@ -1016,11 +1071,16 @@ export function ScoutingMap({
             {shownPins.map((pin) => (
               <AdvancedMarker
                 key={pin.id}
-                position={{ lat: pin.latitude, lng: pin.longitude }}
-                title={pin.name}
+                position={moving?.pinId === pin.id ? { lat: moving.latitude, lng: moving.longitude } : { lat: pin.latitude, lng: pin.longitude }}
+                title={moving?.pinId === pin.id ? `${pin.name} — drag to move` : pin.name}
                 // Properties sit above the places they are measured against.
                 zIndex={openId === pin.id ? 1000 : 100}
                 clickable
+                draggable={moving?.pinId === pin.id}
+                onDragEnd={(event) => {
+                  const to = event.latLng;
+                  if (to && moving?.pinId === pin.id) setMoving({ pinId: pin.id, latitude: to.lat(), longitude: to.lng() });
+                }}
                 onClick={() => openPin(pin.id)}
               >
                 {/* Our property (2026-10-13): a bed for a hotel, a house for an apartment, coloured by its stars. */}
@@ -1105,13 +1165,19 @@ export function ScoutingMap({
 
       {(openProperty ?? openPlace) && (
         <SidePanel
+          moving={moving && openProperty && moving.pinId === openProperty.id ? moving : null}
+          onMoveStart={() => openProperty && setMoving({ pinId: openProperty.id, latitude: openProperty.latitude, longitude: openProperty.longitude })}
+          onMoveEnd={() => setMoving(null)}
           pin={openProperty}
           place={openPlace}
           places={places}
           availability={availability}
           eventId={eventId}
           layers={layers}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            setMoving(null);
+            setOpenId(null);
+          }}
         />
       )}
     </div>

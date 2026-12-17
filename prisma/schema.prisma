@@ -4168,3 +4168,35 @@ model OpsDetail {
   @@index([eventId, propertyId])
   @@index([propertyId])
 }
+
+/// A risk on the President's Briefing risk register (doc §2.16, the president 2026-12-17: "a risk
+/// analysis dashboard … all potential risks and their level of possibility"). The starting risks
+/// live in the code (src/lib/risks.ts) under a `key`; a row with that key is the board's own
+/// view of it — scores, owner, controls — or hides it. A row without a key is a risk they added.
+model Risk {
+  id          String     @id @default(cuid())
+  key         String?    @unique
+  title       String
+  category    String
+  description String?
+  /// How likely, 1 (rare) to 5 (almost certain), and how bad, 1 (minor) to 5 (severe).
+  likelihood  Int
+  impact      Int
+  /// After the controls below — blank: same as above.
+  residualLikelihood Int?
+  residualImpact     Int?
+  owner       String?
+  controls    String?
+  legal       String?
+  status      RiskStatus @default(OPEN)
+  hidden      Boolean    @default(false)
+  updatedById String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+enum RiskStatus {
+  OPEN
+  WATCH
+  CLOSED
+}
