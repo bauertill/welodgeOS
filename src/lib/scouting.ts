@@ -149,7 +149,7 @@ export const propertyTypeLabels: Record<PropertyType, string> = {
   UNFURNISHED_APARTMENT: "Unfurnished apartment",
   GUEST_HOUSE: "Guest house",
   INDIVIDUAL_HOME: "Individual home",
-  RESORT_LODGE: "Resort / lodge",
+  RESORT_LODGE: "Resort",
   APARTHOTEL: "Aparthotel",
   MOTEL: "Motel",
   HOSTEL: "Hostel",
@@ -199,6 +199,8 @@ export function propertyKind(type: PropertyType): PropertyKind {
 }
 export const isHotelLike = (type: PropertyType) => propertyKind(type) === "hotel";
 export const isApartmentLike = (type: PropertyType) => propertyKind(type) === "apartment";
+/** Resorts have their own layer on the map (the owner, 2026-12-17, for Alpes 2030), apart from Hotels. */
+export const isResort = (type: PropertyType) => type === "RESORT_LODGE";
 
 /**
  * The places guests need to reach (doc §3.7). Venue first: it is the one every

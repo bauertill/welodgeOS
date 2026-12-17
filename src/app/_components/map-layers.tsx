@@ -203,7 +203,7 @@ export function LayersPanel({
   places: MapPlace[];
   shown: Shown;
   /** Properties on the map: contracted, and every other as Hotels or Apartments. */
-  propertyCounts?: { contracted: number; hotels: number; apartments: number };
+  propertyCounts?: { contracted: number; hotels: number; resorts: number; apartments: number };
   /** Where a new place goes, pinned on the map meanwhile. */
   draftPoint: Point | null;
   setDraftPoint: (point: Point | null) => void;
@@ -211,7 +211,7 @@ export function LayersPanel({
   picking: boolean;
   setPicking: (picking: boolean) => void;
   /** Our properties in each of the three property layers, for their lists of points. */
-  pinsIn?: Record<"contracted" | "hotels" | "apartments", { id: string; name: string }[]>;
+  pinsIn?: Record<"contracted" | "hotels" | "resorts" | "apartments", { id: string; name: string }[]>;
   /** A point picked in a layer's list: the map goes to it and opens it. */
   onGoTo?: (kind: "pin" | "place", id: string) => void;
 }) {
@@ -531,7 +531,7 @@ export function LayersPanel({
    * one item"): the board's and any layer shown under it counted together; its
    * ⋯ opens those layers, to change or take out from under it.
    */
-  const groupRow = (id: "hotels" | "apartments", name: string, swatch: React.ReactNode, count?: number) => {
+  const groupRow = (id: "hotels" | "resorts" | "apartments", name: string, swatch: React.ReactNode, count?: number) => {
     const grouped = layers.filter((layer) => layer.groupedWith === id);
     const points = places.filter((place) => grouped.some((layer) => layer.id === place.layerId)).length;
     return (
@@ -594,6 +594,8 @@ export function LayersPanel({
           {row("contracted", "Contracted", <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm border-2 border-[#0a7a47] bg-white" />, propertyCounts?.contracted)}
           {pointList("contracted", (pinsIn?.contracted ?? []).map((pin) => ({ kind: "pin" as const, id: pin.id, name: pin.name })))}
           {groupRow("hotels", "Hotels", <span className="border-ink-300 inline-block h-2.5 w-2.5 shrink-0 rounded-sm border-2 bg-white" />, propertyCounts?.hotels)}
+          {/* Resorts, only on a map that has some (the owner, 2026-12-17). */}
+          {(propertyCounts?.resorts ?? 0) > 0 && groupRow("resorts", "Resorts", <span className="inline-block w-2.5 shrink-0 text-center text-[10px]">🏔️</span>, propertyCounts?.resorts)}
           {groupRow("apartments", "Apartments", <span className="border-ink-300 inline-block h-2.5 w-2.5 shrink-0 rounded-full border-2 bg-white" />, propertyCounts?.apartments)}
           {layers.filter((layer) => !layer.groupedWith).map((layer) => layerRow(layer))}
           {row("transit", "Google public transport", <span className="inline-block w-2.5 shrink-0 text-center text-[10px]">🚇</span>)}
