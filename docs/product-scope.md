@@ -193,6 +193,11 @@ Neon in Frankfurt) owned by the We Lodge Vercel team. It answered at `welodge-os
 2026-09-24; that address now redirects to this one, so older links and bookmarks still
 arrive.
 
+**Its server runs in Frankfurt too, next to the database** (2026-12-17, after the team found the
+system slow). It had run in Washington, so every one of the many questions a page asks the
+database crossed the Atlantic and back: on staging the LA28 stock sheet took 4.7–8.2 s to
+answer from Washington and 1.2–1.7 s from Frankfurt, the event page 1.8–2.7 s against 0.4–0.5 s.
+
 **Every change passes through staging first.** A second copy of the system runs at
 **https://staging.welodge.net**, built from the `staging` branch, with its own database.
 A change is pushed to `staging`, checked there, and only then merged into `master`, which
