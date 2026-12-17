@@ -83,7 +83,7 @@ export default async function MeetingFeedbackGuidePage() {
             </li>
           ))}
         </ol>
-        <Note>Claude never posts without your yes. The feedback is recorded in OS under your name, &ldquo;via Claude&rdquo;.</Note>
+        <Note>Claude never posts without your yes. The feedback is recorded in OS under your name, &ldquo;via Claude&rdquo;. Tasks it makes from the meeting say which meeting they came from.</Note>
       </Section>
 
       {/* Prompts */}

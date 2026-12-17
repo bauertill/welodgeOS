@@ -557,7 +557,7 @@ team asks of each other. **Tasks** in the menu opens **one board that everyone s
 | Task | What it is, in a line — *Get photos and a video of Hotel Carmel*. Required |
 | Details | Anything the person doing it needs to know |
 | To complete | The team member or members who do it, from a dropdown of the team to search and tick (2026-10-11). Can be left empty for now |
-| Requested by | Who asked for it — whoever adds it, unless someone else is chosen. A task Claude adds through the connector shows **"Added by Claude"** and has no requester, so the person talking to Claude is not told each time it moves (the owner, 2026-12-07); tasks Claude added before were changed the same way |
+| Requested by | Who asked for it — whoever adds it, unless someone else is chosen. A task Claude adds through the connector shows **"Added by Claude"** — with the meeting it came from, *Added by Claude — from LA28 sales call, 15 Dec 2026*, when there was one (2026-12-17) — and has no requester, so the person talking to Claude is not told each time it moves (the owner, 2026-12-07); tasks Claude added before were changed the same way |
 | Deadline | Optional, a calendar day. Shown in red as *Overdue* once passed and not done |
 | Starts | Optional, a calendar day (the owner, 2026-12-07: "hide a task until a date"). Until that day the task is **kept off the Tasks board and My work**; a tick, *Show n starting later*, shows them, marked *Starts 3 Jan*. Its deadline reminders and the 14:00 email still count it. Empty: it shows at once |
 | Status | *Backlog* (noted for later), *To do*, *In progress*, *Done*. A new task is *To do* unless chosen otherwise |
@@ -817,6 +817,12 @@ the site refuses — a request marked Contracted without a contract, say — it 
 with the same reason. **Every change it makes is in the history as made by that person, "—
 via Claude"**, so a change made through Claude is told from one made by hand.
 
+**Where it came from** (the owner, 2026-12-17: "it shows my name when i add tasks from Claude… ideally
+it could say which meeting the task came from"). A task Claude adds from a meeting, a call or an
+email — and a link it puts on one — carries that meeting's name and day: the history line reads
+"— via Claude, from “LA28 sales call, 15 Dec 2026”", the task says **Added by Claude — from LA28
+sales call, 15 Dec 2026**, and the activity page shows it in place of the person's name (§2.15).
+
 | Claude can look up | Claude can change |
 | --- | --- |
 | Events; the team; clients (search, and one in full with its requests) | Register a sales request, for an existing client or a new one |
@@ -1047,6 +1053,10 @@ not recorded and not counted; neither are chat messages or emails.
   ▸ details with the before → after. Filter by person, by area, or search a word. *Everyone in
   the team* leaves out what was done by no one in the team — a client answering a rate card,
   an import — which has its own choice, *Clients and OS*. *Show older* goes further back.
+- **Done through Claude** (the owner, 2026-12-17): the *who* is **Claude**, with the meeting, call or
+  email it came from underneath when there was one (§2.10) — not the name of whoever was talking to
+  Claude, which shows on hover; choosing that person still lists them, and *Through Claude* still
+  counts them.
 - **Private tasks** (§2.8) stay private: someone else's private task is neither listed nor
   counted.
 

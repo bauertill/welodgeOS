@@ -146,7 +146,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
     // Their open tasks — not those that start on a later day (doc §2.8), nor private ones of others.
     const tasks = await db.task.findMany({
       where: { status: { not: "DONE" }, assignees: { some: { id: person.id } }, OR: [{ startOn: null }, { startOn: { lte: at } }] },
-      select: { id: true, title: true, deadline: true, priority: true, status: true, event: { select: { name: true } }, requestedBy: { select: { name: true } }, addedByClaude: true },
+      select: { id: true, title: true, deadline: true, priority: true, status: true, event: { select: { name: true } }, requestedBy: { select: { name: true } }, addedByClaude: true, addedFrom: true },
       orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
       take: 100,
     });
@@ -184,7 +184,7 @@ export async function sendSummaries(db: PrismaClient, at = new Date()) {
       if (task.priority === "HIGH") pills.push({ text: "High priority", tone: "red" });
       else if (task.priority) pills.push({ text: `${task.priority[0]}${task.priority.slice(1).toLowerCase()} priority`, tone: "grey" });
       if (task.event?.name) pills.push({ text: task.event.name, tone: "navy" });
-      return { title: task.title, pills, meta: task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? "Added by Claude" : null, link: `/tasks/${task.id}` };
+      return { title: task.title, pills, meta: task.requestedBy?.name ? `Requested by ${task.requestedBy.name}` : task.addedByClaude ? (task.addedFrom ? `Added by Claude — from ${task.addedFrom}` : "Added by Claude") : null, link: `/tasks/${task.id}` };
     };
     const overdue = tasks.filter((task) => task.deadline && dayKey(task.deadline) < now.day).length;
     // Each payment: late in red, due today in amber, else its day; who pays whom; the event.

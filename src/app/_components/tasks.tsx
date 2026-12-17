@@ -676,7 +676,7 @@ export function TaskTable({
               <td className={td}>
                 {task.assignees.length ? task.assignees.map(firstName).join(", ") : <span className="text-ink-400">Nobody yet</span>}
               </td>
-              {!compact && <td className={td}>{task.requestedBy ? firstName(task.requestedBy) : task.addedByClaude ? <span className="text-ink-500">Added by Claude</span> : <span className="text-ink-400">—</span>}</td>}
+              {!compact && <td className={td}>{task.requestedBy ? firstName(task.requestedBy) : task.addedByClaude ? <span className="text-ink-500" title={task.addedFrom ? `From ${task.addedFrom}` : undefined}>Added by Claude</span> : <span className="text-ink-400">—</span>}</td>}
               <td className={td}>
                 <Deadline task={task} />
               </td>
@@ -1018,7 +1018,7 @@ export function TaskView({ id, onRemoved }: { id: string; onRemoved?: () => void
         </span>
       </AssigneePicker>,
     ],
-    ["Requested by", t.requestedBy ? (t.requestedBy.name ?? t.requestedBy.email) : t.addedByClaude ? "Added by Claude" : "—"],
+    ["Requested by", t.requestedBy ? (t.requestedBy.name ?? t.requestedBy.email) : t.addedByClaude ? (t.addedFrom ? `Added by Claude — from ${t.addedFrom}` : "Added by Claude") : "—"],
     ["Deadline", <Deadline key="d" task={t} />],
     ...(t.startOn ? ([["Starts", `${formatDate(t.startOn)}${startsLater(t) ? " — off the board until then" : ""}`]] as [string, React.ReactNode][]) : []),
     ["Priority", t.priority ? <PriorityBadge key="p" priority={t.priority} /> : "—"],

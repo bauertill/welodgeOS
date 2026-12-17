@@ -2589,6 +2589,9 @@ model Task {
   /// "Added by Claude" as its requester, and nobody is set as requester — so
   /// whoever was talking to Claude is not told each time it moves.
   addedByClaude  Boolean         @default(false)
+  /// Where Claude found it — the meeting, call or email it came from ("LA28 sales call, 15 Dec
+  /// 2026"); the owner, 2026-12-17: the activity should say which meeting, not his name.
+  addedFrom      String?
 
   type   TaskType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
   typeId String?
