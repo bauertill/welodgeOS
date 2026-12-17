@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { dayKey } from "~/lib/dates";
 import { adminProcedure, createTRPCRouter } from "~/server/api/trpc";
+import { splitVia } from "~/server/audit";
 import { db as dbClient } from "~/server/db";
 
 type Db = typeof dbClient;
@@ -241,9 +242,9 @@ export const activityRouter = createTRPCRouter({
             actor: entry.actor,
             area: areaOf(entry.entity),
             thing,
-            summary: entry.summary,
             details: entry.changes,
-            viaClaude: entry.summary.includes(VIA_CLAUDE),
+            // Said in the "who" column instead — Claude, and the meeting it came from.
+            ...splitVia(entry.summary),
           };
         }),
         ...ledger.map((entry) => ({
@@ -252,9 +253,8 @@ export const activityRouter = createTRPCRouter({
           actor: entry.actor,
           area: "Rooms" as Area,
           thing: { name: `${entry.event.name} — inventory`, href: `/events/${entry.event.id}/inventory` } as Thing | null,
-          summary: `${entry.summary}${entry.undoneAt ? " (since undone)" : ""}`,
           details: [entry.reason ? `Why: ${entry.reason}` : null, entry.details].filter(Boolean).join("\n") || null,
-          viaClaude: entry.summary.includes(VIA_CLAUDE),
+          ...((one) => ({ ...one, summary: `${one.summary}${entry.undoneAt ? " (since undone)" : ""}` }))(splitVia(entry.summary)),
         })),
       ]
         .sort((a, b) => b.at.getTime() - a.at.getTime())

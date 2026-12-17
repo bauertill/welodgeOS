@@ -7,11 +7,21 @@ import type { Prisma } from "generated/prisma";
  * every history line written meanwhile says "via Claude", so a change made by
  * Claude in someone's name can be told from one they made themselves.
  */
-export const actingVia = new AsyncLocalStorage<{ via: string }>();
+export const actingVia = new AsyncLocalStorage<{ via: string; from?: string }>();
 const via = (summary: string) => {
   const acting = actingVia.getStore();
-  return acting ? `${summary} — via ${acting.via}` : summary;
+  if (!acting) return summary;
+  // Where Claude got it from — a meeting, a call, an email (the owner, 2026-12-17) — so the
+  // activity says which meeting a task came from rather than only whose Claude added it.
+  return acting.from ? `${summary} — via ${acting.via}, from “${acting.from}”` : `${summary} — via ${acting.via}`;
 };
+
+/** "… — via Claude, from “LA28 sales call”" back into its parts, for the activity page. */
+export function splitVia(summary: string): { summary: string; viaClaude: boolean; from: string | null } {
+  const match = / — via Claude(?:, from “([^”]*)”)?$/.exec(summary);
+  if (!match) return { summary, viaClaude: summary.includes("via Claude"), from: null };
+  return { summary: summary.slice(0, match.index), viaClaude: true, from: match[1] ?? null };
+}
 
 /**
  * The general audit trail (doc §4.9): one place that builds a human-readable

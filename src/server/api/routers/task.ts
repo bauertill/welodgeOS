@@ -496,6 +496,7 @@ export const taskRouter = createTRPCRouter({
           // Whoever adds it asked for it, unless someone else is named.
           requestedById: own ? me : byClaude ? null : input.requestedById === undefined ? me : input.requestedById,
           addedByClaude: byClaude,
+          addedFrom: byClaude ? (actingVia.getStore()?.from ?? null) : null,
           createdById: me,
           // Private: no type, and its maker completes it.
           ...(own && { private: true, typeId: null }),

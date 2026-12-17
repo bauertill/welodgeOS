@@ -204,7 +204,16 @@ function ActivityLine({ line }: { line: Line }) {
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-[13px]">
       <span className="text-ink-500 w-11 shrink-0 font-light tabular-nums">{time(line.at)}</span>
-      <span className="text-ink-900 w-32 shrink-0 truncate font-medium">{nameOf(line.actor)}</span>
+      {line.viaClaude ? (
+        // Done through Claude (the owner, 2026-12-17): "Claude" and the meeting it came from, not the
+        // name of whoever was talking to it — that stays on hover, and in the person filter.
+        <span className="w-40 shrink-0" title={`Through ${nameOf(line.actor)}'s Claude`}>
+          <span className="text-brand-700 block font-medium">Claude</span>
+          {line.from && <span className="text-ink-500 line-clamp-2 text-xs font-light">from {line.from}</span>}
+        </span>
+      ) : (
+        <span className="text-ink-900 w-40 shrink-0 truncate font-medium">{nameOf(line.actor)}</span>
+      )}
       <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${AREA_STYLE[line.area]}`}>{line.area}</span>
       <span className="min-w-0 flex-1">
         {line.thing &&
