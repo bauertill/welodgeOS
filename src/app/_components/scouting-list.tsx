@@ -61,15 +61,28 @@ export function ScoutingList({
   eventId,
   places,
   layers = [],
+  initialView = "list",
 }: {
   eventId: string;
+  /** Opened from a bookmark to the map (/events/…/map or ?view=map — the owner, 2026-12-17). */
+  initialView?: "list" | "map";
   /** The event's places of interest (doc §3.7) — venues, airports, stations. */
   places: MapPlace[];
   /** Its map layers, to show or hide on the map (doc §3.7). */
   layers?: MapLayer[];
 }) {
   const router = useRouter();
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setViewState] = useState<"list" | "map">(initialView);
+  const [copied, setCopied] = useState(false);
+  // The address follows the view, so the map's address can be bookmarked from the browser too.
+  const setView = (next: "list" | "map") => {
+    setViewState(next);
+    const url = new URL(window.location.href);
+    if (next === "map") url.searchParams.set("view", "map");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
+  };
+  const mapLink = () => `${window.location.origin}/events/${eventId}/map`;
   // Filters stay as set until reset, per event (the team, 2026-11-12).
   const [types, setTypes] = useRemembered<PropertyType[]>(`scouting:${eventId}:types`, []);
   const [roomType, setRoomType] = useRemembered(`scouting:${eventId}:roomKind`, "");
@@ -627,6 +640,21 @@ export function ScoutingList({
             </button>
           ))}
         </div>
+        {view === "map" && (
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(mapLink()).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2500);
+              });
+            }}
+            title="A link straight to this map, to bookmark or share with the team"
+            className="text-brand-700 text-[13px] font-medium hover:underline"
+          >
+            {copied ? "✓ Link copied — paste it as a bookmark" : "🔗 Copy link to this map"}
+          </button>
+        )}
 
         <input
           type="search"

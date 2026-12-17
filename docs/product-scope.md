@@ -1530,6 +1530,13 @@ position** keeps it and *Cancel* puts it back. It is the property's own position
 every event's map and in every distance measured from it; the address stays as written. On the
 property's own page the location's pin can be dragged too, as before.
 
+**A link straight to the map** (the owner, 2026-12-17: the team keeps a bookmark straight to
+its Google map, "could we do something similar"). Every event's map has its own address,
+**os.welodge.net/events/…/map**, which opens the event's Properties tab already on *Map*. On the
+map, **🔗 Copy link to this map** copies it, to save as a bookmark or send to the team; the
+browser's own address also changes to the map's while it is open, so bookmarking the page works
+too. Signed out, the link goes through signing in and then to the map.
+
 **Right-click on the map** (the owner, 2026-12-17). On a property's pin it opens a menu: *Show
 details* (its panel), **✥ Move on the map** (as above, straight into moving it) and *Open the
 property →*. Anywhere else on an event's map it offers **＋ Add to the map here** — the add form
