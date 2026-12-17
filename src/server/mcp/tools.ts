@@ -54,6 +54,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
         "Reports on an event (its Reports tab): when the person gives you feedback from exploring an area — notes, a write-up, a PDF, photos' links — find the event and post it with save_event_report: a title, the day, the area, who went, the report in clear paragraphs, and the Dropbox or Drive links as files. Keep what they saw and said; do not add what they did not. Show the person the report before posting it.",
         "Contractors — transport, furniture, cleaning, linen and other companies working on an event besides the hotels — are on each event's Contractors tab: find them with list_contractors, add one with create_contractor, and record their offers with add_contractor_quote (line by line for vehicles or services). A quote is not a contract: only register a contract once it is signed.",
+        "The event map: a property you add is placed from its address (else its town's centre — say so, so the pin is moved); set_property_location puts one on the map or moves it. Venues, train stations, airports and other points go on with add_map_place (list_map_places first).",
         "Partners — city, tourism, permit and other offices we work with on an event (not properties, providers or clients) — are on each event's Partners tab (the owner, 2026-12-17). When the person writes to or meets an official, find the partner with list_partners (add it with create_partner, the person with add_partner_contact), post the email's gist, a meeting or a call on it with post_update partnerId, keep what we are working on with them with save_partner_topic (a temporary housing exemption…, and where it stands), and tie next steps as tasks with partnerId and `from`.",
         "Services for a client besides the rooms — airport transfers, a meeting room, parking, catering — go on their sales request's Services tab, never into an artifact (the owner, 2026-12-10). The usual flow: record the contractor's quote on the event (add_contractor_quote, from their PDF), then make the client's service from it on the sales request (save_service with contractorId and quoteId, and the markup). The tools: list_services to see them, save_service to add or change one (from a contractor's quote, a property or a named supplier; sold by us with a markup, or paid by the client to the supplier directly; optionally in the agreement), set_service_status when it is proposed, accepted or declined, and save_services_page for what applies to all of them (an opening, and notes like Vehicles, Included, To book). Show the person the lines, both prices and the markup before saving. A proposal for the client never shows our costs or margin.",
         "When the person asks for a page to show someone — a presentation, a comparison, a proposal, a scenario — build it as ONE self-contained HTML document (styles inline; fonts and libraries only from public CDNs; pictures as links or small inline images; under 4 MB) and save it with save_artifact. An offer of SERVICES to a client — transfers, a meeting room, parking, catering — is never an artifact: make it on the client's sales request with save_service (from the contractor's quote, with the markup), and the Services tab's proposal page is what is sent. Rooms are offered with make_offer. Only an offer that fits neither starts from offer_page_template, keeping its look exactly, so every offer looks the same. Other pages, in We Lodge's look: Lato, purple #614fc9, violet #ab6ce2, navy #1e2e5d, lime #cefa05 used sparingly; 'We Lodge' is two words; it must read well on a phone and print cleanly. A page for a client or a provider never shows our buying rates, margins, costs or other clients. Do not share it (share_artifact) until the person says so. To change a saved page, read it with get_artifact, then save_artifact with its id.",
@@ -652,6 +653,80 @@ export function welodgeServer(person: Person, headers: Headers) {
     async ({ propertyId, providerId }) => {
       await caller.property.patch({ id: propertyId, providerId });
       return "Saved.";
+    },
+  );
+
+  // --- The event map (doc §3.7, 2026-12-17: "update the MCP to allow to add to the map") --------
+
+  /** Where to put something: the coordinates given, else the address looked up, else its town's centre. */
+  const locate = async (given: { latitude?: number; longitude?: number }, address: (string | null | undefined)[], town: (string | null | undefined)[]) => {
+    if (given.latitude !== undefined && given.longitude !== undefined) return { latitude: given.latitude, longitude: given.longitude, how: "at the coordinates given" };
+    const exact = address.some((part) => part?.trim()) ? await geocode(address) : null;
+    if (exact) return { latitude: exact.latitude, longitude: exact.longitude, how: "at its address" };
+    const near = town.some((part) => part?.trim()) ? await geocode(town) : null;
+    if (near) return { latitude: near.latitude, longitude: near.longitude, how: "at the town's centre only — tell the person to drag the pin to the right place" };
+    return null;
+  };
+
+  tool(
+    "set_property_location",
+    "Put a property on the map, or move it: give latitude and longitude, or an address to look up — with neither, its own saved address is looked up. Say where it landed (at its address, or only the town's centre).",
+    {
+      propertyId: z.string(),
+      latitude: z.number().min(-90).max(90).optional(),
+      longitude: z.number().min(-180).max(180).optional(),
+      address: z.string().max(500).optional().describe("An address to look up instead of the saved one."),
+    },
+    write,
+    async ({ propertyId, latitude, longitude, address }) => {
+      if ((latitude === undefined) !== (longitude === undefined)) return "Give both a latitude and a longitude, or neither.";
+      const property = await db.property.findUnique({ where: { id: propertyId }, select: { name: true, address: true, city: true, country: true } });
+      if (!property) return "No such property.";
+      const at = await locate({ latitude, longitude }, [address ?? property.address, property.city, property.country], [property.city, property.country]);
+      if (!at) return "The address could not be found. Ask the person for the coordinates or a fuller address.";
+      await caller.property.patch({ id: propertyId, latitude: at.latitude, longitude: at.longitude });
+      return { property: property.name, latitude: at.latitude, longitude: at.longitude, placed: at.how };
+    },
+  );
+
+  tool(
+    "list_map_places",
+    "The points on an event's map besides properties: venues, train stations, airports and other places, with their layer.",
+    { eventId: z.string() },
+    read,
+    async ({ eventId }) =>
+      (await caller.place.listForEvent({ eventId })).map((place) => ({
+        id: place.id,
+        name: place.name,
+        kind: place.category,
+        layer: place.layer?.name ?? null,
+        address: place.address,
+        lines: place.lines,
+        latitude: place.latitude,
+        longitude: place.longitude,
+      })),
+  );
+
+  tool(
+    "add_map_place",
+    "Add a point to an event's map: a venue (distances to properties are measured from venues), a train station (with its lines), an airport, or another place. Give latitude and longitude, or an address to look up. List the map's places first: a name already on the event is refused.",
+    {
+      eventId: z.string(),
+      name: z.string().min(1).max(300),
+      kind: z.enum(["VENUE", "TRAIN_STATION", "AIRPORT", "OTHER"]),
+      address: z.string().max(500).optional(),
+      latitude: z.number().min(-90).max(90).optional(),
+      longitude: z.number().min(-180).max(180).optional(),
+      lines: z.string().max(300).optional().describe("Train stations: the lines serving it, e.g. 'RER A, M1'."),
+      notes: z.string().max(2000).optional(),
+    },
+    write,
+    async ({ eventId, name, kind, address, latitude, longitude, lines, notes }) => {
+      if ((latitude === undefined) !== (longitude === undefined)) return "Give both a latitude and a longitude, or neither.";
+      const at = await locate({ latitude, longitude }, [address], []);
+      if (!at) return "The place could not be found from that address. Ask the person for the coordinates or a fuller address.";
+      const place = await caller.place.create({ eventId, name, category: kind, address, lines, notes, latitude: at.latitude, longitude: at.longitude });
+      return { placeId: place.id, name: place.name, layer: place.layer?.name ?? null, placed: at.how };
     },
   );
 
