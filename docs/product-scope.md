@@ -1523,6 +1523,13 @@ already in our properties (same name)* with **Put The Tangerine on the board** �
 added to the event's board with a hotel contact task, the point removed — or, when it is on the
 board already, **Remove this point**; *It is a different one* goes on to make a new property.
 
+**Moving a property on the map** (the owner, 2026-12-17: "I should be able to click and drag a
+property to move it on the map"). A property's panel on the map has **✥ Move on the map**: its
+pin can then be dragged, or a click on the map puts it there, as often as needed; **Save
+position** keeps it and *Cancel* puts it back. It is the property's own position, so it moves on
+every event's map and in every distance measured from it; the address stays as written. On the
+property's own page the location's pin can be dragged too, as before.
+
 **Moving points between layers** (the owner, 2026-11-24: "I need to move things between
 layers"). On a point's panel, **Layer** is a dropdown of the map's layers — choosing another moves
 it there at once — with *+ A new layer…* to name one and move it into it. Several at once: a
