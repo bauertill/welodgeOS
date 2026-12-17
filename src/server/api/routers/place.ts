@@ -121,6 +121,15 @@ export const placeRouter = createTRPCRouter({
       return after;
     }),
 
+  /** A point dragged to where it really is on the map (the owner, 2026-12-17: "move venues, just like we do with properties"). */
+  setPosition: protectedProcedure
+    .input(z.object({ id: z.string(), latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }))
+    .mutation(async ({ ctx, input }) => {
+      const place = await ctx.db.placeOfInterest.update({ where: { id: input.id }, data: { latitude: input.latitude, longitude: input.longitude } });
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Event", entityId: place.eventId, summary: `Map point moved: ${place.name}` });
+      return place;
+    }),
+
   /**
    * Points moved to another layer (the owner, 2026-11-24: "I need to move
    * things between layers") — one from its panel, or several from a layer's ⋯ —
