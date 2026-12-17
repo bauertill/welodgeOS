@@ -33,8 +33,8 @@ export const TRAVEL_PLACES = 10;
 
 export type TravelToPlace = {
   placeId: string;
-  /** Null where Google has no answer — never zero, never a guess. */
-  bike: Leg;
+  /** Null where Google has no answer — never zero, never a guess. Left out on an event without bike times. */
+  bike?: Leg;
   car: Leg;
   transit: Leg;
 };
@@ -265,6 +265,8 @@ export const travelRouter = createTRPCRouter({
         select: { latitude: true, longitude: true },
       });
 
+      const event = await ctx.db.event.findUnique({ where: { id: input.eventId }, select: { travelByBike: true } });
+      const withBike = event?.travelByBike ?? true;
       const all = await ctx.db.placeOfInterest.findMany({
         where: { eventId: input.eventId },
         select: { id: true, latitude: true, longitude: true, category: true, layerId: true, layer: { select: { measured: true } } },
@@ -296,7 +298,7 @@ export const travelRouter = createTRPCRouter({
         // error page — the rest of the panel is still worth reading.
         return places.map((place) => ({
           placeId: place.id,
-          bike: null,
+          ...(withBike && { bike: null }),
           car: null,
           transit: null,
         }));
@@ -309,12 +311,12 @@ export const travelRouter = createTRPCRouter({
       }));
 
       const [bike, car, transit] = await Promise.all(
-        MODES.map((mode) => legsForMode(mode, from, destinations, key)),
+        MODES.map((mode) => (mode === "BICYCLE" && !withBike ? null : legsForMode(mode, from, destinations, key))),
       );
 
       return places.map((place, index) => ({
         placeId: place.id,
-        bike: bike?.[index] ?? null,
+        ...(withBike && { bike: bike?.[index] ?? null }),
         car: car?.[index] ?? null,
         transit: transit?.[index] ?? null,
       }));

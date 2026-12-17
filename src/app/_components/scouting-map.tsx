@@ -225,10 +225,19 @@ function PanTo({ point }: { point: Point | null }) {
   return null;
 }
 
-function FitBounds({ points }: { points: Point[] }) {
+/**
+ * Frames the map around its points — when it first has them, and when what is being looked at
+ * changes (a place searched around, places found, an address searched): `fitKey`. Not when the
+ * same points come back from a refresh or a pin is moved, which zoomed the map out from under
+ * whoever was working on it (the owner, 2026-12-17: "every so often the map zooms you out").
+ */
+function FitBounds({ points, fitKey }: { points: Point[]; fitKey: string }) {
   const map = useMap();
+  const latest = useRef(points);
+  latest.current = points;
 
   useEffect(() => {
+    const points = latest.current;
     if (!map || points.length === 0) return;
     if (points.length === 1) {
       map.setCenter(points[0]!);
@@ -246,7 +255,7 @@ function FitBounds({ points }: { points: Point[] }) {
       },
       40,
     );
-  }, [map, points]);
+  }, [map, fitKey]);
 
   return null;
 }
@@ -1119,7 +1128,15 @@ export function ScoutingMap({
             fullscreenControl={false}
             style={{ height: fullScreen ? "100vh" : MAP_HEIGHT, width: "100%" }}
           >
-            <FitBounds points={points} />
+            <FitBounds
+              points={points}
+              fitKey={[
+                points.length > 0 ? "ready" : "empty",
+                onlyPlaceId ?? "",
+                found.map((place) => place.key).join(","),
+                searchPoint ? `${searchPoint.latitude},${searchPoint.longitude}` : "",
+              ].join("|")}
+            />
             <PanTo point={lookedUpPoint} />
             <PanTo point={focusPoint} />
             {lookedUp && !propertyPoint && (

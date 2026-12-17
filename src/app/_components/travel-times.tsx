@@ -78,6 +78,7 @@ export function TravelTimes({
     .filter((place) => byPlace.has(place.id))
     .sort((a, b) => (byPlace.get(a.id)?.car?.seconds ?? Infinity) - (byPlace.get(b.id)?.car?.seconds ?? Infinity));
   const left = places.length - shown.length;
+  const withBike = travel.data.some((row) => "bike" in row);
 
   return (
     <div className="space-y-3">
@@ -86,8 +87,9 @@ export function TravelTimes({
       )}
       {shown.map((place) => {
         const legs = byPlace.get(place.id);
+        // No bike on an event that has it switched off (Event details, doc §3.8).
         const modes = [
-          { label: "Bike", leg: legs?.bike ?? null },
+          ...(withBike ? [{ label: "Bike", leg: legs?.bike ?? null }] : []),
           { label: "Car", leg: legs?.car ?? null },
           { label: "Transport", leg: legs?.transit ?? null },
         ];
@@ -103,7 +105,7 @@ export function TravelTimes({
                 {place.name}
               </span>
             </div>
-            <dl className="mt-1 ml-[18px] grid grid-cols-3 gap-2">
+            <dl className={`mt-1 ml-[18px] grid gap-2 ${withBike ? "grid-cols-3" : "grid-cols-2"}`}>
               {modes.map((mode) => (
                 <div key={mode.label}>
                   <dt className="text-ink-500 text-[10px] font-light">

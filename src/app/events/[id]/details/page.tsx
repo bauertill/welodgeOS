@@ -62,6 +62,7 @@ export default async function EventDetailsPage({ params }: { params: Promise<{ i
                   currency: event.currency,
                   invoiceCode: event.invoiceCode ?? "",
                   abaninjaProductCode: event.abaninjaProductCode ?? "",
+                  travelByBike: event.travelByBike,
                 }}
               />
             </span>

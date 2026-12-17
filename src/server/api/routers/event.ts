@@ -19,6 +19,8 @@ const eventInput = z.object({
   /** What invoices call it ("SOL28") and its AbaNinja product ("D0008") — doc §7.2. */
   invoiceCode: z.string().trim().max(40).optional(),
   abaninjaProductCode: z.string().trim().max(40).optional(),
+  /** Travel times by bike on the map (doc §3.8). */
+  travelByBike: z.boolean().optional(),
 });
 
 export const eventRouter = createTRPCRouter({
@@ -266,6 +268,7 @@ export const eventRouter = createTRPCRouter({
             { key: "currency", label: "Currency" },
             { key: "invoiceCode", label: "Invoice code" },
             { key: "abaninjaProductCode", label: "AbaNinja product code" },
+            { key: "travelByBike", label: "Travel times by bike" },
           ],
         );
         return updated;
