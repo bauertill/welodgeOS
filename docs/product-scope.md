@@ -3184,12 +3184,15 @@ supplier"). Blocking rooms for a client on the stock sheet makes a *Blocking* ta
 *Block <hotel> for <client> — <event>* — saying which rooms, which nights and the client's
 deadline, and asking for the hotel to hold them. One per hotel, client and event while it is
 open: blocking more rooms there for the same client adds them to it as a comment rather than
-making another. It goes to whoever has those rooms with the hotel (their acquisition rep),
-else whoever handled the hotel's contact task for the event, else the event's accommodation
-managers, else the person who blocked; they are notified. Amending a block already in place
-— a note, a price, a reference — makes no task, since the hotel has nothing new to hold.
-Rooms blocked from a sales request or by an offer do not make one (only the stock sheet, as
-asked); neither does extending a block.
+making another. It goes to **the hotel's account manager on the event** (set on the hotel's
+Contracting tab for that event — the owner, 2026-12-17: "assigned to the appropriate account
+manager"), else whoever has those rooms with the hotel (their acquisition rep), else whoever
+handled the hotel's contact task for the event, else the event's accommodation managers, else
+the person who blocked; they are notified. Amending a block already in place — a note, a price,
+a reference — makes no task, since the hotel has nothing new to hold. **Since 2026-12-17 it is
+made however the rooms are blocked**: on the stock sheet, from a sales request (rooms added as
+blocked, or requested rooms turned into a block), by an offer that blocks rooms, or by Claude.
+Extending a block makes none.
 
 #### Moving a booking to another room (2026-11-27)
 
@@ -7459,7 +7462,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.8 Tasks | **Built** | Files uploaded onto a task, kept in the private file store (2026-11-18). One board for everyone, Kanban (drag between Backlog, To do, In progress, Done) and List; filters incl. *My tasks*; task page with comments and Log, opened as a popup on the board; *+ Add task* in each column and the list, opening the form in a popup; types named as needed; links to event, property, client and sales request; *My work* on My profile. Type workflows, notifications and tasks on the linked pages not built |
 | Drive folders per property | **Removed** (2026-11-23) | Built on 2026-11-20 to make each property's folder on the shared drive, but never switched on; the owner: "not needed anymore". Files are kept in the site's own file store instead (§2.8) |
 | §2.8 Private task board | **Built** (2026-11-23) | Each person's own private board beside the team board; private tasks seen only by their maker (lists, task, comments, files, history, sales request and contractor counts), no assignees but the maker and no notifications to others; *Private* tick on the new-task form; *Move to the team board*, one way |
-| §4.8 Blocking task to the supplier | **Built** (2026-11-23) | Blocking rooms for a client on the stock sheet makes a Blocking task per hotel (rooms, nights, client's deadline) for the acquisition rep, else the hotel's contact-task owner, else the accommodation managers; more rooms for the same client add a comment. Not from sales requests or offers, not on extending a block; blocks made before this have no task |
+| §4.8 Blocking task to the supplier | **Built** (2026-11-23; widened 2026-12-17) | Blocking rooms for a client — on the stock sheet, from a sales request, by an offer or by Claude — makes a Blocking task per hotel (rooms, nights, client's deadline) for the hotel's account manager on the event, else the acquisition rep, else the hotel's contact-task owner, else the accommodation managers; more rooms for the same client add a comment. Not on extending a block; blocks made before this have no task |
 | §2.8 Documents on records uploaded | **Built on staging** (2026-11-23) | Quotation, signed contract (everywhere it is asked for), payment invoice and proof, and an update's file can be uploaded to the file store (Vercel Blob) or given as a link; the field shows the file's name. Not yet: Claude uploading a file; removing a file from a record leaves it in the store |
 | §2.9 Notifications | **Built, email needs Resend** | Bell with unread count and latest thirty; told on being given a task, @mentioned, a comment, a status change, due tomorrow, overdue; email at once / daily summary (default) / none, chosen on My profile; morning run at 06:00 UTC (Vercel cron). Email goes to the server log until `RESEND_API_KEY` is set (Till); off the live site only brandon@, ami@, till@, volki@welodge.net and britz.brandon@gmail.com are emailed, marked [Test] |
 | §2.10 Claude connector | **Built** (2026-11-10) | MCP server at /api/mcp for claude.ai and the Claude app; OAuth 2.1 sign-in with PKCE and dynamic registration, an Allow page; 10 look-up and 9 everyday-change tools, each calling the site's own action as the person, history marked "via Claude"; no deleting, rooms, offers or contracts; My profile → Claude with Disconnect. Connected and working from claude.ai (the owner, 2026-11-10) |

@@ -30,6 +30,7 @@ import { ensureGetRateTask, GET_RATE } from "~/server/get-rate";
 import { HOTEL_CONTACT } from "~/server/hotel-contact";
 import { ensureSourcingTask } from "~/server/sourcing";
 import { fit } from "~/lib/sourcing-fit";
+import { ensureBlockTasks } from "~/server/block-task";
 import { findNearby, knownAlready, type Source } from "~/server/discover";
 import { eventRates } from "~/server/event-rates";
 import { snapshotNight } from "~/server/inventory";
@@ -541,6 +542,19 @@ export async function addRoomsTx(tx: Prisma.TransactionClient, actorId: string, 
     salesOwnerId: request.ownerId ?? undefined,
     ...(input.action === "SELL" && input.salesContractId && { salesContractId: input.salesContractId }),
   });
+  // Rooms blocked here have to be held at the hotel too (doc §4.8, the blocking task), as from the stock sheet.
+  if (input.action === "BLOCK") {
+    await ensureBlockTasks(tx, {
+      actorId,
+      eventId: request.eventId,
+      clientId: request.clientId,
+      salesRequestId: input.id,
+      slotIds: chosen.map((room) => room.slotId),
+      checkIn,
+      checkOut,
+      blockExpiry: input.blockExpiry ? parseDay(input.blockExpiry) : undefined,
+    });
+  }
   const category = await tx.roomCategory.findUniqueOrThrow({
     where: { id: input.categoryId },
     select: { name: true, property: { select: { name: true } } },
@@ -650,6 +664,19 @@ export async function changeRoomsTx(tx: Prisma.TransactionClient, actorId: strin
       salesOwnerId: (same("salesOwnerId") as string | null) ?? request.ownerId ?? undefined,
     });
     applied += outcome.nights;
+    // A requested room now blocked has to be held at the hotel too (doc §4.8).
+    if (input.state === "REQUESTED" && input.action === "BLOCK") {
+      await ensureBlockTasks(tx, {
+        actorId,
+        eventId,
+        clientId: request.clientId,
+        salesRequestId: input.id,
+        slotIds: rect.slotIds,
+        checkIn: rect.checkIn,
+        checkOut: rect.checkOut,
+        blockExpiry: input.blockExpiry ? parseDay(input.blockExpiry) : undefined,
+      });
+    }
     // A request that became a block or a sale is not also still a request.
     if (input.state === "REQUESTED" && input.action !== "WITHDRAW_REQUEST") {
       await applyInventoryChange(tx, actorId, {
