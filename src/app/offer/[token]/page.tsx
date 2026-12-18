@@ -246,8 +246,16 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
 
         <section className="bg-brand-50/70 mt-6 rounded-xl px-5 py-4 break-inside-avoid">
           <p className="text-ink-900 text-[14px] font-medium">
-            {offer.status === "OPEN" ? `This offer holds until ${formatDate(offer.validUntil)}.` : "This offer has been accepted."}
+            {offer.status === "OPEN" ? `This offer is valid until ${formatDate(offer.validUntil)}.` : "This offer has been accepted."}
           </p>
+          {/* No block — first come, first served (the owner, 2026-12-18: "add at the bottom that there is no block. subject to availability"). */}
+          {offer.status === "OPEN" && (
+            <p className="text-ink-900 mt-1 text-[13px]">
+              {offer.reserved
+                ? `The rooms are reserved for you until ${formatDate(offer.validUntil)}.`
+                : "The rooms are not reserved or blocked for you: they are subject to availability at the time the agreement is signed, on a first come, first served basis."}
+            </p>
+          )}
           <p className="text-ink-700 mt-1 text-[13px] font-light">
             {offer.status === "OPEN"
               ? "Once you are happy with it, tell your contact at We Lodge — we then send the agreement to sign, with these rooms, rates and terms."

@@ -863,7 +863,7 @@ block rooms** for a sales request's client until a date (*block_rooms* — the r
 rooms* picks them, through the same rules, ledger and undo), and **make or change an offer**
 (*offer_context*, *make_offer*, *change_offer* — rooms by period, parking and other charges,
 payments, cancellation, inclusions, conditions, how long it holds), exactly as the offer popup
-does: its rooms requested, blocked once the agreement is marked sent. Before either it shows the
+does: its rooms requested, not blocked — first come, first served (2026-12-18). Before either it shows the
 person what it will do and waits for their yes, and never invents a rate, a date or a term.
 
 **With the hotel** (the owner, 2026-12-10, on Ami's "Claude is telling me that it doesn't have
@@ -4396,41 +4396,43 @@ follow-up and the signing come next and are not built yet (§12).
   cut-offs, in the same editor as a hotel's quotation (§3.10); what the rate includes and any
   special conditions, one per line. They start as the **last offer made on the same event**,
   since an event's terms rarely change from one client to the next.
-- **Making it requests the rooms; marking the agreement sent blocks them** (the owner,
-  2026-11-20: "once we mark the agreement as sent, we can proceed with blocking — it should
-  happen at that step"; until then making the offer blocked them at once). Making the offer
-  puts its rooms on **Requested** for the client — a soft hold, seen on the stock sheet, with
-  the offered rate — through the same rules, ledger and undo as the stock sheet (§4.8),
-  picking rooms the way *Add rooms* does (§4.11, Selling from the request). **All or
-  nothing**: if a line's rooms are not free for every night, nothing is made and the popup
-  says how many are. The request moves to **Negotiation** (from *Initial interest*, *Specify*
-  or *Proposal sent*) and its value becomes the offer's total. **Mark as sent** on the
-  client's agreement then turns them **Blocked** until the offer runs out, so no one else is
-  offered them, and the request's *Blocked until* becomes the offer's date; the agreement page
-  says so beside the button. If one of the requested rooms was blocked or sold to someone else
-  meanwhile, other free rooms of the same type are blocked instead; if there are not enough,
-  **nothing is marked or blocked** and it says which room type and why — edit the offer, then
-  mark it sent. *Not sent after all* leaves the rooms blocked (withdraw the offer to let them
-  go). **Block the rooms now** (the owner, 2026-12-01: "a button somewhere that allows us to block it
+- **Making it requests the rooms — first come, first served; nothing blocks them unless asked**
+  (the owner, 2026-12-18: "we dont want the rooms blocked in the system, we will make it a first
+  come first serve. So we need to be able to make many offers for the same property"; from
+  2026-11-20 until then, marking the agreement sent blocked them). Making the offer puts its rooms
+  on **Requested** for the client — a soft hold, seen on the stock sheet, with the offered rate —
+  through the same rules, ledger and undo as the stock sheet (§4.8), picking rooms the way *Add
+  rooms* does (§4.11, Selling from the request). A request is not exclusive: **the same rooms can
+  be offered to as many clients as we like**; only rooms blocked or sold to another client are not
+  free. **All or nothing**: if a line's rooms are not free for every night, nothing is made and
+  the popup says how many are. The request moves to **Negotiation** (from *Initial interest*,
+  *Specify* or *Proposal sent*) and its value becomes the offer's total. **Mark as sent** on the
+  client's agreement records the date and **blocks nothing**. **The first to sign gets the
+  rooms**: when an offer is signed or vouched for, its requested rooms are sold; if another client
+  signed for some of them first, the same number of other free rooms of the type are sold instead,
+  and if not enough are free, **nothing changes** and it says which room type was sold first — edit
+  the offer (another type, fewer rooms), then sign it. The client's link and PDF say so at the foot:
+  *This offer is valid until …* and *The rooms are not reserved or blocked for you: they are subject
+  to availability at the time the agreement is signed, on a first come, first served basis*.
+  **Block the rooms now** (the owner, 2026-12-01: "a button somewhere that allows us to block it
   at the offer level if we like") sits beside *Extend the hold* on an open offer whose rooms are
-  still only requested: after a yes, it blocks them for the client until the offer holds, the
-  same way *Mark as sent* would — the agreement need not have gone. It is not shown once they are
-  blocked. Signed, or vouched for by trust guarantee, before the agreement was marked sent: the
-  requested rooms are sold all the same. An offer made before 2026-11-20 had its rooms blocked
-  already, and keeps them so. **Rooms let go on the stock sheet** (the owner, 2026-12-07): when a
+  still only requested: after a yes, it blocks them for the client until the offer's date — then
+  nobody else can be offered them, and the client's link says *The rooms are reserved for you
+  until …* instead. It is not shown once they are blocked. An offer whose rooms were blocked
+  before 2026-12-18 keeps them blocked. **Rooms let go on the stock sheet** (the owner, 2026-12-07): when a
   room type holds fewer room-nights for the client — blocked plus requested — than the offer's lines
   ask for, because someone released the block or withdrew the request on the sheet, the offer
   says so in red (*Open — Run of house no longer held for the client …*) instead of its usual
   line, and shows **Take the rooms again**: after a yes, what is left of that room type is let go
-  and the offer's lines are taken afresh, each line on its own rooms — **blocked** until the offer
-  holds when the agreement has gone or the offer's other room types are blocked, **requested**
-  otherwise (then *Block the rooms now* follows). If any room is no longer free, nothing changes
+  and the offer's lines are taken afresh, each line on its own rooms — **blocked** until the offer's
+  date when the offer's other room types are blocked, **requested** otherwise (then *Block the
+  rooms now* follows). If any room is no longer free, nothing changes
   and it says why; edit the offer to fit what is free. An offer whose client is still choosing
   between properties is not checked.
 - **Offers** on the request lists each one: rooms, total, who made it and when, its lines and
   terms, and where it stands — *Open — rooms held until …*; *Ran out on … — extend or
   withdraw*, in red; *Withdrawn — rooms released*. An open offer says whether its rooms are
-  *requested; blocked once the agreement is marked sent* or *blocked until …*. **An offer that runs out is only flagged**
+  *requested, not blocked — first come, first served* or *blocked*, and the date it is valid until. **An offer that runs out is only flagged**
   (the owner, 2026-10-14): the rooms stay blocked until a person decides. **Extend the hold**
   moves the offer and its blocks to a new date (rooms still only requested have no date to
   move); **Withdraw** lets its rooms go for others — blocks released, requests withdrawn.
@@ -4522,7 +4524,7 @@ agreement is left as it was.
   *Contracts* card each contract lists its addenda — *Addendum 1, 2…* in the order made, with
   their stage.
 - **Selling it** is the ordinary way: *Make an offer →* (above) requests the rooms; the
-  document is drawn up and marked sent, which blocks them, *Mark as… Contract sent*; *✓ Client signed* sells the rooms.
+  document is drawn up and marked sent, *Mark as… Contract sent* (nothing blocked — first come, first served); *✓ Client signed* sells the rooms.
   **The signed addendum is a contract of its own**, named *Addendum to [the original
   contract's name]*, with its own total, payments and cancellation cut-offs, tied to the
   addendum's request — so Finances follows what the addendum adds, and the original contract's
@@ -7541,7 +7543,7 @@ of intent, not of software. Keep it accurate in the same commit as the code.
 | §2.9 Notifications | **Built, email needs Resend** | Bell with unread count and latest thirty; told on being given a task, @mentioned, a comment, a status change, due tomorrow, overdue; email at once / daily summary (default) / none, chosen on My profile; morning run at 06:00 UTC (Vercel cron). Email goes to the server log until `RESEND_API_KEY` is set (Till); off the live site only brandon@, ami@, till@, volki@welodge.net and britz.brandon@gmail.com are emailed, marked [Test] |
 | §2.10 Claude connector | **Built** (2026-11-10) | MCP server at /api/mcp for claude.ai and the Claude app; OAuth 2.1 sign-in with PKCE and dynamic registration, an Allow page; 10 look-up and 9 everyday-change tools, each calling the site's own action as the person, history marked "via Claude"; no deleting, rooms, offers or contracts; My profile → Claude with Disconnect. Connected and working from claude.ai (the owner, 2026-11-10) |
 | §2.11 The guide | **Built** (2026-11-10) | Guide in the team menu: /guide lists the guides, the Sales guide at /guide/sales: twelve sections with steps, notes and screenshots of demo data, Your first day checklist, the journey of a request, I'm stuck answers, search across all of it; linked from Sales requests (How this works) |
-| §4.11 Block on agreement sent | **Built** (2026-11-20) | Making an offer requests its rooms; *Mark as sent* on the client's agreement blocks them until the offer runs out — other free rooms of the type if some were taken, else refused saying why; editing, extending, withdrawing and signing work on requested or blocked rooms |
+| §4.11 First come, first served | **Built** (2026-12-18; replaces blocking on agreement sent, 2026-11-20) | Making an offer requests its rooms, not exclusive — the same rooms offered to many clients; *Mark as sent* blocks nothing; the first to sign gets them, a later signer gets other free rooms of the type or is refused saying which; *Block the rooms now* still reserves them; the client's link says *valid until …* and *not reserved — subject to availability, first come, first served* (or *reserved for you until …* when blocked); editing, extending, withdrawing and signing work on requested or blocked rooms |
 | §4.11 Agreement as a Word draft | **Built** (2026-11-20) | *Download Word* on the client's agreement and on our agreement with a hotel: the same text as the page, as a .docx for redlines — numbering, highlighted gaps, contents, signature blocks, wide schedules landscape ; *Upload their redlines* reads the returned Word file — tracked or untracked changes and comments — and takes the ticked changes into the wording |
 | §2.10 Claude: from a PDF | **Built** (2026-11-20) | 13 more connector tools: search, add a property (room types, contacts) and put it on an event, add a room type (rename, merge or remove an unused one since 2026-12-18); list and record a hotel's quotation; list, read, register and fill in contracts with payments and cancellation deadlines. Claude confirms what it will add before writing; never buys/sells rooms, offers, or deletes |
 | §2.10 Claude: selling rooms | **Built** (2026-12-04, staging) | *request_rooms* (what a request holds, by room type and state) and *sell_rooms* (sell a request's blocked or requested rooms of a room type, or free rooms for a stay, under a client contract, at a rate or rates by period), through the site's own actions; with a signed client contract, register it then sell its rooms, after the person's yes. Still not: buying rooms, releasing blocks, cancelling sales, deleting |

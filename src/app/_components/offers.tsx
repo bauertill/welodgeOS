@@ -56,7 +56,7 @@ const nightsOf = (line: { checkIn: string; checkOut: string }) =>
  * Make an offer to the client (doc §4.11, 2026-10-14), in a popup: filled
  * from their rate card answer — the rooms, dates and our rates — with how long
  * it holds and the terms of the last offer on this event. Making it requests
- * the rooms for the client; they are blocked once the agreement is marked sent.
+ * the rooms for the client — first come, first served: nothing is blocked unless asked (2026-12-18).
  */
 export function OfferPopup({ salesRequestId, responseId, offer, onClose }: { salesRequestId: string; responseId: string | null; offer?: Offer; onClose: () => void }) {
   const context = api.offer.formContext.useQuery({ salesRequestId, responseId }, { refetchOnWindowFocus: false });
@@ -66,8 +66,8 @@ export function OfferPopup({ salesRequestId, responseId, offer, onClose }: { sal
       title={offer ? "Change the offer" : "Make an offer"}
       subtitle={
         offer
-          ? "Changing the rooms, dates or rates lets go of the rooms held for this request and takes the new ones the same way (requested, or blocked once the agreement has gone) in one step — if a room is no longer free, nothing changes."
-          : "The rooms are requested for the client. They are blocked — nobody else offered them — when the agreement is marked sent."
+          ? "Changing the rooms, dates or rates lets go of the rooms held for this request and takes the new ones the same way (requested, or blocked if they were blocked) in one step — if a room is no longer free, nothing changes."
+          : "The rooms are requested for the client, not blocked: first come, first served — other clients can be offered the same rooms, and whoever signs first gets them. To hold them for this client, use Block the rooms now on the offer."
       }
       onClose={onClose}
     >
@@ -511,7 +511,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       </div>
 
       <div className="grid gap-3 rounded-xl bg-white px-5 py-4 sm:grid-cols-[11rem_7rem_1fr]">
-        <Field label="The offer holds until">
+        <Field label="The offer is valid until">
           <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
         </Field>
         <Field label="Currency">
@@ -521,7 +521,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
             ))}
           </Select>
         </Field>
-        <p className="text-ink-500 self-end pb-2 text-xs font-light">Seven days from today to start. Once the agreement is sent, the rooms stay blocked until then; past it, the offer is flagged for you to extend or withdraw.</p>
+        <p className="text-ink-500 self-end pb-2 text-xs font-light">Seven days from today to start. The rooms are not blocked — subject to availability, first come, first served — unless you click Block the rooms now; past this date, the offer is flagged for you to extend or withdraw.</p>
       </div>
 
       <div className="space-y-4 rounded-xl bg-white px-5 py-4">
@@ -620,7 +620,7 @@ function RetakeRooms({ offer, onDone }: { offer: Offer; onDone: () => void }) {
 /**
  * Block the offer's rooms now (the owner, 2026-12-01: "a button somewhere that allows us to block it at
  * the offer level if we like"): its requested rooms become a block for the client until the offer
- * holds — otherwise that happens when the agreement is marked sent.
+ * holds. Nothing else blocks them (2026-12-18: first come, first served).
  */
 function BlockNow({ offer, onDone }: { offer: Offer; onDone: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -705,8 +705,8 @@ const offerState = (offer: Offer) =>
         : offer.runOut
           ? { label: `Ran out on ${formatDate(offer.validUntil)} — extend or withdraw`, style: "bg-[#fde8ec] text-[#c03654]" }
           : offer.agreementSentOn
-            ? { label: `Open — rooms blocked until ${formatDate(offer.validUntil)}`, style: "bg-brand-50 text-brand-800" }
-            : { label: `Open — rooms requested; blocked once the agreement is marked sent (holds until ${formatDate(offer.validUntil)})`, style: "bg-brand-50 text-brand-800" };
+            ? { label: `Open — agreement sent; ${offer.roomsRequested ? "rooms requested, not blocked — first come, first served" : "rooms blocked"} (valid until ${formatDate(offer.validUntil)})`, style: "bg-brand-50 text-brand-800" }
+            : { label: `Open — rooms requested, not blocked — first come, first served (valid until ${formatDate(offer.validUntil)})`, style: "bg-brand-50 text-brand-800" };
 
 /** The request's offers (doc §4.11): what was offered, until when, and extending or withdrawing one. */
 export function RequestOffers({ salesRequestId }: { salesRequestId: string }) {
@@ -1128,7 +1128,7 @@ export function ContractPanel({ salesRequestId }: { salesRequestId: string }) {
         <div className={box}>
           <h2 className="text-ink-900 mb-1 text-[15px] font-medium">2. The offer</h2>
           <p className="text-ink-500 mb-3 text-[13px] font-light">
-            Made from what they chose on the rate card. Making it requests the rooms for them; share it with them as a link or PDF; once they agree, draw up the agreement and mark it sent, which blocks them; then register it signed, which sells them.
+            Made from what they chose on the rate card. Making it requests the rooms for them; share it with them as a link or PDF; once they agree, draw up the agreement and mark it sent; then register it signed, which sells them. Nothing is blocked — first come, first served — unless you click Block the rooms now.
           </p>
           <Button type="button" onClick={() => setMaking(true)}>
             Make an offer →

@@ -628,7 +628,7 @@ export function AgreementReview({ offerId }: { offerId: string }) {
         backLabel: `${data.clientName} · ${data.eventName}`,
         title: data.amends ? "Addendum" : "Agreement",
         fileName: `${data.clientName} — ${data.eventName} ${data.amends ? "addendum" : "agreement"}`,
-        sentNote: data.status === "OPEN" ? `marking it sent blocks the offer's rooms for the client until ${formatDate(data.validUntil)}` : undefined,
+        sentNote: data.status === "OPEN" ? `the offer's rooms stay requested, not blocked — first come, first served (the offer holds until ${formatDate(data.validUntil)})` : undefined,
         party: "client",
         // No addendum wording is in the system yet: say so rather than pass the framework off as one (doc §4.11).
         notice: data.amends

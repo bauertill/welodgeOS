@@ -1773,7 +1773,7 @@ function AddendumBanner({ request }: { request: FullRequest }) {
 /**
  * The way to a sale, shown before there is an offer (doc §4.11, 2026-10-30):
  * the offer requests the rooms; the agreement — or addendum — is drawn up and
- * marked sent, which blocks them, and registered signed, which sells them. Before this it appeared only once
+ * marked sent, and registered signed, which sells them. Before this it appeared only once
  * the client had answered a rate card, so a request without one had no way on.
  */
 function NoOfferYet({ request }: { request: FullRequest }) {
@@ -1790,7 +1790,7 @@ function NoOfferYet({ request }: { request: FullRequest }) {
           <h2 className="text-ink-900 text-[15px] font-medium">{request.amendsContract ? "The addendum" : "The contract"}</h2>
           <p className="text-ink-500 mt-1 text-[13px] font-light">
             No offer yet. When the client is ready to go ahead, make them an offer — the rooms, the rates and the terms. It requests the rooms for them; share it with them as a link or PDF; once they agree, draw up
-            the {what} and mark it sent, which blocks the rooms until a date you choose (and Mark as… <em>Contract sent</em>), and register it signed, which sells the rooms and makes the contract.
+            the {what} and mark it sent (and Mark as… <em>Contract sent</em>), and register it signed, which sells the rooms and makes the contract. The rooms are not blocked — first come, first served — unless you block them from the offer.
           </p>
         </div>
         {request.event ? (
