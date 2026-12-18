@@ -190,7 +190,7 @@ export const guideSections: GuideSection[] = [
       "The client never sees our buying rates or margins.",
     ],
     tips: [
-      "**Every property needs photos or a video.** One without media blocks the link, and a *Get media* task is made for you.",
+      "**Every property needs photos or a video.** One without media blocks the link, and a *Get media* task is made for you — or tick *Share without photos* on it and save, and the client sees it without pictures.",
       "**+ Rate card for any client**, on the event's properties board, makes a card for no one in particular. Each company that answers it gets its own request at Proposal sent.",
     ],
     shots: [
@@ -383,7 +383,7 @@ export const guideSections: GuideSection[] = [
 
 /** When someone is stuck: the questions the team asks most, each pointing to its section. */
 export const stuck: GuideQuestion[] = [
-  { id: "no-link", question: "I can't make the rate card link.", section: "rate-cards", answer: "Every room with a rate needs **units available** and a **minimum stay**, saved. And every property needs **photos or a video** — the card names the ones holding it back, each with a *Get media* task." },
+  { id: "no-link", question: "I can't make the rate card link.", section: "rate-cards", answer: "Every room with a rate needs **units available** and a **minimum stay**, saved. And every property needs **photos or a video** — the card names the ones holding it back, each with a *Get media* task — or ticked *Share without photos*." },
   { id: "no-proposal", question: "The request won't move to Proposal sent.", section: "rate-cards", answer: "From Initial interest or Specify it moves only once a **rate card link** is made — then it moves on its own." },
   { id: "no-contracted", question: "It won't let me mark the request Contracted.", section: "contracting", answer: "Contracted needs the client's contract. Use **✓ Client signed** on the open offer: it makes the contract and moves the request in one step." },
   { id: "not-free", question: "Make an offer says the rooms are not free.", section: "offer", answer: "An offer is **all or nothing**: every line's rooms must be free for every night. The popup says how many are. Offer fewer, or ask the event's accommodation managers to find more." },
