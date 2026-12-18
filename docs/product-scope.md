@@ -4308,7 +4308,10 @@ follow-up and the signing come next and are not built yet (§12).
   per night* and *unit-nights*; hotels only, as before, *Room type*, *Rooms*, *Per room per night*;
   both together, *Room / apartment*, *Rooms / units*, *Per room or unit per night*. Aparthotels and
   extended stays count as rooms. The page has no *Rooms and rates* / *Apartments and rates* title
-  over the rates (the owner, 2026-12-18: "this title must go").
+  over the rates (the owner, 2026-12-18: "this title must go"). *Special conditions* run across the whole
+  page, not half of it (the owner, 2026-12-18: "would look better if the lines ran longer"), and a
+  link in the conditions or inclusions — *[Video tour](https://…)* or a bare address — is clickable
+  (*Video tour ↗*), its address printed after it on paper.
 - **Make an offer →** sits beside *Open the rate card* on the client's answer, and opens a
   popup **filled from that answer**: each room they chose as a line — room type, rooms,
   arrival, departure and our rate per night — with what it comes to and the total. Any of it
