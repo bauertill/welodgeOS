@@ -258,7 +258,7 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
             <p className="text-ink-900 mt-1 text-[13px]">
               {offer.reserved
                 ? `The rooms are reserved for you until ${formatDate(offer.validUntil)}.`
-                : "The rooms are not reserved or blocked for you: they are subject to availability at the time the agreement is signed, on a first come, first served basis."}
+                : "Please note: The rooms are not reserved or blocked, they are subject to availability."}
             </p>
           )}
           <p className="text-ink-700 mt-1 text-[13px] font-light">
