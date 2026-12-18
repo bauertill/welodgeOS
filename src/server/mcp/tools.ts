@@ -48,7 +48,7 @@ export function welodgeServer(person: Person, headers: Headers) {
         `You are working in WeLodge OS for ${person.name ?? person.email} of We Lodge, who buys accommodation from hotels and sells it to B2B clients for events.`,
         "Words matter: a room-night is Bought / Option / In progress with the hotel, and Sold / Blocked / Requested with the client. A sales request moves Initial interest → Specify → Proposal sent → Negotiation → Contracted, or is Lost/Declined.",
         "Look things up before changing them, use ids from what you found, and say what you changed. Every change is recorded as made by this person via Claude.",
-        "You cannot delete anything — point the person to the site for that. With the hotel you can record rooms (and parking spaces) bought, on option or in negotiation (supplier_rooms: preview first, then for real). You can request or block rooms for a sales request (room_availability, then block_rooms), sell rooms to its client (request_rooms and room_availability, then sell_rooms), and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before any of these, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds, which contract a sale is under — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
+        "You cannot delete anything — point the person to the site for that — except a room type: rename it (update_room_type), merge it into another (merge_room_types) or remove an unused one (remove_room_type), each after the person's yes. With the hotel you can record rooms (and parking spaces) bought, on option or in negotiation (supplier_rooms: preview first, then for real). You can request or block rooms for a sales request (room_availability, then block_rooms), sell rooms to its client (request_rooms and room_availability, then sell_rooms), and make or change an offer (offer_context, then make_offer or change_offer), parking and other charges included. Before any of these, show the person in a short list exactly what you will do — rooms, room type, dates, rates, how long a block holds, which contract a sale is under — and wait for them to confirm. Never invent a rate, a date or a term the person or their documents did not give.",
         "A signed client contract with rooms sold in it: find the client and their sales request at the event, register the contract (list_contracts first, then create_contract with the salesRequestId), check what the request already holds (request_rooms) — rooms the client has blocked or requested are sold from there (sell_rooms from BLOCKED or REQUESTED), anything more from the free rooms (sell_rooms from FREE, after room_availability) — all under that contract's id, at the contract's rates. Show the whole plan, room type by room type, before selling.",
         "Meeting feedback: when the person gives you notes of a meeting, find the property, provider, contractor, client or sales request it was with and post it with post_update as kind MEETING under its four headings — what was agreed kept apart from what was discussed, each next step with who and by when, their numbers as they gave them, nothing invented. On a client's or sales request's page never mention our buying rates, margins or other clients. Show it first; after posting, offer tasks for our next steps. Tasks or links that come from a meeting, call or email carry `from` — its name and day — so the team sees where they came from.",
         "Site visit reports: when the person gives you notes, a write-up or a PDF of a visit, post it with save_site_visit on the properties visited (each apartment its own property, under its landlord or chain as provider), keeping what the visitor saw and leaving out what they did not.",
@@ -611,6 +611,73 @@ export function welodgeServer(person: Person, headers: Headers) {
     async ({ propertyId, name, rooms, sleeps, ...rest }) => {
       const made = await caller.property.saveCategory({ propertyId, category: { name, unitCount: rooms, capacity: sleeps, currency: "USD", ...rest } });
       return { roomTypeId: made.id, name: made.name };
+    },
+  );
+
+  // Rename, merge or remove a room type (the owner, 2026-12-18). get_property gives their ids.
+  tool(
+    "update_room_type",
+    "Rename a room type, or change how many people it sleeps, its beds, bedrooms, bathrooms, size or notes. Give only what changes. Its number of rooms is changed on the stock sheet (or with add/merge), not here.",
+    {
+      roomTypeId: z.string(),
+      name: z.string().min(1).max(200).optional(),
+      sleeps: z.number().int().min(1).optional(),
+      bedConfiguration: z.string().max(200).optional(),
+      bedrooms: z.number().int().min(0).optional(),
+      bathrooms: z.number().min(0).optional(),
+      size: z.string().max(200).optional(),
+      notes: z.string().max(2000).optional(),
+    },
+    write,
+    async ({ roomTypeId, sleeps, ...changes }) => {
+      const now = await db.roomCategory.findUniqueOrThrow({ where: { id: roomTypeId } });
+      const saved = await caller.property.saveCategory({
+        propertyId: now.propertyId,
+        category: {
+          id: now.id,
+          name: changes.name ?? now.name,
+          unitCount: now.unitCount,
+          capacity: sleeps ?? now.capacity,
+          kind: now.kind,
+          bedConfiguration: changes.bedConfiguration ?? now.bedConfiguration ?? undefined,
+          bedrooms: changes.bedrooms ?? now.bedrooms ?? undefined,
+          bathrooms: changes.bathrooms ?? now.bathrooms ?? undefined,
+          indicativePriceMinCents: now.indicativePriceMinCents ?? undefined,
+          indicativePriceMaxCents: now.indicativePriceMaxCents ?? undefined,
+          currency: now.currency,
+          size: changes.size ?? now.size ?? undefined,
+          notes: changes.notes ?? now.notes ?? undefined,
+        },
+      });
+      return { roomTypeId: saved.id, name: saved.name, wasCalled: now.name === saved.name ? undefined : now.name };
+    },
+  );
+
+  tool(
+    "merge_room_types",
+    "Merge one room type into another at the same property, when they are really the same: its rooms join the other's after its own (with everything on them — bought, sold, blocked, guests), its quotations, offers and rate-card lines move across, and the first type is gone. Refused between rooms and parking, or where the two have different rates agreed for the same event. Show the person both names and room counts and wait for their yes first — it cannot be undone from here.",
+    { fromRoomTypeId: z.string().describe("The room type that goes"), intoRoomTypeId: z.string().describe("The room type that stays") },
+    { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    async ({ fromRoomTypeId, intoRoomTypeId }) => caller.property.mergeCategories({ fromId: fromRoomTypeId, intoId: intoRoomTypeId }),
+  );
+
+  tool(
+    "remove_room_type",
+    "Remove a room type added by mistake. Only while nothing uses it: no room bought, on option, in negotiation, blocked, sold or requested, and no quotation, offer or rate card line — otherwise it is refused, saying what is on it (merge it into the right type instead). Ask the person first.",
+    { roomTypeId: z.string() },
+    { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    async ({ roomTypeId }) => {
+      const type = await db.roomCategory.findUniqueOrThrow({
+        where: { id: roomTypeId },
+        select: { name: true, _count: { select: { quotationLines: true, offerLines: true, rateCardLines: true } } },
+      });
+      const { quotationLines, offerLines, rateCardLines } = type._count;
+      if (quotationLines || offerLines || rateCardLines) {
+        const on = [quotationLines && `${quotationLines} quotation line(s)`, offerLines && `${offerLines} offer line(s)`, rateCardLines && `${rateCardLines} rate card line(s)`].filter(Boolean).join(", ");
+        throw new Error(`"${type.name}" is used on ${on} — merge it into the right room type instead (merge_room_types), so nothing is lost.`);
+      }
+      await caller.property.removeCategory({ id: roomTypeId });
+      return `Removed "${type.name}".`;
     },
   );
 
