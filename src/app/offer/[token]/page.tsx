@@ -82,7 +82,7 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
           </>
         ) : (
           <section className="mt-6">
-            <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">Rooms and rates</h2>
+            <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">{wordsFor(offer.lines).title}</h2>
             <Rates lines={offer.lines} extras={offer.extras} totalCents={offer.totalCents ?? 0} label="Total" currency={offer.currency} />
           </section>
         )}
@@ -145,7 +145,7 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
               ? "Once you are happy with it, tell your contact at We Lodge — we then send the agreement to sign, with these rooms, rates and terms."
               : "The signed agreement sets out the rooms, rates and terms."}
           </p>
-          <p className="text-ink-500 mt-2 text-[11px] font-light">Rates per room per night in {offer.currency}. Subject to the agreement. We Lodge · welodge.net</p>
+          <p className="text-ink-500 mt-2 text-[11px] font-light">Rates per {wordsFor(offer.lines).many === "units" ? "unit" : wordsFor(offer.lines).many === "rooms" ? "room" : "room or unit"} per night in {offer.currency}. Subject to the agreement. We Lodge · welodge.net</p>
         </section>
       </article>
     </div>
@@ -154,6 +154,22 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
 
 type Shared = NonNullable<Awaited<ReturnType<typeof api.offer.shared>>>;
 
+/** "room" or "unit" for one line: apartments and houses are offered by the unit (the owner, 2026-12-18). */
+const unitOf = (line: { apartment: boolean }, count: number) => (line.apartment ? (count === 1 ? "unit" : "units") : count === 1 ? "room" : "rooms");
+
+/**
+ * The table's words (the owner, 2026-12-18: "here we are proposing apartments, it shouldn't say room
+ * type, it should say apartments, and rooms should be units"): all apartments, all rooms, or both.
+ */
+function wordsFor(lines: { apartment: boolean }[]) {
+  const apartments = lines.some((line) => line.apartment);
+  const rooms = lines.some((line) => !line.apartment);
+  if (apartments && !rooms) return { title: "Apartments and rates", type: "Apartment", count: "Units", rate: "Per unit per night", many: "units", nights: "unit-nights" };
+  if (apartments && rooms)
+    return { title: "Rooms, apartments and rates", type: "Room / apartment", count: "Rooms / units", rate: "Per room or unit per night", many: "rooms and units", nights: "nights in all" };
+  return { title: "Rooms and rates", type: "Room type", count: "Rooms", rate: "Per room per night", many: "rooms", nights: "room-nights" };
+}
+
 /** The rooms and charges of an offer — or of one of its options — with their total. */
 /**
  * One option's table leaves the property out of its rows — the option's title
@@ -161,18 +177,19 @@ type Shared = NonNullable<Awaited<ReturnType<typeof api.offer.shared>>>;
  */
 function Rates({ lines, extras, totalCents, label, currency, oneProperty = false }: { lines: Shared["lines"]; extras: Shared["extras"]; totalCents: number; label: string; currency: string; oneProperty?: boolean }) {
   const money = (cents: number) => formatMoney(cents, currency);
+  const words = wordsFor(lines);
   return (
           <div className="overflow-x-auto rounded-xl print:overflow-visible">
             <table className="w-full text-left sm:min-w-[720px] print:min-w-0">
               <thead className="bg-brand-500">
                 <tr>
                   {!oneProperty && <th className={`${th} ${wide}`}>Property</th>}
-                  <th className={th}>Room type</th>
-                  <th className={`${th} ${wide} text-right`}>Rooms</th>
+                  <th className={th}>{words.type}</th>
+                  <th className={`${th} ${wide} text-right`}>{words.count}</th>
                   <th className={`${th} ${wide}`}>Check-in</th>
                   <th className={`${th} ${wide}`}>Check-out</th>
                   <th className={`${th} ${wide} text-right`}>Nights</th>
-                  <th className={`${th} ${wide} text-right`}>Per room per night</th>
+                  <th className={`${th} ${wide} text-right`}>{words.rate}</th>
                   <th className={`${th} text-right`}>Subtotal</th>
                 </tr>
               </thead>
@@ -189,7 +206,8 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
                       {!oneProperty && <span className="text-ink-900 block font-medium sm:hidden">{line.property}</span>}
                       {line.roomType}
                       <span className={phoneOnly}>
-                        {line.rooms} {line.rooms === 1 ? "room" : "rooms"} · {formatDate(line.checkIn)} – {formatDate(line.checkOut)} · {line.nights} {line.nights === 1 ? "night" : "nights"} · {money(line.rateCents)} per room per night
+                        {line.rooms} {unitOf(line, line.rooms)} · {formatDate(line.checkIn)} – {formatDate(line.checkOut)} · {line.nights} {line.nights === 1 ? "night" : "nights"} · {money(line.rateCents)} per{" "}
+                        {unitOf(line, 1)} per night
                       </span>
                     </td>
                     <td className={`${td} ${wide} text-right`}>{line.rooms}</td>
@@ -197,7 +215,11 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
                     <td className={`${td} ${wide} whitespace-nowrap`}>{formatDate(line.checkOut)}</td>
                     <td className={`${td} ${wide} text-right`}>
                       {line.nights}
-                      {line.rooms > 1 && <span className="text-ink-500 block text-xs font-light">{line.roomNights} room-nights</span>}
+                      {line.rooms > 1 && (
+                        <span className="text-ink-500 block text-xs font-light">
+                          {line.roomNights} {unitOf(line, 1)}-nights
+                        </span>
+                      )}
                     </td>
                     <td className={`${td} ${wide} text-right whitespace-nowrap`}>{money(line.rateCents)}</td>
                     <td className={`${td} text-ink-900 text-right font-medium whitespace-nowrap`}>{money(line.totalCents)}</td>
@@ -234,14 +256,16 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
                   <td className={`${td} text-ink-900 font-semibold`}>
                     {label}
                     <span className={phoneOnly}>
-                      {lines.reduce((sum, line) => sum + line.rooms, 0)} rooms · {lines.reduce((sum, line) => sum + line.roomNights, 0)} room-nights
+                      {lines.reduce((sum, line) => sum + line.rooms, 0)} {words.many} · {lines.reduce((sum, line) => sum + line.roomNights, 0)} {words.nights}
                     </span>
                   </td>
                   {!oneProperty && <td className={`${td} ${wide}`} />}
                   <td className={`${td} ${wide} text-right font-semibold`}>{lines.reduce((sum, line) => sum + line.rooms, 0)}</td>
                   <td className={`${td} ${wide}`} colSpan={2} />
                   <td className={`${td} ${wide} text-right`}>
-                    <span className="text-ink-500 text-xs font-light whitespace-nowrap">{lines.reduce((sum, line) => sum + line.roomNights, 0)} room-nights</span>
+                    <span className="text-ink-500 text-xs font-light whitespace-nowrap">
+                      {lines.reduce((sum, line) => sum + line.roomNights, 0)} {words.nights}
+                    </span>
                   </td>
                   <td className={`${td} ${wide}`} />
                   <td className={`${td} text-ink-900 text-right text-[15px] font-semibold whitespace-nowrap`}>{money(totalCents)}</td>

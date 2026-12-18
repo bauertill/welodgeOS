@@ -4294,6 +4294,12 @@ at these rates, on these terms, held for them until a date. It is the first part
 offer-and-agreement stage the owner set out on 2026-10-14; the agreement document, the
 follow-up and the signing come next and are not built yet (§12).
 
+- **Apartments are offered by the unit** (the owner, 2026-12-18: "here we are proposing apartments,
+  it shouldn't say room type, it should say apartments and then rooms should be units"): on the
+  client's offer page, an offer of apartments or houses only reads *Apartments and rates*,
+  *Apartment*, *Units*, *Per unit per night* and *unit-nights*; hotels only, as before, *Rooms and
+  rates*, *Room type*, *Rooms*, *Per room per night*; both together, *Room / apartment*, *Rooms /
+  units*, *Per room or unit per night*. Aparthotels and extended stays count as rooms.
 - **Make an offer →** sits beside *Open the rate card* on the client's answer, and opens a
   popup **filled from that answer**: each room they chose as a line — room type, rooms,
   arrival, departure and our rate per night — with what it comes to and the total. Any of it
