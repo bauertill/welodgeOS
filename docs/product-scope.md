@@ -4416,8 +4416,8 @@ follow-up and the signing come next and are not built yet (§12).
   signed for some of them first, the same number of other free rooms of the type are sold instead,
   and if not enough are free, **nothing changes** and it says which room type was sold first — edit
   the offer (another type, fewer rooms), then sign it. The client's link and PDF say so at the foot:
-  *This offer is valid until …* and *The rooms are not reserved or blocked for you: they are subject
-  to availability at the time the agreement is signed, on a first come, first served basis*.
+  *This offer is valid until …* and *Please note: The rooms are not reserved or blocked, they are subject
+  to availability* (the owner's wording, 2026-12-18).
   **Block the rooms now** (the owner, 2026-12-01: "a button somewhere that allows us to block it
   at the offer level if we like") sits beside *Extend the hold* on an open offer whose rooms are
   still only requested: after a yes, it blocks them for the client until the offer's date — then
