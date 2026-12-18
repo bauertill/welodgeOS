@@ -3,6 +3,8 @@ import { randomBytes } from "crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import { isApartmentLike } from "~/lib/scouting";
+
 import { Prisma, type PrismaClient } from "generated/prisma";
 
 import { clientSignatures, fillAgreement, hasClientSignatures, withClientSignatures, type AgreementData } from "~/lib/agreement";
@@ -76,7 +78,7 @@ const offerInput = z.object({
 const include = {
   lines: {
     orderBy: { position: "asc" as const },
-    include: { category: { select: { id: true, name: true, kind: true, property: { select: { id: true, name: true, address: true, city: true } } } } },
+    include: { category: { select: { id: true, name: true, kind: true, property: { select: { id: true, name: true, address: true, city: true, type: true } } } } },
   },
   extras: { orderBy: { position: "asc" as const } },
   payments: { orderBy: { position: "asc" as const } },
@@ -956,6 +958,8 @@ export const offerRouter = createTRPCRouter({
         property: line.category.property.name,
         city: line.category.property.city,
         roomType: line.category.name,
+        /** An apartment or house: offered by the unit, not the room (the owner, 2026-12-18). */
+        apartment: isApartmentLike(line.category.property.type),
         rooms: line.rooms,
         checkIn: line.checkIn,
         checkOut: line.checkOut,

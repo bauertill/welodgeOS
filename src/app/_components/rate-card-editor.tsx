@@ -112,6 +112,8 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
   const clients = api.clients.list.useQuery(undefined, { enabled: Boolean(card.data && !card.data.salesRequestId), refetchOnWindowFocus: false });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  /** The room type being dragged to a new place at its property (the owner, 2026-12-18: "drag it instead of retyping"). */
+  const [dragging, setDragging] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   /** The hotels' own terms, looked at beside the card: every property, or one (Ami, 2026-11-27). */
   const [hotelTerms, setHotelTerms] = useState<{ propertyId: string | null } | null>(null);
@@ -275,6 +277,7 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
           .filter((line) => !line.added)
           .map((line) => ({
             id: line.id,
+            position: property.lines.indexOf(line),
             name: line.name.trim(),
             sleeps: toCount(line.sleeps),
             ...(line.off
@@ -284,6 +287,7 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
         added: property.lines
           .filter((line) => line.added && !line.off)
           .map((line) => ({
+            position: property.lines.indexOf(line),
             name: line.name.trim(),
             sleeps: toCount(line.sleeps),
             sellingCents: line.tbc ? null : toCents(line.selling),
@@ -637,21 +641,100 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
                       </tr>
                     </thead>
                     <tbody>
-                      {shown.map((line) => {
+                      {shown.map((line, at) => {
+                        // Up and down among the room types offered here (the owner, 2026-12-18) — the client sees this order.
+                        const move = (way: -1 | 1) => {
+                          const other = shown[at + way];
+                          if (!other) return;
+                          setProperty(property.id, (one) => {
+                            const lines = [...one.lines];
+                            const i = lines.findIndex((x) => x.id === line.id);
+                            const j = lines.findIndex((x) => x.id === other.id);
+                            [lines[i], lines[j]] = [lines[j]!, lines[i]!];
+                            return { ...one, lines };
+                          });
+                        };
+                        // Dropped on another room type: it takes that one's place, the rest close up.
+                        const dropOn = (targetId: string) => {
+                          if (!dragging || dragging === targetId) return;
+                          setProperty(property.id, (one) => {
+                            if (!one.lines.some((x) => x.id === dragging)) return one;
+                            const lines = [...one.lines];
+                            const from = lines.findIndex((x) => x.id === dragging);
+                            const [moved] = lines.splice(from, 1);
+                            lines.splice(
+                              lines.findIndex((x) => x.id === targetId) + (from <= lines.findIndex((x) => x.id === targetId) ? 1 : 0),
+                              0,
+                              moved!,
+                            );
+                            return { ...one, lines };
+                          });
+                        };
                         const lineSource = { name: line.name.trim() || "this room", buyingCents: source.lines.find((one) => one.id === line.id)?.buyingCents ?? null };
                         const selling = line.tbc ? null : toCents(line.selling);
                         const margin = selling !== null && lineSource.buyingCents ? selling - lineSource.buyingCents : null;
                         return (
-                          <tr key={line.id} className={`border-ink-200/40 border-b last:border-0 ${source.lines.find((one) => one.id === line.id)?.likedAt ? "bg-[#fdf2f4]" : ""}`}>
+                          <tr
+                            key={line.id}
+                            onDragOver={(e) => dragging && e.preventDefault()}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              dropOn(line.id);
+                              setDragging(null);
+                            }}
+                            className={`border-ink-200/40 border-b last:border-0 ${dragging === line.id ? "opacity-40" : ""} ${source.lines.find((one) => one.id === line.id)?.likedAt ? "bg-[#fdf2f4]" : ""}`}
+                          >
                             <td className="py-1.5 pr-2">
-                              <span className={`block min-w-36 rounded-lg ${line.name.trim() ? "" : "ring-2 ring-[#c03654]/50"}`}>
-                                <Input
-                                  value={line.name}
-                                  placeholder="Room type, e.g. Double"
-                                  aria-label="Room type name"
-                                  title={line.added ? "New — saving adds it to the property's room types too" : "Changing the name here changes it on the property too"}
-                                  onChange={(e) => setLine(line.id, { name: e.target.value })}
-                                />
+                              <span className="flex items-center gap-1">
+                                {shown.length > 1 && (
+                                  <span
+                                    draggable
+                                    onDragStart={(e) => {
+                                      e.dataTransfer.effectAllowed = "move";
+                                      e.dataTransfer.setData("text/plain", line.id);
+                                      setDragging(line.id);
+                                    }}
+                                    onDragEnd={() => setDragging(null)}
+                                    title="Drag to move it up or down — the client sees this order"
+                                    aria-hidden
+                                    className="text-ink-300 hover:text-brand-700 cursor-grab px-0.5 text-base leading-none select-none active:cursor-grabbing"
+                                  >
+                                    ⠿
+                                  </span>
+                                )}
+                                {shown.length > 1 && (
+                                  <span className="flex flex-col leading-none">
+                                    <button
+                                      type="button"
+                                      disabled={at === 0}
+                                      onClick={() => move(-1)}
+                                      title="Move up — the client sees it earlier"
+                                      aria-label={`Move ${lineSource.name} up`}
+                                      className="text-ink-500 hover:text-brand-700 px-0.5 text-xs disabled:opacity-25"
+                                    >
+                                      ↑
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={at === shown.length - 1}
+                                      onClick={() => move(1)}
+                                      title="Move down — the client sees it later"
+                                      aria-label={`Move ${lineSource.name} down`}
+                                      className="text-ink-500 hover:text-brand-700 px-0.5 text-xs disabled:opacity-25"
+                                    >
+                                      ↓
+                                    </button>
+                                  </span>
+                                )}
+                                <span className={`block min-w-36 flex-1 rounded-lg ${line.name.trim() ? "" : "ring-2 ring-[#c03654]/50"}`}>
+                                  <Input
+                                    value={line.name}
+                                    placeholder="Room type, e.g. Double"
+                                    aria-label="Room type name"
+                                    title={line.added ? "New — saving adds it to the property's room types too" : "Changing the name here changes it on the property too"}
+                                    onChange={(e) => setLine(line.id, { name: e.target.value })}
+                                  />
+                                </span>
                               </span>
                               {line.added && <span className="text-brand-700 mt-0.5 block text-[11px] font-light">New — added to the property on save</span>}
                               {/* The client pressed "I like it!" on the link (2026-11-17). */}

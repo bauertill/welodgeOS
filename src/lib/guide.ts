@@ -191,6 +191,7 @@ export const guideSections: GuideSection[] = [
     ],
     tips: [
       "**Every property needs photos or a video.** One without media blocks the link, and a *Get media* task is made for you — or tick *Share without photos* on it and save, and the client sees it without pictures.",
+      "**Drag a room type by its handle (⠿)** to change the order the client sees at that property, or use ↑ ↓ beside it.",
       "**+ Rate card for any client**, on the event's properties board, makes a card for no one in particular. Each company that answers it gets its own request at Proposal sent.",
     ],
     shots: [

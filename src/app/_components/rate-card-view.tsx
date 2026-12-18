@@ -78,9 +78,8 @@ export function RateCardView({
         <div>
           <p className="text-brand-700 text-[11px] font-medium tracking-[0.18em] uppercase">Rate card</p>
           <h1 className="text-ink-900 mt-1 text-2xl font-semibold">{card.event?.name ?? card.name}</h1>
-          <p className="text-ink-500 mt-1 text-sm font-light">
-            {[card.clientName ? `Prepared for ${card.clientName}` : null, card.event ? formatRange(card.event.startDate, card.event.endDate) : null].filter(Boolean).join(" · ")}
-          </p>
+          {/* No event dates under the title (the owner, 2026-12-18): the event's span in OS is our working window, not the client's stay. */}
+          {card.clientName && <p className="text-ink-500 mt-1 text-sm font-light">Prepared for {card.clientName}</p>}
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element -- an SVG needs no optimisation */}
         <img src="/welodge-logo.svg" alt="We Lodge" width={784} height={146} className="mt-1 h-7 w-auto shrink-0" />

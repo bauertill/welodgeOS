@@ -4068,6 +4068,14 @@ room category at the rate we sell it for.
   video added to a property later joins every card it is already on**, at the end of that card's
   own pick (the owner, 2026-12-18: "I've added an image but it's not showing on the rate card" —
   until then it waited to be ticked on each card). Taking it off a card stays that card's choice.
+- **Room types in the order you want** (the owner, 2026-12-18: "if I want the 7-bedroom at the
+  top of this property, I want to be able to drag it, instead of retyping"): in our popup each
+  room type offered at a property has a handle (⠿) to **drag it up or down**, and ↑ ↓ beside it;
+  saved, the client's card shows them in that order. Only on this card — the property's own
+  order is set on its Room categories tab.
+- **No event dates at the top** (the owner, 2026-12-18): the card's heading is the event's name
+  and *Prepared for* the client — the event's span in OS ("01 Nov 2027 – 30 Nov 2028") is our
+  working window, not the client's stay, so it is not shown.
 - **Unit type, per unit** (the owner, 2026-12-18): on the client's card, an apartment, house or
   other property let whole reads *Unit type* and *Per unit / night*; a hotel *Room type* and
   *Per room / night*.
@@ -4294,6 +4302,12 @@ at these rates, on these terms, held for them until a date. It is the first part
 offer-and-agreement stage the owner set out on 2026-10-14; the agreement document, the
 follow-up and the signing come next and are not built yet (§12).
 
+- **Apartments are offered by the unit** (the owner, 2026-12-18: "here we are proposing apartments,
+  it shouldn't say room type, it should say apartments and then rooms should be units"): on the
+  client's offer page, an offer of apartments or houses only reads *Apartments and rates*,
+  *Apartment*, *Units*, *Per unit per night* and *unit-nights*; hotels only, as before, *Rooms and
+  rates*, *Room type*, *Rooms*, *Per room per night*; both together, *Room / apartment*, *Rooms /
+  units*, *Per room or unit per night*. Aparthotels and extended stays count as rooms.
 - **Make an offer →** sits beside *Open the rate card* on the client's answer, and opens a
   popup **filled from that answer**: each room they chose as a line — room type, rooms,
   arrival, departure and our rate per night — with what it comes to and the total. Any of it
