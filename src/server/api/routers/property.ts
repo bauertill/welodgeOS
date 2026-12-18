@@ -1003,6 +1003,25 @@ export const propertyRouter = createTRPCRouter({
       });
     }),
 
+  /**
+   * Move a room category up or down among the property's own (the owner, 2026-12-18: "the ability to
+   * move room categories up and down within the property"). The order is the one the property page,
+   * the stock sheet, rate cards, quotations and rooming lists use.
+   */
+  moveCategory: protectedProcedure
+    .input(z.object({ id: z.string(), direction: z.enum(["up", "down"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const category = await ctx.db.roomCategory.findUniqueOrThrow({ where: { id: input.id }, select: { propertyId: true, name: true } });
+      const all = await ctx.db.roomCategory.findMany({ where: { propertyId: category.propertyId }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true } });
+      const at = all.findIndex((one) => one.id === input.id);
+      const to = input.direction === "up" ? at - 1 : at + 1;
+      if (to < 0 || to >= all.length) return;
+      [all[at], all[to]] = [all[to]!, all[at]!];
+      // Numbered afresh, so two with the same number (older ones) settle too.
+      await ctx.db.$transaction(all.map((one, index) => ctx.db.roomCategory.update({ where: { id: one.id }, data: { sortOrder: index } })));
+      await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: category.propertyId, summary: `Room category moved ${input.direction}: ${category.name}` });
+    }),
+
   /** Remove a room category — refused, naming the rooms, while any is in use (doc §3.6). */
   removeCategory: protectedProcedure
     .input(z.object({ id: z.string() }))

@@ -186,6 +186,7 @@ function shape(card: LoadedCard) {
         rateIncludes: entry.rateIncludes,
         paymentTerms: entry.paymentTerms,
         cancellationTerms: entry.cancellationTerms,
+        withoutMedia: entry.withoutMedia,
         videoUrl: entry.property.videoUrl,
         photosUrl: entry.property.photosUrl,
         /** Every photo picked for clients on the property (doc §3.9, Media) … */
@@ -742,6 +743,8 @@ export const rateCardRouter = createTRPCRouter({
               rateIncludes: z.string().max(1000).optional(),
               paymentTerms: z.string().max(3000).optional(),
               cancellationTerms: z.string().max(3000).optional(),
+              /** Ticked: the card can be shared though this property has no photos or video. */
+              withoutMedia: z.boolean().optional(),
               /** The property's photos this card shows, in order. */
               photoIds: z.array(z.string()).max(60).optional(),
               lines: z
@@ -839,6 +842,7 @@ export const rateCardRouter = createTRPCRouter({
               ...(property.rateIncludes !== undefined ? { rateIncludes: property.rateIncludes.trim() || null } : {}),
               ...(property.paymentTerms !== undefined ? { paymentTerms: property.paymentTerms.trim() || null } : {}),
               ...(property.cancellationTerms !== undefined ? { cancellationTerms: property.cancellationTerms.trim() || null } : {}),
+              ...(property.withoutMedia !== undefined ? { withoutMedia: property.withoutMedia } : {}),
             },
           });
           if (property.photoIds) {
@@ -915,12 +919,12 @@ export const rateCardRouter = createTRPCRouter({
     if (missing) throw new TRPCError({ code: "BAD_REQUEST", message: "Say how many units are available and the minimum stay for every room offered, and save, before making the link." });
     // Clients have to see what each property looks like (doc §4.11).
     const bare = (
-      await ctx.db.rateCardProperty.findMany({ where: { rateCardId: input.id }, select: { property: { select: { name: true, ...withMedia } } } })
+      await ctx.db.rateCardProperty.findMany({ where: { rateCardId: input.id, withoutMedia: false }, select: { property: { select: { name: true, ...withMedia } } } })
     ).filter((entry) => !hasMedia(entry.property));
     if (bare.length) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `${bare.map((entry) => entry.property.name).join(", ")} ${bare.length === 1 ? "has" : "have"} no photos or video yet — the card can be shared once ${bare.length === 1 ? "it has" : "they have"} (see the Get media task).`,
+        message: `${bare.map((entry) => entry.property.name).join(", ")} ${bare.length === 1 ? "has" : "have"} no photos or video yet — the card can be shared once ${bare.length === 1 ? "it has" : "they have"} (see the Get media task), or tick "Share without photos" on ${bare.length === 1 ? "it" : "each"}.`,
       });
     }
     // Making the link is sending the proposal: a request at Initial interest or Specify moves to Proposal sent (doc §4.11).
