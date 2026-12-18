@@ -2252,7 +2252,7 @@ export function welodgeServer(person: Person, headers: Headers) {
   const offerShape = {
     salesRequestId: z.string(),
     currency: z.string().length(3).default("USD"),
-    validUntil: day.describe("The offer holds until — the rooms are blocked until then once the agreement is sent"),
+    validUntil: day.describe("The offer holds until. Its rooms are requested, not blocked — first come, first served: the first client to sign gets them"),
     lines: z
       .array(
         z.object({
@@ -2345,7 +2345,7 @@ export function welodgeServer(person: Person, headers: Headers) {
 
   tool(
     "make_offer",
-    "Make an offer to a sales request's client, as on the site: its rooms are requested for the client (blocked once the agreement is marked sent), the request moves to Negotiation, and the agreement is drawn up from it. Parking and other charges go in extras and count in the total, the payments and the agreement. Show the person the whole offer — lines, extras, total, payments, cancellation, holding date — and get their yes first.",
+    "Make an offer to a sales request's client, as on the site: its rooms are requested for the client — not blocked: first come, first served, so other clients can be offered the same rooms, the request moves to Negotiation, and the agreement is drawn up from it. Parking and other charges go in extras and count in the total, the payments and the agreement. Show the person the whole offer — lines, extras, total, payments, cancellation, holding date — and get their yes first.",
     offerShape,
     write,
     async (input) => {

@@ -486,7 +486,35 @@ async function closeOffer(
         message: `Nothing was changed. The ${line.category.name} rooms at ${line.category.property.name} are not held for this client any more — edit the offer to take them again first.`,
       });
     }
-    await changeRoomsTx(tx, actor.id, { id: request.id, categoryId, state: held, action: "SELL", salesContractId: contract.id });
+    try {
+      await changeRoomsTx(tx, actor.id, { id: request.id, categoryId, state: held, action: "SELL", salesContractId: contract.id });
+    } catch {
+      // First come, first served (2026-12-18): another client signed for some of these rooms first.
+      // Their requests go, and the same number of other free rooms of the type are sold instead — or nothing changes.
+      const lines = offer.lines.filter((one) => one.categoryId === categoryId);
+      const { name, property } = lines[0]!.category;
+      if (held === "REQUESTED") await changeRoomsTx(tx, actor.id, { id: request.id, categoryId, state: "REQUESTED", action: "WITHDRAW_REQUEST" });
+      try {
+        if (held !== "REQUESTED") throw new Error("blocked rooms changed");
+        for (const line of lines)
+          await addRoomsTx(tx, actor.id, {
+            id: request.id,
+            categoryId,
+            rooms: line.rooms,
+            checkIn: dayKey(line.checkIn),
+            checkOut: dayKey(line.checkOut),
+            action: "SELL",
+            sellPriceCents: line.rateCents,
+            sellCurrency: offer.currency,
+            salesContractId: contract.id,
+          });
+      } catch {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `Nothing was changed. The ${name} rooms at ${property.name} were sold to another client first, and not enough others of the type are free for these dates — edit the offer (another room type or fewer rooms), then try again.`,
+        });
+      }
+    }
   }
   // Parking charged as an extra in the offer: the parking spaces held for this client at the
   // offer's hotels are sold under the contract too (the owner, 2026-12-16: "the contract says parking
@@ -689,7 +717,7 @@ export const offerRouter = createTRPCRouter({
         choiceFirst(offer);
         const short = await shortOf(tx, offer);
         if (!short.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Nothing to take — all of this offer's rooms are still held." });
-        let firm = Boolean(offer.agreementSentOn);
+        let firm = false;
         for (const categoryId of new Set(offer.lines.map((line) => line.categoryId)))
           if (!short.some((one) => one.categoryId === categoryId) && (await heldAs(tx, offer.salesRequestId, categoryId)) === "BLOCKED") firm = true;
         await letGo(tx, actorId, offer.salesRequestId, short.map((one) => one.categoryId));
@@ -835,8 +863,9 @@ export const offerRouter = createTRPCRouter({
           [line.categoryId, line.rooms, line.checkIn, line.checkOut, line.rateCents].join("|");
         const before = offer.lines.map((line) => key({ ...line, checkIn: dayKey(line.checkIn), checkOut: dayKey(line.checkOut) }));
         const roomsChanged = before.join("\n") !== input.lines.map(key).join("\n") || input.currency !== offer.currency;
-        // Blocked once the agreement has gone (or for an offer made before 2026-11-20, which blocked at once); requested before.
-        let firm = offer.agreementSentOn !== null;
+        // Blocked again only where they are blocked now (Block the rooms now, or an offer from before
+        // 2026-12-18 whose agreement had gone); requested otherwise — first come, first served.
+        let firm = false;
         for (const categoryId of new Set(offer.lines.map((line) => line.categoryId))) if ((await heldAs(tx, offer.salesRequestId, categoryId)) === "BLOCKED") firm = true;
         if (roomsChanged) {
           // The old rooms go back, then the new ones are taken the same way — in one step.
@@ -1068,6 +1097,10 @@ export const offerRouter = createTRPCRouter({
       inclusions: list(offer.inclusions),
       conditions: list(offer.conditions),
       media,
+      /** The rooms blocked for the client (Block the rooms now): reserved, not subject to availability (2026-12-18). */
+      reserved:
+        offer.status === "OPEN" &&
+        (await ctx.db.roomNight.count({ where: { salesRequestId: offer.salesRequestId, salesState: "BLOCKED", slot: { categoryId: { in: offer.lines.map((line) => line.categoryId) } } } })) > 0,
     };
   }),
 
@@ -1169,17 +1202,19 @@ export const offerRouter = createTRPCRouter({
           include: { lines: { orderBy: { position: "asc" }, include: { category: { select: { name: true, property: { select: { name: true } } } } } } },
         });
         if (input.sentOn) choiceFirst(before);
-        const blocked = input.sentOn && before.status === "OPEN" && !before.agreementSentOn ? await blockOfferRooms(tx, actorId, before, "mark it sent") : false;
+        // Marking it sent no longer blocks the rooms (the owner, 2026-12-18: "we dont want the rooms
+        // blocked in the system, we will make it a first come first serve"): many clients can be
+        // offered the same rooms, and the first to sign gets them. Block the rooms now still holds them.
         const offer = await tx.offer.update({ where: { id: input.id }, data: { agreementSentOn: input.sentOn ? parseDay(input.sentOn) : null } });
         await logAudit(tx, {
           actorId,
           entity: "SalesRequest",
           entityId: offer.salesRequestId,
           summary: input.sentOn
-            ? `Agreement sent to the client on ${formatDate(parseDay(input.sentOn))}${blocked ? ` — rooms blocked until ${formatDate(before.validUntil)}` : ""}`
-            : "Agreement no longer marked as sent — its rooms stay blocked",
+            ? `Agreement sent to the client on ${formatDate(parseDay(input.sentOn))} — rooms not blocked: first come, first served`
+            : "Agreement no longer marked as sent",
         });
-        return { blocked };
+        return { blocked: false };
       },
       { timeout: 60_000 },
     ),

@@ -204,7 +204,7 @@ export const guideSections: GuideSection[] = [
     id: "offer",
     number: 8,
     title: "The offer",
-    lead: "The offer is binding — these rooms, rates and terms, held until a date. Making it requests the rooms for the client; marking the agreement sent blocks them.",
+    lead: "The offer is binding — these rooms, rates and terms, held until a date. Making it requests the rooms for the client — first come, first served: nothing is blocked, and the first client to sign gets the rooms.",
     steps: [
       "When a client answers a rate card, a **Contract task** comes to you. Open the request's **Offer & contract** tab.",
       "Click **Make an offer →** beside their answer. The lines are filled from what they chose. No answer? Use **+ Make another offer**.",
@@ -218,16 +218,15 @@ export const guideSections: GuideSection[] = [
       "**Two hotels, and the client picks one?** Tick **The client chooses one property** under the rooms. Each hotel becomes an option with its own total — never added together — and its own *the rate includes* (breakfast at one, not the other). When they decide, click **They chose: Option A** (or B) on the offer; the other hotel's rooms go back and you carry on with the agreement as usual.",
       "**Something for everyone, plus a choice?** (one house they get whatever happens, and either three apartments or another house) With *The client chooses one property* ticked, tick **Included in every option** under the rooms everyone gets. Each option's total then includes them — the client sees *Included in every option* first, then the options side by side with *Total with included accommodation*, and the payments for each option. A property is either in every option or an option, never both, and you need at least two options. Give an option a name (*Option A: Wilshire*) if it helps, and set each extra charge to every option or just one.",
       "**Photos and videos** of every property on the offer show with its rates on the client's link, as on a rate card — taken from each property's *Media*, video included. Nothing to do on the offer: to change what the client sees, change the property's photos or video link.",
-      "Making the offer only **requests** the rooms; they are **blocked** when the agreement is marked sent. To hold them sooner, click **Block the rooms now** on the offer. If the rooms were released on the stock sheet, the offer turns red and shows **Take the rooms again**.",
-      "**The offer holds until** starts seven days from today. Change it if you agreed otherwise.",
+      "Making the offer only **requests** the rooms — **first come, first served**: you can offer the same rooms to as many clients as you like, and whoever signs first gets them. Marking the agreement sent does not block them. To hold them for one client, click **Block the rooms now** on the offer. The client's link says so at the foot: *valid until …*, *not reserved — subject to availability, first come, first served* (or *reserved for you until …* once blocked). If the rooms were released on the stock sheet, the offer turns red and shows **Take the rooms again**.",
+      "**The offer is valid until** starts seven days from today. Change it if you agreed otherwise.",
       "Check the payments, cancellation cut-offs, what the rate includes and special conditions. They start as the last offer on the same event.",
       "Make the offer.",
     ],
     points: [
       "The rooms are now **Requested** for the client, the request moves to **Negotiation**, and its value becomes the offer's total.",
-      "When you **Mark as sent** on the agreement, the rooms become **Blocked** for the client until the offer's date. If someone took one meanwhile, another free room of the type is blocked instead — or, if none is free, nothing changes and it says which.",
+      "When the client signs (or is vouched for), their rooms are **sold**. If another client signed for some of them first, other free rooms of the same type are sold instead — or, if not enough are free, nothing changes and it tells you to edit the offer.",
       "**All or nothing**: if any line's rooms are not free every night, nothing is made and the popup says how many are free.",
-      "Signed or vouched for before the agreement was marked sent? The requested rooms are sold all the same.",
     ],
     tips: ["**An offer that runs out is flagged in red, never released on its own.** You decide: **Extend the hold** or **Withdraw**, which frees the rooms."],
     shots: [
