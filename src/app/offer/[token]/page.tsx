@@ -50,27 +50,64 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
 
         {offer.choices ? (
           <>
-            {/* Options the client chooses between — never added together (2026-12-04). */}
+            {/* Options the client chooses between — never added together (2026-12-04); with what is in every option first (2026-12-18). */}
             <p className="bg-brand-50 text-ink-900 mt-6 rounded-xl px-5 py-3 text-[14px] font-medium">
-              {offer.choices.length} options — choose one. Each has its own rooms, rates and total.
+              {offer.choices.length} options — choose one.{" "}
+              {offer.included ? "Each comes with the accommodation included in every option." : "Each has its own rooms, rates and total."}
             </p>
+            {offer.included && (
+              <section className="mt-6 break-inside-avoid">
+                <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">Included in every option</h2>
+                <Rates
+                  lines={offer.lines.filter((line) => line.fixed)}
+                  extras={offer.extras.filter((extra) => !extra.optionPropertyId)}
+                  totalCents={offer.included.cents}
+                  label="Included"
+                  currency={offer.currency}
+                />
+              </section>
+            )}
+            {/* The options side by side, to compare (2026-12-18). */}
+            <div className={`mt-6 grid gap-3 ${offer.choices.length === 2 ? "sm:grid-cols-2 print:grid-cols-2" : "sm:grid-cols-3 print:grid-cols-3"}`}>
+              {offer.choices.map((choice) => (
+                <div key={choice.propertyId} className="border-brand-200 rounded-xl border px-4 py-3 break-inside-avoid">
+                  <p className="text-brand-700 text-[12px] font-semibold tracking-wide uppercase">{choice.title}</p>
+                  <p className="text-ink-900 text-[15px] font-semibold">{choice.propertyName}</p>
+                  {offer.included && (
+                    <p className="text-ink-500 mt-1 text-[13px] font-light">
+                      This option {money(choice.subtotalCents)} + included {money(offer.included.cents)}
+                    </p>
+                  )}
+                  <p className="text-ink-700 mt-1 text-[13px]">
+                    {offer.included ? "Total with included accommodation" : "Total"}
+                    <span className="text-ink-900 block text-[18px] font-semibold">{money(choice.totalCents)}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
             {offer.choices.map((choice) => (
               <section key={choice.propertyId} className="mt-6 break-inside-avoid">
                 <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">
-                  Option {choice.letter} — {choice.propertyName}
+                  {choice.title} — {choice.propertyName}
                   {(() => {
                     const city = offer.lines.find((line) => line.propertyId === choice.propertyId)?.city;
                     return city ? <span className="text-ink-500 ml-2 text-[13px] font-light">{city}</span> : null;
                   })()}
                 </h2>
                 <Rates
-                  lines={offer.lines.filter((line) => line.propertyId === choice.propertyId)}
-                  extras={offer.extras}
-                  totalCents={choice.totalCents}
-                  label={`Option ${choice.letter} total`}
+                  lines={offer.lines.filter((line) => !line.fixed && line.propertyId === choice.propertyId)}
+                  // Its own charges — and, with nothing included in every option, those for every option too, as before.
+                  extras={offer.extras.filter((extra) => extra.optionPropertyId === choice.propertyId || (!offer.included && !extra.optionPropertyId))}
+                  totalCents={offer.included ? choice.subtotalCents : choice.totalCents}
+                  label={offer.included ? `${choice.title}` : `${choice.title} total`}
                   oneProperty
                   currency={offer.currency}
                 />
+                {offer.included && (
+                  <p className="text-ink-900 mt-2 text-right text-[15px] font-semibold">
+                    Total with included accommodation: {money(choice.totalCents)}
+                  </p>
+                )}
                 {choice.inclusions.length > 0 && (
                   <p className="text-ink-700 mt-2 text-[13px] font-light">
                     <span className="text-ink-900 font-medium">The rate includes: </span>
@@ -92,12 +129,34 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
             <section className="break-inside-avoid">
               <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">Payments</h2>
               <table className="w-full text-left">
+                {/* With options: the amount for each, side by side (2026-12-18). */}
+                {offer.choices && (
+                  <thead>
+                    <tr className="text-ink-500 text-[11px] tracking-wide uppercase">
+                      <th className={`${td} pl-0 font-medium`} />
+                      <th className={`${td} font-medium`} />
+                      {offer.choices.map((choice) => (
+                        <th key={choice.letter} className={`${td} pr-0 text-right font-medium whitespace-nowrap`}>
+                          Option {choice.letter}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                )}
                 <tbody className="divide-ink-200/70 divide-y">
                   {offer.payments.map((payment, index) => (
                     <tr key={index}>
                       <td className={`${td} text-ink-700 pl-0`}>{payment.onSignature ? "On signature" : `By ${formatDate(payment.dueOn!)}`}</td>
                       <td className={`${td} text-right`}>{percent(payment.percentBasisPoints)}</td>
-                      <td className={`${td} text-ink-900 pr-0 text-right font-medium whitespace-nowrap`}>{payment.amountCents === null ? "of the option chosen" : money(payment.amountCents)}</td>
+                      {offer.choices && payment.byOption ? (
+                        offer.choices.map((choice) => (
+                          <td key={choice.letter} className={`${td} text-ink-900 pr-0 text-right font-medium whitespace-nowrap`}>
+                            {money(payment.byOption![choice.letter] ?? 0)}
+                          </td>
+                        ))
+                      ) : (
+                        <td className={`${td} text-ink-900 pr-0 text-right font-medium whitespace-nowrap`}>{payment.amountCents === null ? "of the option chosen" : money(payment.amountCents)}</td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

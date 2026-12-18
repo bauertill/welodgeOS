@@ -3196,6 +3196,9 @@ model Offer {
   /// With options: what each property's rate includes — one has breakfast, the other not
   /// (2026-12-04) — { "<property id>": "Breakfast\nWi-Fi" }; the chosen one's becomes `inclusions`.
   optionInclusions Json?
+  /// With options: what each option is called — { "<property id>": "Wilshire" } shows as
+  /// "Option A: Wilshire"; none given, "Option A" (the owner, 2026-12-18).
+  optionLabels     Json?
   /// The agreement as changed for this client; empty means as the framework fills it.
   agreementText    String?
   /// The client's contract made when it was signed, or trusted (doc §4.11).
@@ -3250,6 +3253,8 @@ model OfferExtra {
   /// Per unit per night or per day, in the offer's currency.
   rateCents Int
   position  Int        @default(0)
+  /// With options: only in this property's option (2026-12-18). Empty: in every option.
+  optionPropertyId String?
 
   @@index([offerId])
 }
@@ -3267,6 +3272,9 @@ model OfferLine {
   /// Per room per night, in the offer's currency.
   rateCents  Int
   position   Int          @default(0)
+  /// With options: included in every option, not one to choose (the owner, 2026-12-18: "515 Landfair
+  /// for everyone, plus either 3 Wilshire apartments or 10773 Ashton"). Ignored without options.
+  fixed      Boolean      @default(false)
 
   @@index([offerId])
 }

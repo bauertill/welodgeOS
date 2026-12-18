@@ -12,7 +12,7 @@ import { DEFAULT_AGREEMENT_TEMPLATE } from "~/lib/agreement-template";
 import { DEFAULT_HOTEL_AGREEMENT_TEMPLATE } from "~/lib/hotel-agreement-template";
 import { addDays, dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
 import { formatDate, formatMoney } from "~/lib/format";
-import { extraTotal, extraUnits, offerOptions, type OfferExtraTerms } from "~/lib/offers";
+import { extraTotal, extraUnits, offerOptions, optionsProblem, optionTitle, type OfferExtraTerms, type OptionExtra } from "~/lib/offers";
 import { agreementServices, servicesTotal } from "~/server/client-services";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
 import { cutSummary } from "~/lib/cancellation";
@@ -43,6 +43,8 @@ const lineInput = z.object({
   checkIn: day,
   checkOut: day,
   rateCents: z.number().int().min(0),
+  /** With options: included in every option (2026-12-18). */
+  fixed: z.boolean().default(false),
 });
 
 /** A charge besides the rooms — parking, a meeting room (2026-12-01). */
@@ -54,6 +56,8 @@ const extraInput = z.object({
   fromDate: day,
   untilDate: day,
   rateCents: z.number().int().min(0),
+  /** With options: only in this property's option; empty, in every option (2026-12-18). */
+  optionPropertyId: z.string().nullable().default(null),
 });
 
 const offerInput = z.object({
@@ -73,6 +77,8 @@ const offerInput = z.object({
   options: z.boolean().default(false),
   /** With options: what each property's rate includes, by property id (2026-12-04). */
   optionInclusions: z.record(z.string(), z.string().max(3000)).default({}),
+  /** With options: what each is called, by property id — "Wilshire" shows as "Option A: Wilshire" (2026-12-18). */
+  optionLabels: z.record(z.string(), z.string().max(80)).default({}),
 });
 
 const include = {
@@ -94,15 +100,28 @@ const blank = (value: string) => (value.trim() ? value.trim() : null);
 export const offerTotal = (lines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number }[], extras: OfferExtraTerms[] = []) =>
   lines.reduce((sum, line) => sum + line.rooms * nightsBetween(line.checkIn, line.checkOut) * line.rateCents, 0) + extras.reduce((sum, extra) => sum + extraTotal(extra), 0);
 
-/** An offer's lines as options, one per property, each with its own total (2026-12-04). */
+/**
+ * An offer's lines as options, one per property, each with its own total (2026-12-04) — the lines
+ * included in every option and the extras for every option counted in each (2026-12-18).
+ */
 const optionsOf = (
-  lines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number; category: { property: { id: string; name: string } } }[],
-  extras: OfferExtraTerms[],
+  lines: { rooms: number; checkIn: Date; checkOut: Date; rateCents: number; fixed?: boolean; category: { property: { id: string; name: string } } }[],
+  extras: OptionExtra[],
+  labels: unknown = {},
 ) =>
   offerOptions(
     lines.map((line) => ({ ...line, propertyId: line.category.property.id, propertyName: line.category.property.name, nights: nightsBetween(line.checkIn, line.checkOut) })),
     extras,
-  ).map(({ letter, propertyId, propertyName, totalCents }) => ({ letter, propertyId, propertyName, totalCents }));
+    (labels ?? {}) as Record<string, string>,
+  ).map(({ letter, propertyId, propertyName, label, subtotalCents, totalCents }) => ({
+    letter,
+    propertyId,
+    propertyName,
+    label,
+    title: optionTitle({ letter, label }),
+    subtotalCents,
+    totalCents,
+  }));
 
 /**
  * Whether a new or changed offer is one of options — asked for, and its rooms
@@ -111,8 +130,8 @@ const optionsOf = (
  */
 async function optionsAndValue(
   tx: Prisma.TransactionClient,
-  input: { options: boolean; lines: { categoryId: string; rooms: number; checkIn: string; checkOut: string; rateCents: number }[] },
-  extras: OfferExtraTerms[],
+  input: { options: boolean; lines: { categoryId: string; rooms: number; checkIn: string; checkOut: string; rateCents: number; fixed: boolean }[] },
+  extras: OptionExtra[],
 ) {
   const categories = await tx.roomCategory.findMany({ where: { id: { in: input.lines.map((line) => line.categoryId) } }, select: { id: true, property: { select: { id: true, name: true } } } });
   const lines = input.lines.map((line) => ({
@@ -121,7 +140,16 @@ async function optionsAndValue(
     checkOut: parseDay(line.checkOut),
     category: { property: categories.find((category) => category.id === line.categoryId)?.property ?? { id: line.categoryId, name: "" } },
   }));
-  const options = input.options && new Set(lines.map((line) => line.category.property.id)).size > 1;
+  // Options asked for with rooms at one property only: an ordinary offer, as before. With fixed lines, the rules apply (2026-12-18).
+  const properties = new Set(lines.map((line) => line.category.property.id));
+  const options = input.options && (properties.size > 1 || lines.some((line) => line.fixed));
+  if (options) {
+    const problem = optionsProblem(lines.map((line) => ({ propertyId: line.category.property.id, propertyName: line.category.property.name, fixed: line.fixed })));
+    if (problem) throw new TRPCError({ code: "BAD_REQUEST", message: problem });
+    const optionIds = new Set(lines.filter((line) => !line.fixed).map((line) => line.category.property.id));
+    for (const extra of extras)
+      if (extra.optionPropertyId && !optionIds.has(extra.optionPropertyId)) throw new TRPCError({ code: "BAD_REQUEST", message: "An extra charge is for an option the offer no longer has — choose which option it is for, or every option." });
+  }
   const total = options ? Math.max(...optionsOf(lines, extras).map((option) => option.totalCents)) : offerTotal(lines, extras);
   return { options, total };
 }
@@ -137,8 +165,9 @@ const choiceFirst = (offer: { options: boolean }) => {
   if (offer.options) throw new TRPCError({ code: "BAD_REQUEST", message: "The client chooses between options — mark which one they chose first (They chose …)." });
 };
 
-const extrasOut = (extras: z.infer<typeof extraInput>[]) =>
+const extrasOut = (extras: z.infer<typeof extraInput>[], options = true) =>
   extras.map((extra, position) => ({
+    optionPropertyId: options ? extra.optionPropertyId : null,
     name: extra.name.trim(),
     forWhat: extra.forWhat.trim() || null,
     quantity: extra.quantity,
@@ -632,7 +661,7 @@ export const offerRouter = createTRPCRouter({
       totalCents: offerTotal(offer.lines, offer.extras),
       /** Options the client chooses between, each with its own total — none once chosen. */
       choices: offer.options
-        ? optionsOf(offer.lines, offer.extras).map((option) => ({ ...option, inclusions: ((offer.optionInclusions ?? {}) as Record<string, string>)[option.propertyId] ?? null }))
+        ? optionsOf(offer.lines, offer.extras, offer.optionLabels).map((option) => ({ ...option, inclusions: ((offer.optionInclusions ?? {}) as Record<string, string>)[option.propertyId] ?? null }))
         : null,
       runOut: offer.status === "OPEN" && offer.validUntil < now,
       roomsRequested: offer.status === "OPEN" && offer.lines.some((line) => requested.has(line.categoryId)),
@@ -715,6 +744,7 @@ export const offerRouter = createTRPCRouter({
           data: {
             options,
             optionInclusions: inclusionsByOption(options, input.optionInclusions),
+            optionLabels: inclusionsByOption(options, input.optionLabels),
             salesRequestId: input.salesRequestId,
             responseId: input.responseId,
             currency: input.currency,
@@ -730,10 +760,11 @@ export const offerRouter = createTRPCRouter({
                 checkIn: parseDay(line.checkIn),
                 checkOut: parseDay(line.checkOut),
                 rateCents: line.rateCents,
+                fixed: options && line.fixed,
                 position,
               })),
             },
-            extras: { create: extrasOut(input.extras) },
+            extras: { create: extrasOut(input.extras, options) },
             payments: {
               create: input.payments.map((payment, position) => ({
                 onSignature: payment.onSignature,
@@ -831,6 +862,7 @@ export const offerRouter = createTRPCRouter({
             noCancellation: input.noCancellation,
             options,
             optionInclusions: inclusionsByOption(options, input.optionInclusions),
+            optionLabels: inclusionsByOption(options, input.optionLabels),
             lines: {
               create: input.lines.map((line, position) => ({
                 categoryId: line.categoryId,
@@ -838,10 +870,11 @@ export const offerRouter = createTRPCRouter({
                 checkIn: parseDay(line.checkIn),
                 checkOut: parseDay(line.checkOut),
                 rateCents: line.rateCents,
+                fixed: options && line.fixed,
                 position,
               })),
             },
-            extras: { create: extrasOut(input.extras) },
+            extras: { create: extrasOut(input.extras, options) },
             payments: {
               create: input.payments.map((payment, position) => ({
                 onSignature: payment.onSignature,
@@ -967,13 +1000,17 @@ export const offerRouter = createTRPCRouter({
         roomNights: nights * line.rooms,
         rateCents: line.rateCents,
         totalCents: nights * line.rooms * line.rateCents,
+        /** With options: in every option (2026-12-18). */
+        fixed: offer.options && line.fixed,
       };
     });
     const list = (text: string | null) => (text ?? "").split("\n").map((one) => one.trim()).filter(Boolean);
     const byOption = (offer.optionInclusions ?? {}) as Record<string, string>;
+    // An option's inclusions: what every option includes, and its own on top (2026-12-18).
     const choices = offer.options
-      ? optionsOf(offer.lines, offer.extras).map((option) => ({ ...option, inclusions: list(byOption[option.propertyId] ?? offer.inclusions) }))
+      ? optionsOf(offer.lines, offer.extras, offer.optionLabels).map((option) => ({ ...option, inclusions: [...new Set([...list(offer.inclusions), ...list(byOption[option.propertyId] ?? null)])] }))
       : null;
+    const fixedLines = lines.filter((line) => line.fixed);
     // Options are never added together: no grand total, and a payment is a share of the option chosen.
     const totalCents = choices ? null : offerTotal(offer.lines, offer.extras);
     return {
@@ -985,7 +1022,22 @@ export const offerRouter = createTRPCRouter({
       preparedBy: offer.createdBy?.name ?? null,
       status: offer.status,
       lines,
-      extras: offer.extras.map((extra) => ({ id: extra.id, name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.fromDate, untilDate: extra.untilDate, units: extraUnits(extra), rateCents: extra.rateCents, totalCents: extraTotal(extra) })),
+      extras: offer.extras.map((extra) => ({
+        id: extra.id,
+        name: extra.name,
+        forWhat: extra.forWhat,
+        quantity: extra.quantity,
+        per: extra.per,
+        fromDate: extra.fromDate,
+        untilDate: extra.untilDate,
+        units: extraUnits(extra),
+        rateCents: extra.rateCents,
+        totalCents: extraTotal(extra),
+        /** With options: only in this property's option; empty, in every option (2026-12-18). */
+        optionPropertyId: offer.options ? extra.optionPropertyId : null,
+      })),
+      /** With options: what every option includes — the fixed lines and the extras for every option (2026-12-18). */
+      included: choices && fixedLines.length ? { cents: fixedLines.reduce((sum, line) => sum + line.totalCents, 0) + offer.extras.filter((extra) => !extra.optionPropertyId).reduce((sum, extra) => sum + extraTotal(extra), 0) } : null,
       totalCents,
       roomNights: lines.reduce((sum, line) => sum + line.roomNights, 0),
       choices,
@@ -994,6 +1046,8 @@ export const offerRouter = createTRPCRouter({
         dueOn: payment.dueOn,
         percentBasisPoints: payment.percentBasisPoints,
         amountCents: totalCents === null ? null : Math.round((totalCents * payment.percentBasisPoints) / 10_000),
+        /** With options: the amount for each option, by its letter (2026-12-18). */
+        byOption: choices ? Object.fromEntries(choices.map((choice) => [choice.letter, Math.round((choice.totalCents * payment.percentBasisPoints) / 10_000)])) : null,
       })),
       cancellations: offer.noCancellation ? ["No cancellation allowed"] : offer.cancellations.map(cutSummary).filter(Boolean),
       inclusions: list(offer.inclusions),
@@ -1037,24 +1091,33 @@ export const offerRouter = createTRPCRouter({
         const offer = await tx.offer.findUniqueOrThrow({ where: { id: input.id }, include });
         if (offer.status !== "OPEN") throw new TRPCError({ code: "BAD_REQUEST", message: "Only an open offer can be changed." });
         if (!offer.options) throw new TRPCError({ code: "BAD_REQUEST", message: "This offer has no options to choose between." });
-        const kept = offer.lines.filter((line) => line.category.property.id === input.propertyId);
-        if (!kept.length) throw new TRPCError({ code: "BAD_REQUEST", message: "That property is not one of this offer's options." });
-        const gone = offer.lines.filter((line) => line.category.property.id !== input.propertyId);
+        if (!offer.lines.some((line) => !line.fixed && line.category.property.id === input.propertyId))
+          throw new TRPCError({ code: "BAD_REQUEST", message: "That property is not one of this offer's options." });
+        // What is in every option stays with the chosen one (2026-12-18).
+        const kept = offer.lines.filter((line) => line.fixed || line.category.property.id === input.propertyId);
+        const gone = offer.lines.filter((line) => !kept.includes(line));
         // A room type in both options stays: only the other options' own room types go back.
         const keptTypes = new Set(kept.map((line) => line.categoryId));
         await letGo(tx, actorId, offer.salesRequestId, gone.map((line) => line.categoryId).filter((id) => !keptTypes.has(id)));
         await tx.offerLine.deleteMany({ where: { id: { in: gone.map((line) => line.id) } } });
-        // The chosen property's own inclusions, where it had any, become the offer's.
+        await tx.offerLine.updateMany({ where: { offerId: offer.id }, data: { fixed: false } });
+        // The other options' own charges go; the chosen one's are the offer's now.
+        const extrasKept = offer.extras.filter((extra) => !extra.optionPropertyId || extra.optionPropertyId === input.propertyId);
+        await tx.offerExtra.deleteMany({ where: { offerId: offer.id, optionPropertyId: { not: null }, NOT: { optionPropertyId: input.propertyId } } });
+        await tx.offerExtra.updateMany({ where: { offerId: offer.id }, data: { optionPropertyId: null } });
+        // What every option includes, and the chosen one's own on top, become the offer's inclusions.
         const own = (offer.optionInclusions as Record<string, string> | null)?.[input.propertyId];
-        await tx.offer.update({ where: { id: offer.id }, data: { options: false, optionInclusions: Prisma.DbNull, ...(own && { inclusions: own }) } });
-        const total = offerTotal(kept, offer.extras);
+        const merged = [...new Set([...(offer.inclusions ?? "").split("\n"), ...(own ?? "").split("\n")].map((one) => one.trim()).filter(Boolean))].join("\n");
+        await tx.offer.update({ where: { id: offer.id }, data: { options: false, optionInclusions: Prisma.DbNull, optionLabels: Prisma.DbNull, inclusions: merged || null } });
+        const total = offerTotal(kept, extrasKept);
         await tx.salesRequest.update({ where: { id: offer.salesRequestId }, data: { valueCents: total, valueCurrency: offer.currency } });
-        const name = kept[0]!.category.property.name;
+        const chosen = optionsOf(offer.lines, offer.extras, offer.optionLabels).find((option) => option.propertyId === input.propertyId)!;
+        const name = `${chosen.title}${chosen.label ? "" : ` — ${chosen.propertyName}`}`;
         await logAudit(tx, {
           actorId,
           entity: "SalesRequest",
           entityId: offer.salesRequestId,
-          summary: `The client chose ${name} — the offer is now ${formatMoney(total, offer.currency)}; ${[...new Set(gone.map((line) => line.category.property.name))].join(", ")} taken off and its rooms let go`,
+          summary: `The client chose ${name} — the offer is now ${formatMoney(total, offer.currency)}; ${[...new Set(gone.map((line) => line.category.property.name))].join(", ")} taken off and its rooms let go${kept.some((line) => line.fixed) ? `; ${[...new Set(kept.filter((line) => line.fixed).map((line) => line.category.property.name))].join(", ")} stays, as in every option` : ""}`,
         });
         return { total };
       },
