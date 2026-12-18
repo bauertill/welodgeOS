@@ -128,7 +128,7 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
           </>
         ) : (
           <section className="mt-6">
-            <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">{wordsFor(offer.lines).title}</h2>
+            {/* No "Rooms and rates" / "Apartments and rates" title (the owner, 2026-12-18: "this title must go"). */}
             {/* Several properties: each with its photos, video and rates, as on a rate card (the owner, 2026-12-18). */}
             {mediaOf(offer.lines).length > 0 && new Set(offer.lines.map((line) => line.propertyId)).size > 1 ? (
               <>
