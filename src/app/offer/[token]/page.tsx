@@ -1,4 +1,5 @@
 import { PrintButton } from "~/app/_components/print-button";
+import { PhotoGallery, SeeAllMedia } from "~/app/_components/rate-card-media";
 import { formatDate, formatMoney } from "~/lib/format";
 import { percent } from "~/lib/finance";
 import { api } from "~/trpc/server";
@@ -194,6 +195,44 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
             </section>
           )}
         </div>
+
+        {/* Each property's photos and video, as on its rate card (the owner, 2026-12-18). */}
+        {offer.media.length > 0 && (
+          <section className="mt-8">
+            <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">{offer.media.length === 1 ? "The property" : "The properties"}</h2>
+            <div className="space-y-5">
+              {offer.media.map((property) => {
+                const choice = offer.choices?.find((one) => one.propertyId === property.propertyId);
+                const included = offer.choices && !choice;
+                return (
+                  <div key={property.propertyId} className="border-ink-200/70 rounded-xl border px-5 py-4 break-inside-avoid">
+                    {(choice ?? included) && (
+                      <p className="text-brand-700 text-[11px] font-semibold tracking-wide uppercase">{choice ? choice.title : "Included in every option"}</p>
+                    )}
+                    <p className="text-ink-900 text-[15px] font-semibold">
+                      {property.name}
+                      {property.city && <span className="text-ink-500 ml-2 text-[13px] font-light">{property.city}</span>}
+                    </p>
+                    <PhotoGallery photos={property.photos} name={property.name} />
+                    {property.video && (
+                      <div className="relative mt-4 aspect-video overflow-hidden rounded-xl bg-black print:hidden">
+                        <iframe src={property.video} title={`Video of ${property.name}`} allow="encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full" />
+                      </div>
+                    )}
+                    <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+                      {property.videoUrl && (
+                        <a href={property.videoUrl} target="_blank" rel="noreferrer" className={`text-brand-700 hover:underline ${property.video ? "hidden print:inline" : ""}`}>
+                          Watch the video ↗<span className="hidden print:inline"> {property.videoUrl}</span>
+                        </a>
+                      )}
+                      {property.allMedia.length > 0 && <SeeAllMedia media={property.allMedia} name={property.name} />}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <section className="bg-brand-50/70 mt-6 rounded-xl px-5 py-4 break-inside-avoid">
           <p className="text-ink-900 text-[14px] font-medium">

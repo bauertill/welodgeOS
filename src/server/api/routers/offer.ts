@@ -12,6 +12,7 @@ import { DEFAULT_AGREEMENT_TEMPLATE } from "~/lib/agreement-template";
 import { DEFAULT_HOTEL_AGREEMENT_TEMPLATE } from "~/lib/hotel-agreement-template";
 import { addDays, dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
 import { formatDate, formatMoney } from "~/lib/format";
+import { photoSrc, youtubeEmbed } from "~/lib/media";
 import { extraTotal, extraUnits, offerOptions, optionsProblem, optionTitle, type OfferExtraTerms, type OptionExtra } from "~/lib/offers";
 import { agreementServices, servicesTotal } from "~/server/client-services";
 import { createTRPCRouter, protectedProcedure, publicProcedure } from "~/server/api/trpc";
@@ -1011,6 +1012,20 @@ export const offerRouter = createTRPCRouter({
       ? optionsOf(offer.lines, offer.extras, offer.optionLabels).map((option) => ({ ...option, inclusions: [...new Set([...list(offer.inclusions), ...list(byOption[option.propertyId] ?? null)])] }))
       : null;
     const fixedLines = lines.filter((line) => line.fixed);
+    // Each property's photos and video, as on its rate card (the owner, 2026-12-18: "add the videos to the offers").
+    const propertyIds = [...new Set(lines.map((line) => line.propertyId))];
+    const withMedia = await ctx.db.property.findMany({
+      where: { id: { in: propertyIds } },
+      select: { id: true, name: true, city: true, videoUrl: true, photos: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { url: true, caption: true, category: { select: { name: true } } } } },
+    });
+    const media = propertyIds.flatMap((id) => {
+      const property = withMedia.find((one) => one.id === id);
+      if (!property) return [];
+      const all = property.photos.map((photo) => ({ src: photoSrc(photo.url), caption: photo.caption, room: photo.category?.name ?? null }));
+      const video = youtubeEmbed(property.videoUrl);
+      if (!all.length && !property.videoUrl?.trim()) return [];
+      return [{ propertyId: id, name: property.name, city: property.city, photos: all.slice(0, 6), allMedia: all, video, videoUrl: property.videoUrl?.trim() || null }];
+    });
     // Options are never added together: no grand total, and a payment is a share of the option chosen.
     const totalCents = choices ? null : offerTotal(offer.lines, offer.extras);
     return {
@@ -1052,6 +1067,7 @@ export const offerRouter = createTRPCRouter({
       cancellations: offer.noCancellation ? ["No cancellation allowed"] : offer.cancellations.map(cutSummary).filter(Boolean),
       inclusions: list(offer.inclusions),
       conditions: list(offer.conditions),
+      media,
     };
   }),
 
