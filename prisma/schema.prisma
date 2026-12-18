@@ -3028,6 +3028,9 @@ model RateCardProperty {
   /// This property's own terms, used when the card has terms per property (doc §4.11, 2026-11-17).
   paymentTerms      String?
   cancellationTerms String?
+  /// Shared without photos or video (the owner, 2026-12-18: "we should be able to tick a property if
+  /// we have no media on a rate card") — the card is no longer held back for this property.
+  withoutMedia      Boolean  @default(false)
 
   lines  RateCardLine[]
   photos RateCardPhoto[]

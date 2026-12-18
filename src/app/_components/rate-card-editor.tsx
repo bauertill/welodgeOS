@@ -40,6 +40,7 @@ type Draft = {
     rateIncludes: string;
     paymentTerms: string;
     cancellationTerms: string;
+    withoutMedia: boolean;
     photoIds: string[];
     /**
      * `off`: a room type we are not proposing at this property — kept, but not on the card (2026-11-11).
@@ -80,6 +81,7 @@ const draftOf = (card: Card): Draft => ({
       rateIncludes: property.rateIncludes ?? "",
       paymentTerms: property.paymentTerms ?? "",
       cancellationTerms: property.cancellationTerms ?? "",
+      withoutMedia: property.withoutMedia,
       photoIds: property.photoIds,
       lines: property.lines.map((line) => ({
         id: line.id,
@@ -225,8 +227,11 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
     return out;
   };
   /** Rooms offered without how many units or the shortest stay — not saved until given (doc §4.11). */
-  /** Properties with no photos or video — the card is not shared while there are any (doc §4.11). */
-  const bare = c && draft ? c.properties.filter((property) => !draft.removed.includes(property.id) && !property.hasMedia) : [];
+  /** Properties with no photos or video, not ticked to go without — the card is not shared while there are any (doc §4.11). */
+  const bare =
+    c && draft
+      ? c.properties.filter((property) => !draft.removed.includes(property.id) && !property.hasMedia && !draft.properties.find((one) => one.id === property.id)?.withoutMedia)
+      : [];
   const incomplete = draft
     ? draft.properties
         .filter((property) => !draft.removed.includes(property.id))
@@ -264,6 +269,7 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
         rateIncludes: property.rateIncludes,
         paymentTerms: property.paymentTerms,
         cancellationTerms: property.cancellationTerms,
+        withoutMedia: property.withoutMedia,
         photoIds: property.photoIds,
         lines: property.lines
           .filter((line) => !line.added)
@@ -610,6 +616,8 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
                     chosen={property.photoIds}
                     hasVideo={Boolean(source.videoUrl)}
                     hasMedia={source.hasMedia}
+                    withoutMedia={property.withoutMedia}
+                    onWithoutMedia={(withoutMedia) => setProperty(property.id, (one) => ({ ...one, withoutMedia }))}
                     getMediaTaskId={source.getMediaTaskId}
                     onChange={(photoIds) => setProperty(property.id, (one) => ({ ...one, photoIds }))}
                   />
@@ -880,8 +888,8 @@ export function RateCardEditor({ id, onClose }: { id: string; onClose: () => voi
                 </Button>
                 {bare.length > 0 && (
                   <p className="mt-2 text-xs text-[#a3243d]">
-                    Not yet: {bare.map((property) => property.name).join(", ")} {bare.length === 1 ? "has" : "have"} no photos or video. Its Get media task is
-                    open; once the media is in, the link can be made.
+                    Not yet: {bare.map((property) => property.name).join(", ")} {bare.length === 1 ? "has" : "have"} no photos or video. Add them, or tick
+                    &ldquo;Share without photos&rdquo; on {bare.length === 1 ? "it" : "each"} and save.
                   </p>
                 )}
               </>
@@ -985,6 +993,8 @@ function CardPhotos({
   chosen,
   hasVideo,
   hasMedia,
+  withoutMedia,
+  onWithoutMedia,
   getMediaTaskId,
   onChange,
 }: {
@@ -993,14 +1003,31 @@ function CardPhotos({
   chosen: string[];
   hasVideo: boolean;
   hasMedia: boolean;
+  withoutMedia: boolean;
+  onWithoutMedia: (withoutMedia: boolean) => void;
   getMediaTaskId: string | null;
   onChange: (photoIds: string[]) => void;
 }) {
   const mediaHref = `/properties/${propertyId}#media`;
   if (!hasMedia) {
+    // Ticked: shared without (the owner, 2026-12-18) — the client sees the property with no pictures.
+    const tick = (
+      <label className="mt-1.5 flex items-center gap-2 font-medium">
+        <input type="checkbox" checked={withoutMedia} onChange={(e) => onWithoutMedia(e.target.checked)} className="accent-brand-500 h-4 w-4" />
+        Share without photos
+      </label>
+    );
+    if (withoutMedia) {
+      return (
+        <div className="text-ink-700 mt-3 rounded-lg bg-[#f3f3f3] px-3 py-2 text-xs">
+          <span className="font-light">No photos or video — the client sees this property without pictures.</span>
+          {tick}
+        </div>
+      );
+    }
     return (
-      <p className="mt-3 rounded-lg bg-[#fde8ec] px-3 py-2 text-xs text-[#a3243d]">
-        <span className="font-medium">No photos or video yet — the card cannot be shared until it has.</span>{" "}
+      <div className="mt-3 rounded-lg bg-[#fde8ec] px-3 py-2 text-xs text-[#a3243d]">
+        <span className="font-medium">No photos or video yet — the card cannot be shared until it has, or this is ticked.</span>{" "}
         {getMediaTaskId && (
           <a href={`/tasks/${getMediaTaskId}`} target="_blank" rel="noreferrer" className="font-medium underline">
             Get media task ↗
@@ -1009,7 +1036,8 @@ function CardPhotos({
         <a href={mediaHref} target="_blank" rel="noreferrer" className="underline">
           Media tab ↗
         </a>
-      </p>
+        {tick}
+      </div>
     );
   }
   // A YouTube video is media enough: it takes the photos' place on the card (the owner, 2026-10-18).

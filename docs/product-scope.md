@@ -2185,6 +2185,10 @@ property opened costs a few lookups, as travel times already do.
 
 #### Room categories
 
+**Their order** is set on the property's *Room categories* tab with **↑ and ↓** beside each
+(the owner, 2026-12-18: "move room categories up and down within the property"); the property
+page, the stock sheet, rate cards, quotations and rooming lists follow it.
+
 Each property opens into its **room categories** — Monday's *subitems*, called room
 categories here as everywhere else in the system (§3.2). Columns, in Monday's order after the name:
 
@@ -4071,7 +4075,10 @@ room category at the rate we sell it for.
     cards it is on. The task says what to get and has *Open its Media tab →*;
   - **the card cannot be shared**: in our popup the property shows in red, "No photos or
     video yet", with its task, and *Make a link for the client* stays off, naming the
-    properties holding it back;
+    properties holding it back — **unless the property is ticked *Share without photos***
+    (the owner, 2026-12-18: "we should be able to tick a property if we have no media on a rate
+    card"): ticked and saved, it no longer holds the card back, and the client sees that property
+    with no pictures. The tick is per card; the Get media task stays open;
   - **once the media is in** — a video or folder link saved, or a photo added — the task
     closes on its own ("Done — the property has its media now"), and the link can be made. The client
   sees the cover large with up to four more beside it ("+3 more"), each opening full size

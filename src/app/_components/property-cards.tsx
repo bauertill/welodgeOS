@@ -829,6 +829,8 @@ function ContactsEditor({ property, onDone }: { property: PropertyForCards; onDo
 export function RoomCategoriesCard({ property, bare = false }: { property: PropertyForCards; /** In a tab: no card, no title. */ bare?: boolean }) {
   const hotel = isHotelLike(property.type);
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  const savedOrder = useSaved();
+  const move = api.property.moveCategory.useMutation({ onSuccess: () => savedOrder() });
   const Frame = bare ? "div" : Card;
   return (
     <Frame>
@@ -868,7 +870,7 @@ export function RoomCategoriesCard({ property, bare = false }: { property: Prope
             </tr>
           </thead>
           <tbody>
-            {property.categories.map((category) =>
+            {property.categories.map((category, index) =>
               editing === category.id ? (
                 <CategoryEditor key={category.id} property={property} category={category} onDone={() => setEditing(null)} />
               ) : (
@@ -919,13 +921,32 @@ export function RoomCategoriesCard({ property, bare = false }: { property: Prope
                   </Td>
                   <Td>
                     {editing === null && (
-                      <button
-                        type="button"
-                        onClick={() => setEditing(category.id)}
-                        className="text-brand-700 text-xs font-light hover:underline"
-                      >
-                        Edit
-                      </button>
+                      <span className="flex items-center gap-2 whitespace-nowrap">
+                        {/* Up and down among the property's own (the owner, 2026-12-18). */}
+                        <button
+                          type="button"
+                          aria-label={`Move ${category.name} up`}
+                          title="Move up"
+                          disabled={index === 0 || move.isPending}
+                          onClick={() => move.mutate({ id: category.id, direction: "up" })}
+                          className="text-ink-500 hover:text-brand-700 text-sm disabled:opacity-25"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${category.name} down`}
+                          title="Move down"
+                          disabled={index === property.categories.length - 1 || move.isPending}
+                          onClick={() => move.mutate({ id: category.id, direction: "down" })}
+                          className="text-ink-500 hover:text-brand-700 text-sm disabled:opacity-25"
+                        >
+                          ↓
+                        </button>
+                        <button type="button" onClick={() => setEditing(category.id)} className="text-brand-700 text-xs font-light hover:underline">
+                          Edit
+                        </button>
+                      </span>
                     )}
                   </Td>
                 </tr>
