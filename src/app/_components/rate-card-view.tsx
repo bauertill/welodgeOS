@@ -4,7 +4,7 @@ import { PhotoGallery, RoomPhotos, SeeAllMedia, type CardPhoto } from "~/app/_co
 import { nightsBetween } from "~/lib/dates";
 import { generalTermsText } from "~/lib/rate-card-terms";
 import { formatMoney, formatRange } from "~/lib/format";
-import { propertyTypeLabels } from "~/lib/scouting";
+import { isHotelLike, propertyTypeLabels } from "~/lib/scouting";
 
 /**
  * A rate card as the client sees it (doc §4.11) — the preview in the editor,
@@ -170,11 +170,12 @@ export function RateCardView({
             <table className="mt-4 w-full text-left text-sm">
               <thead>
                 <tr className="text-ink-500 border-ink-200/70 border-b text-[11px] tracking-wider uppercase">
-                  <th className="pb-2 font-medium">Room type</th>
+                  {/* An apartment or house is let by the unit (the owner, 2026-12-18): "Unit type", "Per unit / night". */}
+                  <th className="pb-2 font-medium">{isHotelLike(property.type) ? "Room type" : "Unit type"}</th>
                   <th className="pb-2 font-medium">Sleeps</th>
                   <th className="pb-2 font-medium">Available</th>
                   <th className="pb-2 font-medium">Min. stay</th>
-                  <th className="pb-2 text-right font-medium">Per night</th>
+                  <th className="pb-2 text-right font-medium">{isHotelLike(property.type) ? "Per room / night" : "Per unit / night"}</th>
                   {lineAction && <th className="pb-2 print:hidden" />}
                 </tr>
               </thead>

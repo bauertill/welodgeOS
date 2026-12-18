@@ -1,3 +1,4 @@
+import type { Prisma } from "generated/prisma";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -19,6 +20,24 @@ const link = z.string().trim().max(2000);
 
 /** An uploaded photo's address on the site, with its name on the end (which also tells a video). */
 const uploadedUrl = (id: string, name: string) => `/api/photos/${id}/${encodeURIComponent(name)}`;
+/**
+ * New photos join the rate cards the property is already on, at the end of each card's own pick
+ * (the owner, 2026-12-18: "I've added an image but it's not showing on the rate card"). A card
+ * keeps the photos chosen for it; one added since was left off until ticked on the card. Taking one
+ * off a card stays the card's choice. A card with no pick of its own shows the property's first six.
+ */
+async function addToCards(tx: Prisma.TransactionClient, propertyId: string, photoIds: string[]) {
+  if (!photoIds.length) return;
+  const entries = await tx.rateCardProperty.findMany({
+    where: { propertyId, photos: { some: {} } },
+    select: { id: true, photos: { select: { position: true } } },
+  });
+  for (const entry of entries) {
+    const start = entry.photos.reduce((max, photo) => Math.max(max, photo.position + 1), 0);
+    await tx.rateCardPhoto.createMany({ data: photoIds.map((photoId, index) => ({ rateCardPropertyId: entry.id, photoId, position: start + index })), skipDuplicates: true });
+  }
+}
+
 export const mediaRouter = createTRPCRouter({
   forProperty: protectedProcedure.input(z.object({ propertyId: z.string() })).query(async ({ ctx, input }) => {
     const property = await ctx.db.property.findUnique({
@@ -83,7 +102,8 @@ export const mediaRouter = createTRPCRouter({
           throw new TRPCError({ code: "BAD_REQUEST", message: `Up to ${MAX_PHOTOS} photos per property — pick the best ones; the rest stay in the Dropbox folder.` });
         }
         const start = existing.reduce((max, photo) => Math.max(max, photo.position + 1), 0);
-        await tx.propertyPhoto.createMany({
+        const made = await tx.propertyPhoto.createManyAndReturn({
+          select: { id: true },
           data: fresh.map((photo, index) => ({
             propertyId: input.propertyId,
             url: photo.url,
@@ -92,6 +112,11 @@ export const mediaRouter = createTRPCRouter({
             addedById: ctx.session.user.id,
           })),
         });
+        await addToCards(
+          tx,
+          input.propertyId,
+          made.map((photo) => photo.id),
+        );
         if (fresh.length) {
           await logAudit(tx, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: `Media: ${fresh.length} ${fresh.length === 1 ? "photo or video" : "photos and videos"} added for clients` });
           await closeGetMediaTasks(tx, { propertyId: input.propertyId, actorId: ctx.session.user.id });
@@ -120,12 +145,15 @@ export const mediaRouter = createTRPCRouter({
           throw new TRPCError({ code: "BAD_REQUEST", message: `Up to ${MAX_PHOTOS} photos per property — pick the best ones.` });
         }
         let position = existing.reduce((max, photo) => Math.max(max, photo.position + 1), 0);
+        const made: string[] = [];
         for (const file of fresh) {
           const photo = await tx.propertyPhoto.create({
             data: { propertyId: input.propertyId, url: "", pathname: file.pathname, name: file.name, position: position++, addedById: ctx.session.user.id },
           });
           await tx.propertyPhoto.update({ where: { id: photo.id }, data: { url: uploadedUrl(photo.id, file.name) } });
+          made.push(photo.id);
         }
+        await addToCards(tx, input.propertyId, made);
         if (fresh.length) {
           await logAudit(tx, { actorId: ctx.session.user.id, entity: "Property", entityId: input.propertyId, summary: `Media: ${fresh.length} ${fresh.length === 1 ? "photo or video" : "photos and videos"} uploaded for clients` });
           await closeGetMediaTasks(tx, { propertyId: input.propertyId, actorId: ctx.session.user.id });

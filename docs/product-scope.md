@@ -4064,7 +4064,13 @@ room category at the rate we sell it for.
   photos for clients as thumbnails: those on this card numbered in the order the client
   sees them, click one to put it on or take it off. A property with none ticked on the
   card — say the card was made before its media came in — shows its first six instead
-  (2026-10-13), so media added later reaches the client without anyone re-ticking.
+  (2026-10-13), so media added later reaches the client without anyone re-ticking. **A photo or
+  video added to a property later joins every card it is already on**, at the end of that card's
+  own pick (the owner, 2026-12-18: "I've added an image but it's not showing on the rate card" —
+  until then it waited to be ticked on each card). Taking it off a card stays that card's choice.
+- **Unit type, per unit** (the owner, 2026-12-18): on the client's card, an apartment, house or
+  other property let whole reads *Unit type* and *Per unit / night*; a hotel *Room type* and
+  *Per room / night*.
 - **Every property on a card must have media** (the owner's rule, 2026-10-11): clients have
   to see what it looks like. *Media* is a YouTube video, a Dropbox photos folder or a photo
   picked for clients (its Media tab, §3.10). A property with none can still be put on a
