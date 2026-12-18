@@ -225,19 +225,24 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
           {!offer.choices && offer.inclusions.length > 0 && (
             <section className="break-inside-avoid">
               <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">The rates include</h2>
-              <ul className="text-ink-700 list-inside list-disc space-y-0.5 text-[13px] font-light">
+              <ul className="text-ink-700 list-outside list-disc space-y-0.5 pl-4 text-[13px] font-light">
                 {offer.inclusions.map((line, index) => (
-                  <li key={index}>{line}</li>
+                  <li key={index}>
+                    <Linked text={line} />
+                  </li>
                 ))}
               </ul>
             </section>
           )}
+          {/* Across the whole page, not half of it (the owner, 2026-12-18: "would look better if the lines ran longer"). */}
           {offer.conditions.length > 0 && (
-            <section className="break-inside-avoid">
+            <section className="sm:col-span-2 print:col-span-2">
               <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">Special conditions</h2>
-              <ul className="text-ink-700 list-inside list-disc space-y-0.5 text-[13px] font-light">
+              <ul className="text-ink-700 list-outside list-disc space-y-1 pl-4 text-[13px] font-light">
                 {offer.conditions.map((line, index) => (
-                  <li key={index}>{line}</li>
+                  <li key={index}>
+                    <Linked text={line} />
+                  </li>
                 ))}
               </ul>
             </section>
@@ -269,6 +274,30 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
 }
 
 type Shared = NonNullable<Awaited<ReturnType<typeof api.offer.shared>>>;
+
+/**
+ * A line of the terms with its links clickable (2026-12-18): "[Video tour](https://…)" shows as
+ * *Video tour ↗*, a bare address as a link. On paper the address is printed after the name.
+ */
+function Linked({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)]+)/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    parts.push(text.slice(last, match.index));
+    const url = match[2] ?? match[3]!;
+    const label = match[1];
+    parts.push(
+      <a key={match.index} href={url} target="_blank" rel="noreferrer" className={`text-brand-700 font-normal hover:underline ${label ? "" : "break-all"}`}>
+        {label ? `${label} ↗` : url}
+        {label && <span className="text-ink-500 hidden print:inline"> ({url})</span>}
+      </a>,
+    );
+    last = match.index + match[0].length;
+  }
+  parts.push(text.slice(last));
+  return <>{parts}</>;
+}
 
 /** A property's photos and video with its rates, as on a rate card (the owner, 2026-12-18). */
 function PropertyMedia({ media, named = false }: { media: Shared["media"][number]; named?: boolean }) {
