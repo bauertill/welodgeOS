@@ -2209,11 +2209,37 @@ export function welodgeServer(person: Person, headers: Headers) {
         currency: offer.currency,
         total: offer.totalCents / 100,
         // Options the client chooses between: each property's own total — never add them up.
-        options: offer.choices?.map((choice) => ({ option: choice.letter, propertyId: choice.propertyId, property: choice.propertyName, total: choice.totalCents / 100, inclusions: choice.inclusions })),
+        options: offer.choices?.map((choice) => ({
+          option: choice.title,
+          propertyId: choice.propertyId,
+          property: choice.propertyName,
+          label: choice.label,
+          ownSubtotal: choice.subtotalCents / 100,
+          total: choice.totalCents / 100,
+          inclusions: choice.inclusions,
+        })),
         validUntil: offer.validUntil,
         agreementSentOn: offer.agreementSentOn,
-        lines: offer.lines.map((line) => ({ roomType: `${line.category.property.name} · ${line.category.name}`, categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, ratePerNight: line.rateCents / 100 })),
-        extras: offer.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, from: extra.fromDate, until: extra.untilDate, rate: extra.rateCents / 100 })),
+        lines: offer.lines.map((line) => ({
+          roomType: `${line.category.property.name} · ${line.category.name}`,
+          categoryId: line.categoryId,
+          rooms: line.rooms,
+          checkIn: line.checkIn,
+          checkOut: line.checkOut,
+          ratePerNight: line.rateCents / 100,
+          ...(offer.options && { fixed: line.fixed }),
+        })),
+        extras: offer.extras.map((extra) => ({
+          name: extra.name,
+          forWhat: extra.forWhat,
+          quantity: extra.quantity,
+          per: extra.per,
+          from: extra.fromDate,
+          until: extra.untilDate,
+          rate: extra.rateCents / 100,
+          ...(offer.options && { optionPropertyId: extra.optionPropertyId }),
+        })),
+        optionLabels: offer.optionLabels,
         payments: offer.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn, percent: payment.percentBasisPoints / 100 })),
         cancellations: offer.cancellations,
         noCancellation: offer.noCancellation,
@@ -2228,7 +2254,16 @@ export function welodgeServer(person: Person, headers: Headers) {
     currency: z.string().length(3).default("USD"),
     validUntil: day.describe("The offer holds until — the rooms are blocked until then once the agreement is sent"),
     lines: z
-      .array(z.object({ categoryId: z.string().describe("Room type id, from offer_context"), rooms: z.number().int().min(1).max(500), checkIn: day, checkOut: day, ratePerNight: z.number().min(0) }))
+      .array(
+        z.object({
+          categoryId: z.string().describe("Room type id, from offer_context"),
+          rooms: z.number().int().min(1).max(500),
+          checkIn: day,
+          checkOut: day,
+          ratePerNight: z.number().min(0),
+          fixed: z.boolean().default(false).describe("With options: included in every option (a base package), not one to choose. A property is either fixed or an option, never both"),
+        }),
+      )
       .min(1)
       .max(50)
       .describe("Rooms by room type and period — one line per period at its own rate"),
@@ -2242,6 +2277,7 @@ export function welodgeServer(person: Person, headers: Headers) {
           from: day,
           until: day,
           rate: z.number().min(0).describe("Per unit per night or per day"),
+          optionPropertyId: z.string().nullable().default(null).describe("With options: only in this property's option; leave empty for every option"),
         }),
       )
       .max(50)
@@ -2269,7 +2305,8 @@ export function welodgeServer(person: Person, headers: Headers) {
     inclusions: z.string().max(3000).default("").describe("What the rate includes, one per line"),
     conditions: z.string().max(3000).default("").describe("Special conditions, one per line"),
     options: z.boolean().default(false).describe("The client chooses ONE of the properties — each property's rooms an option with its own total, never added together"),
-    optionInclusions: z.record(z.string(), z.string().max(3000)).default({}).describe("With options: what each property's rate includes, by property id, one per line"),
+    optionInclusions: z.record(z.string(), z.string().max(3000)).default({}).describe("With options: what each option includes on top of `inclusions` (which every option has), by property id, one per line"),
+    optionLabels: z.record(z.string(), z.string().max(80)).default({}).describe('With options: a name for each option by property id — "Wilshire" shows as "Option A: Wilshire"; none, "Option A"'),
   };
   type OfferArgs = z.objectOutputType<typeof offerShape, z.ZodTypeAny>;
   const offerValues = (input: OfferArgs) => ({
@@ -2282,8 +2319,18 @@ export function welodgeServer(person: Person, headers: Headers) {
     noCancellation: input.noCancellation,
     options: input.options,
     optionInclusions: input.optionInclusions,
-    lines: input.lines.map((line) => ({ categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: cents(line.ratePerNight)! })),
-    extras: input.extras.map((extra) => ({ name: extra.name, forWhat: extra.forWhat, quantity: extra.quantity, per: extra.per, fromDate: extra.from, untilDate: extra.until, rateCents: cents(extra.rate)! })),
+    optionLabels: input.optionLabels,
+    lines: input.lines.map((line) => ({ categoryId: line.categoryId, rooms: line.rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents: cents(line.ratePerNight)!, fixed: line.fixed })),
+    extras: input.extras.map((extra) => ({
+      name: extra.name,
+      forWhat: extra.forWhat,
+      quantity: extra.quantity,
+      per: extra.per,
+      fromDate: extra.from,
+      untilDate: extra.until,
+      rateCents: cents(extra.rate)!,
+      optionPropertyId: extra.optionPropertyId,
+    })),
     payments: input.payments.map((payment) => ({ onSignature: payment.onSignature, dueOn: payment.dueOn ?? "", percentBasisPoints: bp(payment.percent)!, plusTaxes: false })),
     cancellations: input.cancellations.map((cut) => ({
       kind: "CLIENT_CANCELLATION" as const,
@@ -2316,6 +2363,14 @@ export function welodgeServer(person: Person, headers: Headers) {
       const changed = await caller.offer.update({ ...offerValues(input as OfferArgs), id: offerId });
       return { changed, link: `/sales/${input.salesRequestId}`, agreement: `/offers/${offerId}/agreement` };
     },
+  );
+
+  tool(
+    "choose_option",
+    "The client chose one option of an offer of options: the lines included in every option and the chosen option's stay on the offer; the other options' rooms are let go (their requests withdrawn) and their own charges removed. The offer then carries on as an ordinary one — share, agreement, signing. Confirm with the person which option first.",
+    { offerId: z.string(), propertyId: z.string().describe("The chosen option's property id, from offer_context") },
+    write,
+    async ({ offerId, propertyId }) => caller.offer.chooseOption({ id: offerId, propertyId }),
   );
 
   // --- Artifacts (doc §4.13) ----------------------------------------------------------

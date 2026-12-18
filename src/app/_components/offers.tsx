@@ -10,7 +10,7 @@ import { Popup } from "~/app/_components/popup";
 import { checkTerms, TermsEditor, toCancellationDraft, toPercent, type CancellationDraft, type PaymentDraft } from "~/app/_components/terms-editor";
 import { dayKey, nightsBetween, parseDay, today } from "~/lib/dates";
 import { contractHref, percent } from "~/lib/finance";
-import { canTrust, extraTotal, extraUnits } from "~/lib/offers";
+import { canTrust, extraTotal, extraUnits, offerOptions, optionsProblem, optionTitle } from "~/lib/offers";
 import { cutSummary } from "~/lib/cancellation";
 import { formatDate, formatMoney, formatRange } from "~/lib/format";
 import { SignedPdfCheck } from "~/app/_components/signed-pdf-check";
@@ -20,9 +20,20 @@ import { CURRENCIES } from "~/lib/currency";
 import { FileField } from "~/app/_components/file-field";
 
 /** A line of rooms; `property` only narrows the room types offered (the owner, 2026-11-18: search the property, then pick its room type). */
-type LineDraft = { categoryId: string; rooms: string; checkIn: string; checkOut: string; rate: string; property?: string; /** Lines with the same block are one room type's periods. */ block?: number };
+type LineDraft = {
+  categoryId: string;
+  rooms: string;
+  checkIn: string;
+  checkOut: string;
+  rate: string;
+  property?: string;
+  /** Lines with the same block are one room type's periods. */
+  block?: number;
+  /** With options: included in every option (2026-12-18). */
+  fixed?: boolean;
+};
 /** A charge besides the rooms — parking, a meeting room (the owner, 2026-12-01). */
-type ExtraDraft = { name: string; forWhat: string; quantity: string; per: "NIGHT" | "DAY"; fromDate: string; untilDate: string; rate: string };
+type ExtraDraft = { name: string; forWhat: string; quantity: string; per: "NIGHT" | "DAY"; fromDate: string; untilDate: string; rate: string; /** With options: "" every option, else the option's property id (2026-12-18). */ optionPropertyId: string };
 let blocks = 0;
 const newBlock = () => ++blocks;
 /** Side by side lines of the same room type start as one block of periods — each period with its own rooms (2026-11-27). */
@@ -76,7 +87,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
   const terms = offer ?? context.termsFrom;
   const [lines, setLines] = useState<LineDraft[]>(() => inBlocks(
     offer
-      ? offer.lines.map((line) => ({ categoryId: line.categoryId, rooms: String(line.rooms), checkIn: dayKey(line.checkIn), checkOut: dayKey(line.checkOut), rate: String(line.rateCents / 100) }))
+      ? offer.lines.map((line) => ({ categoryId: line.categoryId, rooms: String(line.rooms), checkIn: dayKey(line.checkIn), checkOut: dayKey(line.checkOut), rate: String(line.rateCents / 100), fixed: offer.options && line.fixed }))
       : context.lines.length
       ? context.lines.map((line) => ({ categoryId: line.categoryId, rooms: String(line.rooms), checkIn: line.checkIn, checkOut: line.checkOut, rate: String(line.rateCents / 100) }))
       : [{ categoryId: "", rooms: "1", checkIn: dayKey(context.event.startDate), checkOut: dayKey(context.event.endDate), rate: "" }],
@@ -90,6 +101,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       fromDate: dayKey(extra.fromDate),
       untilDate: dayKey(extra.untilDate),
       rate: String(extra.rateCents / 100),
+      optionPropertyId: (offer?.options && extra.optionPropertyId) || "",
     })),
   );
   const setExtra = (index: number, change: Partial<ExtraDraft>) => setExtras((current) => current.map((extra, i) => (i === index ? { ...extra, ...change } : extra)));
@@ -115,6 +127,8 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
   // Options the client chooses between (2026-12-04), and what each property's rate includes.
   const [options, setOptions] = useState(offer?.options ?? false);
   const [optionInclusions, setOptionInclusions] = useState<Record<string, string>>(() => ({ ...((offer?.optionInclusions ?? {}) as Record<string, string>) }));
+  // What each option is called — "Wilshire" shows as "Option A: Wilshire" (2026-12-18).
+  const [optionLabels, setOptionLabels] = useState<Record<string, string>>(() => ({ ...((offer?.optionLabels ?? {}) as Record<string, string>) }));
   const [problem, setProblem] = useState<string | null>(null);
   const saved = () => {
     void utils.offer.invalidate();
@@ -155,19 +169,32 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
     return all;
   }, []);
   const choosing = options && offered.length > 1;
-  const extrasCents = extras.reduce((sum, extra) => {
-    const terms = extraOf(extra);
-    return sum + (terms ? extraTotal(terms) : 0);
-  }, 0);
-  const optionTotals = offered.map((property, index) => ({
-    ...property,
-    letter: String.fromCharCode(65 + index),
-    totalCents:
-      extrasCents +
+  const propertyIdOf = (categoryId: string) => context.categories.find((one) => one.id === categoryId)?.propertyId ?? "";
+  // Options and their totals: the lines in every option, the extras for every option, then each option's own (2026-12-18).
+  const optionTotals = (() => {
+    const counted = offerOptions(
       lines
-        .filter((line) => context.categories.find((one) => one.id === line.categoryId)?.propertyId === property.id)
-        .reduce((sum, line) => sum + (Number(line.rooms) || 0) * nightsOf(line) * (toCents(line.rate) ?? 0), 0),
-  }));
+        .filter((line) => line.categoryId)
+        .map((line) => ({
+          propertyId: propertyIdOf(line.categoryId),
+          propertyName: propertyOf(line.categoryId),
+          rooms: Number(line.rooms) || 0,
+          nights: nightsOf(line),
+          rateCents: toCents(line.rate) ?? 0,
+          fixed: Boolean(line.fixed),
+        })),
+      extras.flatMap((extra) => {
+        const terms = extraOf(extra);
+        return terms ? [{ ...terms, optionPropertyId: extra.optionPropertyId || null }] : [];
+      }),
+      optionLabels,
+    );
+    return Object.assign(
+      counted.map((option) => ({ ...option, id: option.propertyId, name: option.propertyName })),
+      { fixedCents: counted.fixedCents, sharedExtrasCents: counted.sharedExtrasCents },
+    );
+  })();
+  const fixedNames = [...new Set(lines.filter((line) => line.fixed && line.categoryId).map((line) => propertyOf(line.categoryId)))];
   const byProperty = context.categories.reduce<Record<string, { id: string; name: string }[]>>((groups, category) => {
     (groups[category.property] ??= []).push(category);
     return groups;
@@ -183,7 +210,7 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       if (!nightsOf(line)) return setProblem(`Line ${i + 1}: the departure must be after the arrival.`);
       const rateCents = toCents(line.rate);
       if (rateCents === null) return setProblem(`Line ${i + 1}: give the rate per night, like 500.`);
-      linesOut.push({ categoryId: line.categoryId, rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents });
+      linesOut.push({ categoryId: line.categoryId, rooms, checkIn: line.checkIn, checkOut: line.checkOut, rateCents, fixed: choosing && Boolean(line.fixed) });
     }
     const extrasOut = [];
     for (const [i, extra] of extras.entries()) {
@@ -194,11 +221,24 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
       if (!extra.fromDate || !extra.untilDate) return setProblem(`${label}: give its dates.`);
       const terms = extraOf(extra);
       if (!terms || extraUnits(terms) < 1) return setProblem(`${label}: ${extra.per === "NIGHT" ? "the last day must be after the first night" : "the last day cannot be before the first"}.`);
-      extrasOut.push({ name: extra.name.trim(), forWhat: extra.forWhat, quantity, per: extra.per, fromDate: extra.fromDate, untilDate: extra.untilDate, rateCents: terms.rateCents });
+      extrasOut.push({
+        name: extra.name.trim(),
+        forWhat: extra.forWhat,
+        quantity,
+        per: extra.per,
+        fromDate: extra.fromDate,
+        untilDate: extra.untilDate,
+        rateCents: terms.rateCents,
+        optionPropertyId: choosing ? extra.optionPropertyId || null : null,
+      });
+    }
+    if (choosing) {
+      const problem = optionsProblem(linesOut.map((line) => ({ propertyId: propertyIdOf(line.categoryId), propertyName: propertyOf(line.categoryId), fixed: line.fixed })));
+      if (problem) return setProblem(problem);
     }
     const checked = checkTerms(payments, noCancellation ? [] : cancellations, "CLIENT_CANCELLATION");
     if (typeof checked === "string") return setProblem(checked);
-    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, extras: extrasOut, ...checked, noCancellation, options: choosing, optionInclusions: choosing ? optionInclusions : {} };
+    const values = { salesRequestId, responseId: offer ? offer.responseId : context.responseId, currency, validUntil, inclusions, conditions, lines: linesOut, extras: extrasOut, ...checked, noCancellation, options: choosing, optionInclusions: choosing ? optionInclusions : {}, optionLabels: choosing ? optionLabels : {} };
     if (offer) update.mutate({ ...values, id: offer.id });
     else create.mutate(values);
   };
@@ -343,6 +383,13 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
                   >
                     Duplicate for another room type
                   </button>
+                  {/* A base package with a choice on top (2026-12-18): these rooms in every option. */}
+                  {choosing && (
+                    <label className="text-ink-700 flex items-center gap-1.5 font-medium" title="In every option's total — not one of the options to choose between">
+                      <input type="checkbox" className="accent-brand-400 h-3.5 w-3.5" checked={Boolean(head.fixed)} onChange={(e) => setGroup({ fixed: e.target.checked })} />
+                      Included in every option
+                    </label>
+                  )}
                 </div>
               </div>
             );
@@ -390,6 +437,16 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
                     <span className="text-ink-500 text-xs font-light">
                       {terms && units > 0 ? `${units} ${extra.per === "DAY" ? (units === 1 ? "day" : "days") : units === 1 ? "night" : "nights"} = ${formatMoney(extraTotal(terms), currency)}` : ""}
                     </span>
+                    {choosing && (
+                      <Select value={extra.optionPropertyId} onChange={(e) => setExtra(index, { optionPropertyId: e.target.value })} aria-label={`Extra charge ${index + 1}: in which option`} className="w-56">
+                        <option value="">In every option</option>
+                        {optionTotals.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            Only {optionTitle(option)} — {option.name}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
                   </div>
                   <p className="text-ink-400 text-[11px] font-light">
                     {extra.per === "NIGHT" ? "By the night, like a room: from the first night to the departure day." : "By the day: the first and the last day both counted — a meeting room."}
@@ -410,7 +467,9 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
             </button>
             <button
               type="button"
-              onClick={() => setExtras((current) => [...current, { name: "Parking", forWhat: "", quantity: "1", per: "NIGHT", fromDate: lines[0]?.checkIn ?? "", untilDate: lines[0]?.checkOut ?? "", rate: "" }])}
+              onClick={() =>
+                setExtras((current) => [...current, { name: "Parking", forWhat: "", quantity: "1", per: "NIGHT", fromDate: lines[0]?.checkIn ?? "", untilDate: lines[0]?.checkOut ?? "", rate: "", optionPropertyId: "" }])
+              }
               className="text-brand-700 text-xs font-medium hover:underline"
               title="Parking, a meeting room — anything charged besides the rooms"
             >
@@ -419,9 +478,15 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
           </span>
           {choosing ? (
             <span className="text-ink-700 text-right text-[13px]">
+              {optionTotals.fixedCents > 0 && (
+                <span className="text-ink-500 block text-xs font-light">
+                  In every option: {fixedNames.join(", ")} · {formatMoney(optionTotals.fixedCents + optionTotals.sharedExtrasCents, currency)}
+                </span>
+              )}
               {optionTotals.map((option) => (
                 <span key={option.id} className="block">
-                  Option {option.letter} — {option.name}: <strong className="font-semibold">{formatMoney(option.totalCents, currency)}</strong>
+                  {optionTitle(option)} — {option.name}: <strong className="font-semibold">{formatMoney(option.totalCents, currency)}</strong>
+                  {optionTotals.fixedCents > 0 && <span className="text-ink-500 text-xs font-light"> (its own {formatMoney(option.subtotalCents, currency)})</span>}
                 </span>
               ))}
             </span>
@@ -437,7 +502,8 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
             <span>
               <span className="text-ink-900 font-medium">The client chooses one property</span>
               <span className="text-ink-500 block text-xs font-light">
-                Each property is an option with its own total — never added together. Once they choose, mark it on the offer: the other option&apos;s rooms go back.
+                Each property is an option with its own total — never added together. Tick <em>Included in every option</em> on rooms the client has whichever they choose
+                — a base package. Once they choose, mark it on the offer: the other options&apos; rooms go back.
               </span>
             </span>
           </label>
@@ -471,15 +537,27 @@ function OfferForm({ salesRequestId, context, offer, onDone }: { salesRequestId:
         <div className="grid gap-3 sm:grid-cols-2">
           {choosing ? (
             <div className="space-y-3">
+              <Field label="Every option includes — one per line">
+                <Textarea rows={2} value={inclusions} onChange={(e) => setInclusions(e.target.value)} placeholder={"Daily housekeeping\nComplimentary Wi-Fi"} />
+              </Field>
               {optionTotals.map((option) => (
-                <Field key={option.id} label={`Option ${option.letter} — ${option.name}: the rate includes`}>
-                  <Textarea
-                    rows={3}
-                    value={optionInclusions[option.id] ?? inclusions}
-                    onChange={(e) => setOptionInclusions((current) => ({ ...current, [option.id]: e.target.value }))}
-                    placeholder={"Breakfast\nDaily housekeeping\nComplimentary Wi-Fi"}
-                  />
-                </Field>
+                <div key={option.id} className="space-y-1.5 rounded-lg bg-[#f8f7fb] px-3 py-2.5">
+                  <Field label={`${option.letter} — ${option.name}: its name for the client (optional)`}>
+                    <Input
+                      value={optionLabels[option.id] ?? ""}
+                      onChange={(e) => setOptionLabels((current) => ({ ...current, [option.id]: e.target.value }))}
+                      placeholder={`Shows as "Option ${option.letter}: …" — e.g. Wilshire`}
+                    />
+                  </Field>
+                  <Field label="This option also includes — one per line">
+                    <Textarea
+                      rows={2}
+                      value={optionInclusions[option.id] ?? ""}
+                      onChange={(e) => setOptionInclusions((current) => ({ ...current, [option.id]: e.target.value }))}
+                      placeholder="Breakfast"
+                    />
+                  </Field>
+                </div>
               ))}
             </div>
           ) : (
@@ -695,7 +773,7 @@ function OfferItem({ offer }: { offer: Offer }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-ink-900 text-[14px] font-medium">
           {offer.choices
-            ? `${offer.choices.length} options · ${offer.choices.map((choice) => `${choice.letter} ${formatMoney(choice.totalCents, offer.currency)}`).join(" or ")}`
+            ? `${offer.choices.length} options · ${offer.choices.map((choice) => `${choice.letter} ${formatMoney(choice.totalCents, offer.currency)}`).join(" or ")}${offer.lines.some((line) => line.fixed) ? " (each with what is in every option)" : ""}`
             : `${rooms} ${rooms === 1 ? "room" : "rooms"} · ${formatMoney(offer.totalCents, offer.currency)}`}
           <span className="text-ink-500 ml-2 text-xs font-light">
             made {formatDate(offer.createdAt)}
@@ -708,11 +786,15 @@ function OfferItem({ offer }: { offer: Offer }) {
         </span>
       </div>
       <ul className="mt-2 space-y-0.5 text-[13px]">
-        {offer.lines.map((line, index) => (
+        {/* The lines in every option first, then each option's own (2026-12-18). */}
+        {[...offer.lines].sort((a, b) => Number(offer.choices ? b.fixed : 0) - Number(offer.choices ? a.fixed : 0)).map((line, index, sorted) => (
           <li key={line.id} className="text-ink-700 font-light">
-            {offer.choices && offer.lines.findIndex((one) => one.category.property.id === line.category.property.id) === index && (
+            {offer.choices && line.fixed && index === 0 && (
+              <span className="text-brand-700 mt-1.5 block text-[11px] font-medium tracking-wide uppercase">In every option</span>
+            )}
+            {offer.choices && !line.fixed && sorted.findIndex((one) => !one.fixed && one.category.property.id === line.category.property.id) === index && (
               <span className="text-brand-700 mt-1.5 block text-[11px] font-medium tracking-wide uppercase">
-                Option {offer.choices.find((choice) => choice.propertyId === line.category.property.id)?.letter} — {line.category.property.name}
+                {offer.choices.find((choice) => choice.propertyId === line.category.property.id)?.title} — {line.category.property.name}
                 {(() => {
                   const choice = offer.choices.find((one) => one.propertyId === line.category.property.id);
                   return choice ? ` · ${formatMoney(choice.totalCents, offer.currency)}${choice.inclusions ? ` · includes ${choice.inclusions.split("\n").filter(Boolean).join(", ")}` : ""}` : "";
@@ -732,6 +814,7 @@ function OfferItem({ offer }: { offer: Offer }) {
             </span>
             {extra.forWhat ? ` for ${extra.forWhat}` : ""} · {formatRange(extra.fromDate, extra.untilDate)} · {formatMoney(extra.rateCents, offer.currency)} a {extra.per === "DAY" ? "day" : "night"} ={" "}
             {formatMoney(extraTotal(extra), offer.currency)}
+            {offer.choices && extra.optionPropertyId && ` · only ${offer.choices.find((choice) => choice.propertyId === extra.optionPropertyId)?.title ?? "one option"}`}
           </li>
         ))}
       </ul>
@@ -760,7 +843,9 @@ function OfferItem({ offer }: { offer: Offer }) {
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
           {choosing ? (
             <span className="flex flex-wrap items-center gap-2">
-              <span className="text-ink-900">The client chose {choosing.name}? The other option&apos;s rooms go back and the offer carries on with this one.</span>
+              <span className="text-ink-900">
+                The client chose {choosing.name}? The other options&apos; rooms go back; what is in every option stays, and the offer carries on with this one.
+              </span>
               <Button type="button" onClick={() => choose.mutate({ id: offer.id, propertyId: choosing.propertyId }, { onSuccess: () => setChoosing(null) })} disabled={choose.isPending}>
                 {choose.isPending ? "Saving…" : "Yes, they chose it"}
               </Button>
@@ -837,10 +922,10 @@ function OfferItem({ offer }: { offer: Offer }) {
                 <button
                   key={choice.propertyId}
                   type="button"
-                  onClick={() => setChoosing({ propertyId: choice.propertyId, name: choice.propertyName })}
+                  onClick={() => setChoosing({ propertyId: choice.propertyId, name: `${choice.title} — ${choice.propertyName}` })}
                   className="border-brand-300 text-brand-700 hover:bg-brand-50 rounded-full border px-4 py-1.5 font-medium"
                 >
-                  Option {choice.letter} — {choice.propertyName}
+                  {choice.title} — {choice.propertyName}
                 </button>
               ))}
               <button type="button" onClick={() => setEditing(true)} className="text-brand-700 font-medium hover:underline">
