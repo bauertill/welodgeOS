@@ -759,6 +759,8 @@ export const rateCardRouter = createTRPCRouter({
                     rateTbc: z.boolean().default(false),
                     available: z.number().int().min(1, "Units available has to be at least 1.").max(10_000).nullable(),
                     minNights: z.number().int().min(1, "The minimum stay has to be at least 1 night.").max(365).nullable(),
+                    /** Its place among the property's room types on the card, as dragged (2026-12-18). */
+                    position: z.number().int().min(0).max(200).optional(),
                   }),
                 )
                 .max(60),
@@ -772,6 +774,8 @@ export const rateCardRouter = createTRPCRouter({
                     rateTbc: z.boolean().default(false),
                     available: z.number().int().min(1, "Units available has to be at least 1.").max(10_000).nullable(),
                     minNights: z.number().int().min(1, "The minimum stay has to be at least 1 night.").max(365).nullable(),
+                    /** Its place among the property's room types on the card, as dragged (2026-12-18). */
+                    position: z.number().int().min(0).max(200).optional(),
                   }),
                 )
                 .max(30)
@@ -854,12 +858,13 @@ export const rateCardRouter = createTRPCRouter({
             });
           }
           const entry = card.properties.find((one) => one.id === property.id)!;
-          for (const line of property.lines) {
+          for (const [index, line] of property.lines.entries()) {
+            const position = line.position ?? index;
             const own = ownLines.get(line.id);
             if (!own) continue;
             const name = line.name ?? own.name;
             const sleeps = line.sleeps === undefined ? own.sleeps : line.sleeps;
-            await tx.rateCardLine.update({ where: { id: line.id }, data: { name, sleeps, sellingCents: line.rateTbc ? null : line.sellingCents, rateTbc: line.rateTbc, available: line.available, minNights: line.minNights } });
+            await tx.rateCardLine.update({ where: { id: line.id }, data: { name, sleeps, sellingCents: line.rateTbc ? null : line.sellingCents, rateTbc: line.rateTbc, available: line.available, minNights: line.minNights, position } });
             // The card and the property describe the same room: a new name or occupancy here is the property's too.
             if (own.category && (own.category.name !== name || (sleeps !== null && own.category.capacity !== sleeps))) {
               await tx.roomCategory.update({ where: { id: own.category.id }, data: { name, ...(sleeps !== null ? { capacity: sleeps } : {}) } });
@@ -872,10 +877,10 @@ export const rateCardRouter = createTRPCRouter({
           if (property.added.length) {
             const highest = await tx.roomCategory.aggregate({ where: { propertyId: entry.propertyId }, _max: { sortOrder: true } });
             let order = highest._max.sortOrder ?? -1;
-            let position = Math.max(-1, ...entry.lines.map((line) => line.position));
+            let position = Math.max(property.lines.length - 1, ...entry.lines.map((line) => line.position));
             for (const added of property.added) {
               order += 1;
-              position += 1;
+              position = added.position ?? position + 1;
               // A room type the property did not have: it is added to the property, with the units offered as its count.
               const category = await tx.roomCategory.create({
                 data: { propertyId: entry.propertyId, name: added.name, capacity: added.sleeps ?? 2, unitCount: added.available ?? 0, sortOrder: order },
