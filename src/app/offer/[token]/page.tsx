@@ -30,6 +30,8 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
     );
   }
   const money = (cents: number) => formatMoney(cents, offer.currency);
+  /** The photos and video of the properties these lines are at, in their order. */
+  const mediaOf = (lines: { propertyId: string }[]) => offer.media.filter((one) => lines.some((line) => line.propertyId === one.propertyId));
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 px-4 pt-6 pb-20 sm:px-8 sm:pt-10 print:max-w-none print:p-0">
@@ -59,6 +61,9 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
             {offer.included && (
               <section className="mt-6 break-inside-avoid">
                 <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">Included in every option</h2>
+                {mediaOf(offer.lines.filter((line) => line.fixed)).map((property, _, all) => (
+                  <PropertyMedia key={property.propertyId} media={property} named={all.length > 1} />
+                ))}
                 <Rates
                   lines={offer.lines.filter((line) => line.fixed)}
                   extras={offer.extras.filter((extra) => !extra.optionPropertyId)}
@@ -95,6 +100,9 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
                     return city ? <span className="text-ink-500 ml-2 text-[13px] font-light">{city}</span> : null;
                   })()}
                 </h2>
+                {mediaOf(offer.lines.filter((line) => line.propertyId === choice.propertyId)).map((property) => (
+                  <PropertyMedia key={property.propertyId} media={property} />
+                ))}
                 <Rates
                   lines={offer.lines.filter((line) => !line.fixed && line.propertyId === choice.propertyId)}
                   // Its own charges — and, with nothing included in every option, those for every option too, as before.
@@ -121,7 +129,47 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
         ) : (
           <section className="mt-6">
             <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">{wordsFor(offer.lines).title}</h2>
-            <Rates lines={offer.lines} extras={offer.extras} totalCents={offer.totalCents ?? 0} label="Total" currency={offer.currency} />
+            {/* Several properties: each with its photos, video and rates, as on a rate card (the owner, 2026-12-18). */}
+            {mediaOf(offer.lines).length > 0 && new Set(offer.lines.map((line) => line.propertyId)).size > 1 ? (
+              <>
+                {[...new Set(offer.lines.map((line) => line.propertyId))].map((propertyId) => {
+                  const own = offer.lines.filter((line) => line.propertyId === propertyId);
+                  return (
+                    <div key={propertyId} className="mt-5 break-inside-avoid first:mt-0">
+                      <h3 className="text-ink-900 text-[14px] font-semibold">
+                        {own[0]!.property}
+                        {own[0]!.city && <span className="text-ink-500 ml-2 text-[13px] font-light">{own[0]!.city}</span>}
+                      </h3>
+                      {mediaOf(own).map((property) => (
+                        <PropertyMedia key={property.propertyId} media={property} />
+                      ))}
+                      <div className="mt-3">
+                        <Rates lines={own} extras={[]} totalCents={own.reduce((sum, line) => sum + line.totalCents, 0)} label="Subtotal" oneProperty currency={offer.currency} />
+                      </div>
+                    </div>
+                  );
+                })}
+                {offer.extras.length > 0 && (
+                  <div className="mt-5 break-inside-avoid">
+                    <h3 className="text-ink-900 mb-3 text-[14px] font-semibold">Other charges</h3>
+                    <Rates lines={[]} extras={offer.extras} totalCents={offer.extras.reduce((sum, extra) => sum + extra.totalCents, 0)} label="Subtotal" oneProperty currency={offer.currency} />
+                  </div>
+                )}
+                <p className="bg-brand-50 text-ink-900 mt-4 flex justify-between rounded-xl px-3 py-3 text-[15px] font-semibold">
+                  <span>Total</span>
+                  <span>{money(offer.totalCents ?? 0)}</span>
+                </p>
+              </>
+            ) : (
+              <>
+                {mediaOf(offer.lines).map((property) => (
+                  <PropertyMedia key={property.propertyId} media={property} />
+                ))}
+                <div className={mediaOf(offer.lines).length ? "mt-4" : ""}>
+                  <Rates lines={offer.lines} extras={offer.extras} totalCents={offer.totalCents ?? 0} label="Total" currency={offer.currency} />
+                </div>
+              </>
+            )}
           </section>
         )}
 
@@ -196,44 +244,6 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
           )}
         </div>
 
-        {/* Each property's photos and video, as on its rate card (the owner, 2026-12-18). */}
-        {offer.media.length > 0 && (
-          <section className="mt-8">
-            <h2 className="text-ink-900 mb-2 text-[15px] font-semibold">{offer.media.length === 1 ? "The property" : "The properties"}</h2>
-            <div className="space-y-5">
-              {offer.media.map((property) => {
-                const choice = offer.choices?.find((one) => one.propertyId === property.propertyId);
-                const included = offer.choices && !choice;
-                return (
-                  <div key={property.propertyId} className="border-ink-200/70 rounded-xl border px-5 py-4 break-inside-avoid">
-                    {(choice ?? included) && (
-                      <p className="text-brand-700 text-[11px] font-semibold tracking-wide uppercase">{choice ? choice.title : "Included in every option"}</p>
-                    )}
-                    <p className="text-ink-900 text-[15px] font-semibold">
-                      {property.name}
-                      {property.city && <span className="text-ink-500 ml-2 text-[13px] font-light">{property.city}</span>}
-                    </p>
-                    <PhotoGallery photos={property.photos} name={property.name} />
-                    {property.video && (
-                      <div className="relative mt-4 aspect-video overflow-hidden rounded-xl bg-black print:hidden">
-                        <iframe src={property.video} title={`Video of ${property.name}`} allow="encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full" />
-                      </div>
-                    )}
-                    <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-                      {property.videoUrl && (
-                        <a href={property.videoUrl} target="_blank" rel="noreferrer" className={`text-brand-700 hover:underline ${property.video ? "hidden print:inline" : ""}`}>
-                          Watch the video ↗<span className="hidden print:inline"> {property.videoUrl}</span>
-                        </a>
-                      )}
-                      {property.allMedia.length > 0 && <SeeAllMedia media={property.allMedia} name={property.name} />}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
         <section className="bg-brand-50/70 mt-6 rounded-xl px-5 py-4 break-inside-avoid">
           <p className="text-ink-900 text-[14px] font-medium">
             {offer.status === "OPEN" ? `This offer holds until ${formatDate(offer.validUntil)}.` : "This offer has been accepted."}
@@ -251,6 +261,31 @@ export default async function SharedOfferPage({ params }: { params: Promise<{ to
 }
 
 type Shared = NonNullable<Awaited<ReturnType<typeof api.offer.shared>>>;
+
+/** A property's photos and video with its rates, as on a rate card (the owner, 2026-12-18). */
+function PropertyMedia({ media, named = false }: { media: Shared["media"][number]; named?: boolean }) {
+  return (
+    <div className="mb-4">
+      {named && <p className="text-ink-900 mt-3 text-[14px] font-medium">{media.name}</p>}
+      <PhotoGallery photos={media.photos} name={media.name} />
+      {media.video && (
+        <div className="relative mt-3 aspect-video overflow-hidden rounded-xl bg-black print:hidden">
+          <iframe src={media.video} title={`Video of ${media.name}`} allow="encrypted-media; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full" />
+        </div>
+      )}
+      {(media.videoUrl ?? media.allMedia.length > 0) && (
+        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+          {media.videoUrl && (
+            <a href={media.videoUrl} target="_blank" rel="noreferrer" className={`text-brand-700 hover:underline ${media.video ? "hidden print:inline" : ""}`}>
+              Watch the video ↗<span className="hidden print:inline"> {media.videoUrl}</span>
+            </a>
+          )}
+          {media.allMedia.length > 0 && <SeeAllMedia media={media.allMedia} name={media.name} />}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** "room" or "unit" for one line: apartments and houses are offered by the unit (the owner, 2026-12-18). */
 const unitOf = (line: { apartment: boolean }, count: number) => (line.apartment ? (count === 1 ? "unit" : "units") : count === 1 ? "room" : "rooms");
@@ -275,7 +310,8 @@ function wordsFor(lines: { apartment: boolean }[]) {
  */
 function Rates({ lines, extras, totalCents, label, currency, oneProperty = false }: { lines: Shared["lines"]; extras: Shared["extras"]; totalCents: number; label: string; currency: string; oneProperty?: boolean }) {
   const money = (cents: number) => formatMoney(cents, currency);
-  const words = wordsFor(lines);
+  // Charges only (2026-12-18): "Charge", "Quantity", "Rate each".
+  const words = lines.length ? wordsFor(lines) : { ...wordsFor(lines), type: "Charge", count: "Quantity", rate: "Rate each" };
   return (
           <div className="overflow-x-auto rounded-xl print:overflow-visible">
             <table className="w-full text-left sm:min-w-[720px] print:min-w-0">
@@ -284,9 +320,9 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
                   {!oneProperty && <th className={`${th} ${wide}`}>Property</th>}
                   <th className={th}>{words.type}</th>
                   <th className={`${th} ${wide} text-right`}>{words.count}</th>
-                  <th className={`${th} ${wide}`}>Check-in</th>
-                  <th className={`${th} ${wide}`}>Check-out</th>
-                  <th className={`${th} ${wide} text-right`}>Nights</th>
+                  <th className={`${th} ${wide}`}>{lines.length ? "Check-in" : "From"}</th>
+                  <th className={`${th} ${wide}`}>{lines.length ? "Check-out" : "Until"}</th>
+                  <th className={`${th} ${wide} text-right`}>{lines.length ? "Nights" : "Nights / days"}</th>
                   <th className={`${th} ${wide} text-right`}>{words.rate}</th>
                   <th className={`${th} text-right`}>Subtotal</th>
                 </tr>
@@ -353,17 +389,21 @@ function Rates({ lines, extras, totalCents, label, currency, oneProperty = false
                 <tr className="bg-brand-50">
                   <td className={`${td} text-ink-900 font-semibold`}>
                     {label}
-                    <span className={phoneOnly}>
-                      {lines.reduce((sum, line) => sum + line.rooms, 0)} {words.many} · {lines.reduce((sum, line) => sum + line.roomNights, 0)} {words.nights}
-                    </span>
+                    {lines.length > 0 && (
+                      <span className={phoneOnly}>
+                        {lines.reduce((sum, line) => sum + line.rooms, 0)} {words.many} · {lines.reduce((sum, line) => sum + line.roomNights, 0)} {words.nights}
+                      </span>
+                    )}
                   </td>
                   {!oneProperty && <td className={`${td} ${wide}`} />}
-                  <td className={`${td} ${wide} text-right font-semibold`}>{lines.reduce((sum, line) => sum + line.rooms, 0)}</td>
+                  <td className={`${td} ${wide} text-right font-semibold`}>{lines.length > 0 && lines.reduce((sum, line) => sum + line.rooms, 0)}</td>
                   <td className={`${td} ${wide}`} colSpan={2} />
                   <td className={`${td} ${wide} text-right`}>
-                    <span className="text-ink-500 text-xs font-light whitespace-nowrap">
-                      {lines.reduce((sum, line) => sum + line.roomNights, 0)} {words.nights}
-                    </span>
+                    {lines.length > 0 && (
+                      <span className="text-ink-500 text-xs font-light whitespace-nowrap">
+                        {lines.reduce((sum, line) => sum + line.roomNights, 0)} {words.nights}
+                      </span>
+                    )}
                   </td>
                   <td className={`${td} ${wide}`} />
                   <td className={`${td} text-ink-900 text-right text-[15px] font-semibold whitespace-nowrap`}>{money(totalCents)}</td>
