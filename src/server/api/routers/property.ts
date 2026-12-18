@@ -1015,6 +1015,108 @@ export const propertyRouter = createTRPCRouter({
       await logAudit(ctx.db, { actorId: ctx.session.user.id, entity: "Property", entityId: category.propertyId, summary: `Room category removed: ${category.name}` });
     }),
 
+  /**
+   * Merge one room type into another at the same property (doc §3.6, the owner 2026-12-18: "rename,
+   * merge or delete" room types through Claude). Its rooms join the other's after its own, keeping
+   * their place among themselves (room #2 of four becomes #2 after the other's rooms) and everything
+   * on them — nights, guests, inspections; its quotations, rate-card and offer lines, photos and
+   * operations details move across; then it is gone. Refused between rooms and parking, and where
+   * both types have different rates or contract statuses agreed on the same event — those are
+   * settled first, by hand.
+   */
+  mergeCategories: protectedProcedure
+    .input(z.object({ fromId: z.string(), intoId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.fromId === input.intoId) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose two different room types." });
+      return ctx.db.$transaction(
+        async (tx) => {
+          const pick = { id: true, name: true, kind: true, propertyId: true, unitCount: true, checklist: true } as const;
+          const [from, into] = await Promise.all([
+            tx.roomCategory.findUniqueOrThrow({ where: { id: input.fromId }, select: pick }),
+            tx.roomCategory.findUniqueOrThrow({ where: { id: input.intoId }, select: pick }),
+          ]);
+          if (from.propertyId !== into.propertyId) throw new TRPCError({ code: "BAD_REQUEST", message: "Both room types must be at the same property." });
+          if (from.kind !== into.kind) throw new TRPCError({ code: "BAD_REQUEST", message: `"${from.name}" and "${into.name}" are not the same kind (rooms, parking, meeting room) — they cannot be merged.` });
+
+          // Rates agreed per event: one per type and event. Where both have one, they must agree.
+          const [fromRates, intoRates] = await Promise.all([
+            tx.categoryContract.findMany({ where: { categoryId: from.id }, include: { scoutingEntry: { select: { event: { select: { name: true } } } } } }),
+            tx.categoryContract.findMany({ where: { categoryId: into.id } }),
+          ]);
+          const clashes: string[] = [];
+          for (const rate of fromRates) {
+            const theirs = intoRates.find((other) => other.scoutingEntryId === rate.scoutingEntryId);
+            if (!theirs) continue;
+            const differs =
+              (rate.ratePerNightCents != null && theirs.ratePerNightCents != null && (rate.ratePerNightCents !== theirs.ratePerNightCents || rate.rateCurrency !== theirs.rateCurrency)) ||
+              (rate.status !== "NOT_STARTED" && theirs.status !== "NOT_STARTED" && rate.status !== theirs.status);
+            if (differs) clashes.push(rate.scoutingEntry.event.name);
+          }
+          if (clashes.length) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: `Nothing was changed. "${from.name}" and "${into.name}" have different rates or contract statuses agreed for ${clashes.join(", ")} — make them the same on the property's Contracting tab first.`,
+            });
+          }
+          for (const rate of fromRates) {
+            const theirs = intoRates.find((other) => other.scoutingEntryId === rate.scoutingEntryId);
+            if (!theirs) {
+              await tx.categoryContract.update({ where: { id: rate.id }, data: { categoryId: into.id } });
+              continue;
+            }
+            // Both have one and they agree: the merged type keeps what either had filled in.
+            await tx.categoryContract.update({
+              where: { id: theirs.id },
+              data: {
+                status: theirs.status === "NOT_STARTED" ? rate.status : theirs.status,
+                ratePerNightCents: theirs.ratePerNightCents ?? rate.ratePerNightCents,
+                rateCurrency: theirs.rateCurrency ?? rate.rateCurrency,
+                rateIncludes: theirs.rateIncludes.length ? theirs.rateIncludes : rate.rateIncludes,
+                rateIncludesOther: theirs.rateIncludesOther ?? rate.rateIncludesOther,
+                cleaning: theirs.cleaning ?? rate.cleaning,
+                cleaningOther: theirs.cleaningOther ?? rate.cleaningOther,
+                totBasisPoints: theirs.totBasisPoints ?? rate.totBasisPoints,
+                otherTaxes: theirs.otherTaxes ?? rate.otherTaxes,
+                applicablePeriod: theirs.applicablePeriod ?? rate.applicablePeriod,
+              },
+            });
+            await tx.categoryContract.delete({ where: { id: rate.id } });
+          }
+
+          // Its rooms go after the other's own, in their own order.
+          const top = await tx.roomSlot.aggregate({ where: { categoryId: into.id }, _max: { slotNumber: true } });
+          const base = Math.max(into.unitCount, top._max.slotNumber ?? 0);
+          const slots = await tx.roomSlot.findMany({ where: { categoryId: from.id }, select: { id: true, slotNumber: true } });
+          for (const slot of slots) await tx.roomSlot.update({ where: { id: slot.id }, data: { categoryId: into.id, slotNumber: base + slot.slotNumber } });
+          const fromTop = Math.max(from.unitCount, ...slots.map((slot) => slot.slotNumber), 0);
+
+          const moved = { categoryId: into.id };
+          const where = { categoryId: from.id };
+          await tx.quotationLine.updateMany({ where, data: moved });
+          await tx.rateCardLine.updateMany({ where, data: moved });
+          await tx.offerLine.updateMany({ where, data: moved });
+          await tx.propertyPhoto.updateMany({ where, data: moved });
+          await tx.opsDetail.updateMany({ where, data: moved });
+          await tx.checklistSuggestion.updateMany({ where, data: moved });
+
+          await tx.roomCategory.update({
+            where: { id: into.id },
+            data: { unitCount: base + fromTop, ...(into.checklist == null && from.checklist != null && { checklist: from.checklist }) },
+          });
+          await tx.roomCategory.delete({ where: { id: from.id } });
+          await logAudit(tx, {
+            actorId: ctx.session.user.id,
+            entity: "Property",
+            entityId: into.propertyId,
+            summary: `Room types merged: ${from.name} → ${into.name}`,
+            changes: `${slots.length} ${slots.length === 1 ? "room" : "rooms"} moved across, now #${base + 1}–#${base + fromTop} of ${into.name}`,
+          });
+          return { name: into.name, rooms: base + fromTop, roomsMoved: slots.length, renumbered: slots.length ? `#${base + 1}–#${base + fromTop}` : null };
+        },
+        { timeout: 60_000 },
+      );
+    }),
+
   // --- Documents (doc §3.14, 2026-12-10) ----------------------------------------
 
   /** Its documents — our old proposals, what it sent us — the newest first. */
